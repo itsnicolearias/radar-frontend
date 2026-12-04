@@ -6,7 +6,7 @@ import { defaultLocale, locales, type AppLocale } from "../../i18n/config";
 import { getLocaleMessages } from "../../i18n/messages";
 
 const baseUrl = "https://use-radar.vercel.app";
-const socialImage = "/radar-og.jpg";
+const socialImage = "/radar-og.png";
 
 type LocaleLayoutProps = {
   children: React.ReactNode;
