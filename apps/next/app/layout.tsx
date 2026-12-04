@@ -9,7 +9,7 @@ import { getLocaleMessages } from "../i18n/messages";
 import "./globals.css";
 
 const siteUrl = "https://use-radar.vercel.app";
-const socialImage = "/radar-og.jpg";
+const socialImage = "/radar-og.png";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
