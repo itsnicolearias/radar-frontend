@@ -8,10 +8,36 @@ import { defaultLocale, type AppLocale } from "../i18n/config";
 import { getLocaleMessages } from "../i18n/messages";
 import "./globals.css";
 
+const siteUrl = "https://use-radar.vercel.app";
+const socialImage = "/radar-og.jpg";
+
 export const metadata: Metadata = {
-  title: "Radar",
-  description: "Radar social discovery app",
-  generator: "v0.app",
+  metadataBase: new URL(siteUrl),
+  title: "Radar — Real connections, closer",
+  description:
+    "Discover people nearby and connect through real-time conversations.",
+  openGraph: {
+    type: "website",
+    siteName: "Radar",
+    title: "Radar — Real connections, closer",
+    description:
+      "Discover people nearby and connect through real-time conversations.",
+    images: [
+      {
+        url: socialImage,
+        width: 1200,
+        height: 630,
+        alt: "Radar — Discover people nearby and make real connections",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Radar — Real connections, closer",
+    description:
+      "Discover people nearby and connect through real-time conversations.",
+    images: [socialImage],
+  },
 };
 
 export default async function RootLayout({
