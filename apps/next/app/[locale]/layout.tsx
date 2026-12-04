@@ -6,6 +6,7 @@ import { defaultLocale, locales, type AppLocale } from "../../i18n/config";
 import { getLocaleMessages } from "../../i18n/messages";
 
 const baseUrl = "https://use-radar.vercel.app";
+const socialImage = "/radar-og.jpg";
 
 type LocaleLayoutProps = {
   children: React.ReactNode;
@@ -25,10 +26,33 @@ export async function generateMetadata({ params }: Omit<LocaleLayoutProps, "chil
   const resolvedLocale = isLocale(locale) ? locale : defaultLocale;
 
   const messages = await getLocaleMessages(resolvedLocale);
+  const title = messages.metadata.title;
+  const description = messages.metadata.description;
 
   return {
-    title: messages.metadata.title,
-    description: messages.metadata.description,
+    title,
+    description,
+    openGraph: {
+      type: "website",
+      siteName: "Radar",
+      title,
+      description,
+      locale: resolvedLocale,
+      images: [
+        {
+          url: socialImage,
+          width: 1200,
+          height: 630,
+          alt: title,
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: [socialImage],
+    },
     alternates: {
       canonical: `${baseUrl}/${resolvedLocale}`,
       languages: {
