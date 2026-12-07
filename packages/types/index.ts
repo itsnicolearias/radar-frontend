@@ -244,38 +244,101 @@ export interface IRadarUser {
   }
 }
 
-export interface IEventResponse {
+export interface EventPlaceMetadata {
+  venueName?: string | null
+  city?: string | null
+  province?: string | null
+  countryCode?: string | null
+  placeId?: string | null
+  geocodingProvider?: string | null
+  timezone?: string | null
+}
+
+export interface IEventResponse extends EventPlaceMetadata {
+  locationSource?: "geocoded" | "manual" | null
   eventId: string
   userId: string
   title: string
-  description: string
-  location: string
-  latitude: number
-  longitude: number
+  description: string | null
+  location: string | null
+  latitude: number | null
+  longitude: number | null
   startDate: string
-  endDate: string
+  endDate: string | null
   isPublic: boolean
-  maxAttendees: number
-  price: number
+  maxAttendees: number | null
+  price: number | null
   createdAt: string
   updatedAt: string
   distance?: number
   attendeesCount?: number
-  category?: string
-  InterestedUsers?: IUser[]
+  category?: string | null
+  InterestedUsers?: Pick<IUser, "userId">[]
 }
 
-export interface IEventCreatePayload {
-  title?: string
+export type IEventApiResponse = Omit<IEventResponse, "latitude" | "longitude" | "price"> & {
+  latitude: string | number | null
+  longitude: string | number | null
+  price: string | number | null
+}
+
+export interface EventWriteFields {
+  title: string
   description?: string
-  location?: string
-  latitude?: number
-  longitude?: number
-  startDate?: string
-  endDate?: string
+  venueName?: string | null
+  startDate: string
+  endDate: string
   isPublic?: boolean
   maxAttendees?: number
   price?: number
+  category?: string
+}
+
+export interface PlaceCoordinates {
+  latitude: number
+  longitude: number
+}
+
+export type EventLocationWrite = {
+  locationSource: "geocoded"
+  locationConfirmed: true
+  placeId: string
+  confirmedCoordinates: PlaceCoordinates
+} | (PlaceCoordinates & {
+  locationSource: "manual"
+  locationConfirmed: true
+  location: string
+  city: string
+  province: string
+  countryCode: string
+  timezone: string
+})
+
+export type IEventCreatePayload = EventWriteFields & EventLocationWrite
+export type IEventUpdatePayload = Partial<EventWriteFields> & (EventLocationWrite | { locationSource?: never })
+
+export interface EventPlaceSearch {
+  address: string
+  city: string
+  province: string
+  countryCode?: string
+  kind?: "address" | "venue"
+}
+
+export interface EventPlace extends EventPlaceMetadata, PlaceCoordinates {
+  location: string
+  locationSource?: "geocoded" | "manual" | null
+  precision?: "approximate" | "exact"
+}
+
+export interface GeocodedPlace extends EventPlace {
+  placeId: string
+  geocodingProvider: string
+  city: string
+  province: string
+  countryCode: string
+  timezone: string
+  precision: "approximate" | "exact"
 }
 
 export interface IEventsListResponse {

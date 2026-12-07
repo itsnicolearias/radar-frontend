@@ -8,8 +8,9 @@ interface EventsState {
   isLoading: boolean
   error: string | null
   selectedCategory: string | null
-  setEvents: (events: IEventResponse[]) => void
+  setEvents: (events: IEventResponse[], page?: { count: number; viewerId?: string }) => void
   setMyEvents: (events: IEventResponse[]) => void
+  saveOwnedEvent: (event: IEventResponse) => void
   addEvent: (event: IEventResponse) => void
   updateEvent: (eventId: string, event: Partial<IEventResponse>) => void
   removeEvent: (eventId: string) => void
@@ -32,14 +33,28 @@ export const useEventsStore = create<EventsState>()(
   immer((set) => ({
     ...initialState,
 
-    setEvents: (events) =>
+    setEvents: (events, page) =>
       set((state) => {
-        state.events = events
+        const refreshed = new Map(events.map((event) => [event.eventId, event]))
+        state.myEvents = state.myEvents.map((event) => refreshed.get(event.eventId) ?? event)
+        const savedOutsidePage = page?.viewerId && page.count > events.length
+          ? state.myEvents.filter((event) => event.userId === page.viewerId && !refreshed.has(event.eventId))
+          : []
+        state.events = [...savedOutsidePage, ...events]
       }),
 
     setMyEvents: (events) =>
       set((state) => {
         state.myEvents = events
+      }),
+
+    saveOwnedEvent: (event) =>
+      set((state) => {
+        for (const list of [state.events, state.myEvents]) {
+          const index = list.findIndex(({ eventId }) => eventId === event.eventId)
+          if (index === -1) list.unshift(event)
+          else list[index] = { ...list[index], ...event }
+        }
       }),
 
     addEvent: (event) =>

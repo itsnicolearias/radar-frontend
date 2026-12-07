@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { geocodedLocationSchema, manualLocationSchema, venueNameSchema } from "./place-validation"
 
 export const registerSchema = z
   .object({
@@ -34,25 +35,41 @@ export type RegisterInput = z.infer<typeof registerSchema>
 export type LoginInput = z.infer<typeof loginSchema>
 export type ProfileInput = z.infer<typeof profileSchema>
 
-export const eventSchema = z
-  .object({
-    title: z.string().min(3, "El título debe tener al menos 3 caracteres"),
-    description: z.string().min(10, "La descripción debe tener al menos 10 caracteres"),
-    category: z.string(),
-    location: z.string().min(3, "La ubicación es requerida"),
-    latitude: z.number().min(-90).max(90),
-    longitude: z.number().min(-180).max(180),
-    startDate: z.string().refine((date) => new Date(date) > new Date(), {
-      message: "La fecha de inicio debe ser futura",
-    }),
-    endDate: z.string(),
-    isPublic: z.boolean().default(true),
-    maxAttendees: z.number().min(1, "Debe haber al menos 1 asistente").default(50),
-    price: z.number().min(0, "El precio no puede ser negativo").default(0),
-  })
-  .refine((data) => new Date(data.endDate) > new Date(data.startDate), {
-    message: "La fecha de fin debe ser posterior a la fecha de inicio",
+const eventFields = z.object({
+  title: z.string().trim().min(1, "invalidTitle").max(100, "invalidTitle"),
+  description: z.string().optional(),
+  category: z.string().trim().max(255, "invalidCategory").optional(),
+  startDate: z.iso.datetime({ offset: true, error: "invalidDate" }),
+  endDate: z.iso.datetime({ offset: true, error: "invalidDate" }),
+  isPublic: z.boolean().optional(),
+  maxAttendees: z.number({ error: "invalidCapacity" }).int("invalidCapacity")
+    .min(-2147483648, "invalidCapacity").max(2147483647, "invalidCapacity").optional(),
+  price: z.number({ error: "invalidPrice" }).min(-99999999.99, "invalidPrice").max(99999999.99, "invalidPrice").optional(),
+  venueName: venueNameSchema.optional(),
+})
+
+const eventLocation = z.discriminatedUnion("locationSource", [geocodedLocationSchema, manualLocationSchema])
+const locationKeys = [...Object.keys(geocodedLocationSchema.shape), ...Object.keys(manualLocationSchema.shape), "geocodingProvider"]
+
+export const eventUpdateSchema = z.union([
+  z.intersection(eventFields.partial(), eventLocation),
+  eventFields.partial().safeExtend(Object.fromEntries(locationKeys.map((key) => [key, z.never().optional()]))),
+])
+
+const dateFields = eventFields.pick({ startDate: true, endDate: true })
+
+const datedEvent = eventFields
+  .refine(({ startDate, endDate }) => Date.parse(endDate) > Date.parse(startDate), {
+    message: "invalidEndDate",
     path: ["endDate"],
+    when: ({ value }) => dateFields.safeParse(value).success,
   })
+  .refine(({ endDate }) => Date.parse(endDate) > Date.now(), {
+    message: "pastEndDate",
+    path: ["endDate"],
+    when: ({ value }) => dateFields.pick({ endDate: true }).safeParse(value).success,
+  })
+
+export const eventSchema = z.intersection(datedEvent, eventLocation)
 
 export type EventInput = z.infer<typeof eventSchema>

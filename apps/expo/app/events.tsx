@@ -1,13 +1,13 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Dimensions, Alert, Modal, TextInput } from "react-native"
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Dimensions, Alert } from "react-native"
 import { useRouter } from "expo-router"
-import { useEventsStore, useAuthStore } from "@radar/features"
+import { matchesEventCategory, useEventsStore, useAuthStore } from "@radar/features"
 import { eventService } from "@radar/api"
+import { PlaceAttribution } from "../components/events/location-picker"
 import { BottomNavNative } from "../../../packages/ui/navigation/bottom-nav.native"
-import { Edit, Trash2, X } from "lucide-react-native"
-import type { IEventResponse } from "@radar/types"
+import { Edit, Trash2 } from "lucide-react-native"
 
 const { width } = Dimensions.get("window")
 const CATEGORIES = ["Todos", "Música", "Gastronomía", "Arte", "Deportes", "Social"]
@@ -17,22 +17,23 @@ export default function EventsScreen() {
   const { events, setEvents, toggleInterest, selectedCategory, setSelectedCategory, setLoading, removeEvent } = useEventsStore()
   const { user } = useAuthStore()
   const [showMyEvents, setShowMyEvents] = useState(false)
-  const [editingEvent, setEditingEvent] = useState<IEventResponse | null>(null)
 
   useEffect(() => {
+    let active = true
     const fetchEvents = async () => {
       setLoading(true)
       try {
         const response = await eventService.getAllEvents()
-        setEvents(response.rows)
+        if (active) setEvents(response.rows, { count: response.count, viewerId: useAuthStore.getState().user?.userId })
       } catch (error) {
         console.error("[v0] Error fetching events:", error)
       } finally {
-        setLoading(false)
+        if (active) setLoading(false)
       }
     }
 
     fetchEvents()
+    return () => { active = false }
   }, [setEvents, setLoading])
 
   const handleInterestClick = async (eventId: string, isInterested: boolean) => {
@@ -51,7 +52,7 @@ export default function EventsScreen() {
 
   const filteredEvents = events.filter((event) => {
     if (showMyEvents && event.userId !== user?.userId) return false
-    if (selectedCategory && selectedCategory !== "Todos" && event.category !== selectedCategory) return false
+    if (selectedCategory && selectedCategory !== "Todos" && !matchesEventCategory(event.category, selectedCategory)) return false
     return true
   })
 
@@ -84,32 +85,12 @@ export default function EventsScreen() {
     )
   }
 
-  const handleSaveEdit = async () => {
-    if (!editingEvent) return
-
-    try {
-      const updated = await eventService.updateEvent(editingEvent.eventId, {
-        title: editingEvent.title,
-        description: editingEvent.description,
-        location: editingEvent.location,
-        price: editingEvent.price,
-      })
-      
-      setEvents(events.map(e => e.eventId === updated.eventId ? updated : e))
-      setEditingEvent(null)
-      Alert.alert("Éxito", "Evento actualizado correctamente")
-    } catch (error) {
-      console.error("[v0] Error updating event:", error)
-      Alert.alert("Error", "Error al actualizar el evento")
-    }
-  }
-
   return (
     <View style={styles.container}>
       <View style={styles.header}>
         <View style={styles.headerTop}>
           <Text style={styles.title}>Eventos Cercanos</Text>
-          <TouchableOpacity style={styles.createButton} onPress={() => router.push("/events/create")}>
+          <TouchableOpacity style={styles.createButton} accessibilityLabel="Crear evento" onPress={() => router.push("/events/create")}>
             <Text style={styles.createButtonText}>+</Text>
           </TouchableOpacity>
         </View>
@@ -139,6 +120,9 @@ export default function EventsScreen() {
       </View>
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+        {filteredEvents.some((event) => event.locationSource || event.geocodingProvider) && (
+          <View style={styles.attribution}><PlaceAttribution /></View>
+        )}
         {filteredEvents.length === 0 ? (
           <View style={styles.emptyState}>
             <Text style={styles.emptyText}>No hay eventos disponibles</Text>
@@ -190,7 +174,8 @@ export default function EventsScreen() {
                   <View style={styles.eventActions}>
                     <TouchableOpacity
                       style={styles.editButton}
-                      onPress={() => setEditingEvent(event)}
+                      accessibilityLabel="Editar evento"
+                      onPress={() => router.push({ pathname: "/events/create", params: { eventId: event.eventId } })}
                     >
                       <Edit color="#000" size={16} />
                     </TouchableOpacity>
@@ -207,66 +192,6 @@ export default function EventsScreen() {
           })
         )}
       </ScrollView>
-
-      <Modal
-        visible={!!editingEvent}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setEditingEvent(null)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.editModal}>
-            <View style={styles.editModalHeader}>
-              <Text style={styles.editModalTitle}>Editar evento</Text>
-              <TouchableOpacity onPress={() => setEditingEvent(null)}>
-                <X color="#C5C5C5" size={24} />
-              </TouchableOpacity>
-            </View>
-
-            {editingEvent && (
-              <View style={styles.editForm}>
-                <Text style={styles.editLabel}>Título</Text>
-                <TextInput
-                  style={styles.editInput}
-                  value={editingEvent.title}
-                  onChangeText={(text) => setEditingEvent({ ...editingEvent, title: text })}
-                  placeholderTextColor="#7f7f7f"
-                />
-
-                <Text style={styles.editLabel}>Descripción</Text>
-                <TextInput
-                  style={[styles.editInput, styles.editTextarea]}
-                  value={editingEvent.description}
-                  onChangeText={(text) => setEditingEvent({ ...editingEvent, description: text })}
-                  multiline
-                  placeholderTextColor="#7f7f7f"
-                />
-
-                <Text style={styles.editLabel}>Ubicación</Text>
-                <TextInput
-                  style={styles.editInput}
-                  value={editingEvent.location}
-                  onChangeText={(text) => setEditingEvent({ ...editingEvent, location: text })}
-                  placeholderTextColor="#7f7f7f"
-                />
-
-                <Text style={styles.editLabel}>Precio</Text>
-                <TextInput
-                  style={styles.editInput}
-                  value={String(editingEvent.price)}
-                  onChangeText={(text) => setEditingEvent({ ...editingEvent, price: Number(text) })}
-                  keyboardType="numeric"
-                  placeholderTextColor="#7f7f7f"
-                />
-
-                <TouchableOpacity style={styles.saveButton} onPress={handleSaveEdit}>
-                  <Text style={styles.saveButtonText}>Guardar cambios</Text>
-                </TouchableOpacity>
-              </View>
-            )}
-          </View>
-        </View>
-      </Modal>
 
       <BottomNavNative
         activeTab="events"
@@ -368,6 +293,7 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     backgroundColor: "#000000",
   },
+  attribution: { marginBottom: 12 },
   emptyState: {
     flex: 1,
     alignItems: "center",
@@ -489,65 +415,5 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     justifyContent: "center",
     alignItems: "center",
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.9)",
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 16,
-  },
-  editModal: {
-    backgroundColor: "#1A1A1A",
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "rgba(0, 255, 179, 0.3)",
-    width: "100%",
-    maxWidth: 400,
-    padding: 20,
-  },
-  editModalHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 20,
-  },
-  editModalTitle: {
-    fontSize: 20,
-    fontWeight: "bold",
-    color: "#FFFFFF",
-  },
-  editForm: {
-    gap: 12,
-  },
-  editLabel: {
-    fontSize: 14,
-    color: "#FFFFFF",
-    marginBottom: 4,
-  },
-  editInput: {
-    backgroundColor: "#0D0D0D",
-    borderWidth: 1,
-    borderColor: "rgba(0, 255, 179, 0.3)",
-    borderRadius: 8,
-    padding: 12,
-    color: "#FFFFFF",
-    fontSize: 14,
-  },
-  editTextarea: {
-    height: 80,
-    textAlignVertical: "top",
-  },
-  saveButton: {
-    backgroundColor: "#00FFB3",
-    borderRadius: 8,
-    paddingVertical: 12,
-    alignItems: "center",
-    marginTop: 8,
-  },
-  saveButtonText: {
-    color: "#000000",
-    fontSize: 16,
-    fontWeight: "600",
   },
 })

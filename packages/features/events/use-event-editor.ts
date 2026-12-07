@@ -1,0 +1,142 @@
+import { useRef, useState } from "react"
+import { eventSchema, eventService, eventUpdateSchema, placeErrorStatus } from "@radar/api"
+import type { EventWriteFields, IEventResponse } from "@radar/types"
+import { eventTimezone, formatEventDate, parseEventDate } from "./event-dates"
+import { useEventLocation } from "./use-event-location"
+import { useEventsStore } from "./use-events-store"
+
+function initialFields(event?: IEventResponse) {
+  const timezone = eventTimezone(event?.timezone)
+  return {
+    title: event?.title ?? "",
+    description: event?.description ?? "",
+    category: event?.category ?? "",
+    startDate: event?.startDate ? formatEventDate(new Date(event.startDate), timezone) : "",
+    endDate: event?.endDate ? formatEventDate(new Date(event.endDate), timezone) : "",
+    isPublic: event?.isPublic ?? true,
+    maxAttendees: String(event?.maxAttendees ?? (event ? "" : 50)),
+    price: String(event?.price ?? (event ? "" : 0)),
+  }
+}
+
+export function useEventEditor(event: IEventResponse | undefined, onSaved: () => void) {
+  const saveOwnedEvent = useEventsStore((state) => state.saveOwnedEvent)
+  const location = useEventLocation(event)
+  const [initial] = useState(() => initialFields(event))
+  const [values, setFields] = useState(initial)
+  const [editedDates, setEditedDates] = useState({ startDate: false, endDate: false })
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const inFlight = useRef(false)
+  const [saving, setSaving] = useState(false)
+  const timezone = eventTimezone(location.confirmed?.timezone ?? (location.changed ? undefined : event?.timezone))
+  const originalDate = (field: "startDate" | "endDate") => {
+    const original = event?.[field]
+    return original ? formatEventDate(new Date(original), timezone) : ""
+  }
+  const fields = {
+    ...values,
+    startDate: !event || editedDates.startDate ? values.startDate : originalDate("startDate"),
+    endDate: !event || editedDates.endDate ? values.endDate : originalDate("endDate"),
+  }
+
+  function change<K extends keyof typeof fields>(field: K, value: (typeof fields)[K]) {
+    if (field === "startDate" || field === "endDate") {
+      setEditedDates((previous) => ({ ...previous, [field]: true }))
+    }
+    setFields((previous) => ({ ...previous, [field]: value }))
+    setErrors((previous) => ({ ...previous, [field]: "", save: "" }))
+  }
+
+  function changed(field: keyof typeof fields) {
+    return !event || fields[field] !== initial[field]
+  }
+
+  function buildPayload() {
+    const payload: Partial<EventWriteFields> = {}
+    if (changed("title")) payload.title = fields.title
+    if (changed("description")) payload.description = fields.description
+    if (changed("category") && (event || fields.category.trim())) payload.category = fields.category
+    if (changed("isPublic")) payload.isPublic = fields.isPublic
+    if (changed("maxAttendees") && (event || fields.maxAttendees.trim())) {
+      payload.maxAttendees = fields.maxAttendees.trim() ? Number(fields.maxAttendees) : NaN
+    }
+    if (changed("price") && (event || fields.price.trim())) {
+      payload.price = fields.price.trim() ? Number(fields.price.replace(",", ".")) : NaN
+    }
+
+    for (const field of ["startDate", "endDate"] as const) {
+      if (!event || (editedDates[field] && fields[field] !== originalDate(field))) {
+        payload[field] = parseEventDate(fields[field], timezone)?.toISOString() ?? ""
+      }
+    }
+    if (!event || location.changed || location.venueName.trim() !== (event.venueName ?? "")) {
+      payload.venueName = location.venueName.trim() || null
+    }
+    return { ...payload, ...(!event || location.changed ? location.locationPayload() : undefined) }
+  }
+
+  async function save() {
+    if (inFlight.current || location.busy) return
+
+    if ((!event || location.changed) && !location.canWriteLocation()) {
+      setErrors({ save: "placeRateLimited" })
+      return
+    }
+    const payload = buildPayload()
+    const submission = event
+      ? { mode: "edit" as const, result: eventUpdateSchema.safeParse(payload) }
+      : { mode: "create" as const, result: eventSchema.safeParse(payload) }
+    const nextErrors: Record<string, string> = {}
+    if ((!event || location.changed) && !location.confirmed) nextErrors.location = "unconfirmedLocation"
+
+    if (event && (payload.startDate !== undefined || payload.endDate !== undefined)) {
+      const startDate = Date.parse(payload.startDate ?? event.startDate)
+      const endDate = Date.parse(payload.endDate ?? event.endDate ?? "")
+      if (!Number.isFinite(startDate)) nextErrors.startDate = "invalidDate"
+      if (!Number.isFinite(endDate)) nextErrors.endDate = "invalidDate"
+      else if (endDate <= startDate) nextErrors.endDate = "invalidEndDate"
+    }
+
+    if (!submission.result.success) {
+      for (const issue of submission.result.error.issues) {
+        const field = String(issue.path[0])
+        const key = field === "latitude" || field === "longitude" ? "location" : field
+        nextErrors[key] ??= issue.message
+      }
+      setErrors(nextErrors)
+      return
+    }
+
+    if (Object.keys(nextErrors).length) {
+      setErrors(nextErrors)
+      return
+    }
+    if (submission.mode === "edit" && !Object.keys(payload).length) {
+      onSaved()
+      return
+    }
+
+    inFlight.current = true
+    setSaving(true)
+    setErrors({})
+    try {
+      const saved = submission.mode === "edit" && event
+        ? await eventService.updateEvent(event.eventId, submission.result.data)
+        : submission.mode === "create" ? await eventService.createEvent(submission.result.data) : undefined
+      if (saved) {
+        saveOwnedEvent(saved)
+        onSaved()
+      }
+    } catch (error) {
+      const status = placeErrorStatus(error)
+      if ((status === 409 || status === 404) && location.recoverPlace(status)) return
+      if (status === 429) location.registerRateLimit(error)
+      setErrors({ save: status === 429 ? "placeRateLimited" : "saveFailed" })
+    } finally {
+      inFlight.current = false
+      setSaving(false)
+    }
+  }
+
+  return { fields, change, location, timezone, errors, saving, save }
+}
