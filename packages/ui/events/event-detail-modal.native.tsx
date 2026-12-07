@@ -1,33 +1,35 @@
 import React from "react"
-import { View, Text, TouchableOpacity, Modal, StyleSheet } from "react-native"
+import { View, Text, TouchableOpacity, Modal, ScrollView, StyleSheet } from "react-native"
 import { X } from "lucide-react-native"
 import type { IEventResponse } from "@radar/types"
+import { eventDetailFields, eventDetailLabels } from "./event-detail-fields"
 
 interface EventDetailModalProps {
   event: IEventResponse
   onClose: () => void
+  inProgress?: boolean
 }
 
-export const EventDetailModal: React.FC<EventDetailModalProps> = ({ event, onClose }) => {
+export const EventDetailModal: React.FC<EventDetailModalProps> = ({ event, onClose, inProgress }) => {
   return (
     <Modal visible transparent onRequestClose={onClose}>
       <View style={styles.container}>
         <View style={styles.modal}>
           <View style={styles.header}>
             <Text style={styles.title}>{event.title}</Text>
-            <TouchableOpacity onPress={onClose}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={eventDetailLabels.close} onPress={onClose}>
               <X color="#C5C5C5" />
             </TouchableOpacity>
           </View>
-          <Text style={styles.description}>{event.description}</Text>
-          <View style={styles.details}>
-            <Text style={styles.detailText}>
-              <Text style={styles.bold}>Ubicación:</Text> {event.location}
-            </Text>
-            <Text style={styles.detailText}>
-              <Text style={styles.bold}>Fecha:</Text> {new Date(event.startDate).toLocaleDateString("es-AR")}
-            </Text>
-          </View>
+          <ScrollView bounces={false}>
+            {inProgress && <Text style={styles.inProgress}>{eventDetailLabels.inProgress}</Text>}
+            <Text style={styles.description}>{event.description}</Text>
+            {eventDetailFields(event, eventDetailLabels).map(({ key, label, value }) => (
+              <Text key={key} style={styles.detailText}>
+                <Text style={styles.bold}>{label}</Text> {value}
+              </Text>
+            ))}
+          </ScrollView>
         </View>
       </View>
     </Modal>
@@ -46,6 +48,7 @@ const styles = StyleSheet.create({
     padding: 24,
     borderRadius: 24,
     width: "90%",
+    maxHeight: "90%",
     borderWidth: 1,
     borderColor: "rgba(0, 255, 179, 0.3)",
   },
@@ -56,6 +59,8 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   title: {
+    flex: 1,
+    marginRight: 8,
     fontSize: 20,
     fontWeight: "bold",
     color: "#FFFFFF",
@@ -66,8 +71,10 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     marginBottom: 24,
   },
-  details: {
-    marginTop: 16,
+  inProgress: {
+    color: "#FF9CBD",
+    fontWeight: "600",
+    marginBottom: 12,
   },
   detailText: {
     color: "#FFFFFF",

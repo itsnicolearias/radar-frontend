@@ -147,7 +147,7 @@ export interface IRadarSignal {
 
 export interface IRadarNearbyResponse {
   users: IRadarUser[]
-  events: any[]
+  events: IEventResponse[]
   signals: IRadarSignal[]
 }
 

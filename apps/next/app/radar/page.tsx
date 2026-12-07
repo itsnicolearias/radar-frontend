@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import {
@@ -18,7 +18,6 @@ import {
   signalService,
 } from "@radar/api"
 import type {
-  IEventResponse,
   IRadarUser,
   IRadarSignal,
   IConnectionResponse,
@@ -36,6 +35,9 @@ import { UserProfileModal } from "../../../../packages/ui/profile/user-profile-m
 import { EventDetailModal } from "../../../../packages/ui/events/event-detail-modal"
 import { UserMarker } from "../../../../packages/ui/radar/user-marker"
 import { EventMarker } from "../../../../packages/ui/radar/event-marker"
+import { projectRadarEvents } from "../../../../packages/features/radar/event-projection"
+import { useRadarEventClock } from "../../../../packages/features/radar/use-radar-event-clock"
+import { isRadarEventInProgress } from "../../../../packages/features/events/radar-event-status"
 import { CentralUserMarker } from "../../../../packages/ui/radar/central-user-marker"
 import { AnimatePresence, motion } from "framer-motion"
 import { Radio, MapPin, RefreshCcw } from "lucide-react"
@@ -51,7 +53,6 @@ import type { MarkerPosition } from "../../../../lib/utils/collision-detection"
 
 const CENTER = 50
 const USER_RADII = [12.5, 20, 27.5, 35]
-const EVENT_RADII = [30, 38, 46]
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5))
 const RADIAL_JITTER = 1.2
 const ANGLE_JITTER = Math.PI / 36
@@ -63,25 +64,6 @@ function hashToUnit(value: string, salt = ""): number {
     hash = (hash * 31 + input.charCodeAt(i)) | 0
   }
   return Math.abs(hash % 1000) / 1000
-}
-
-/* =========================
-   MARKER POSITION (NO DISTANCE)
-========================= */
-
-function getMarkerPosition(
-  index: number,
-  total: number,
-  type: "user" | "event",
-) {
-  const angle = (index / Math.max(total, 1)) * Math.PI * 2
-  const radii = type === "event" ? EVENT_RADII : USER_RADII
-  const radius = radii[index % radii.length]
-
-  return {
-    x: CENTER + radius * Math.cos(angle),
-    y: CENTER + radius * Math.sin(angle),
-  }
 }
 
 function getMarkerPositionFromBearing(
@@ -130,6 +112,7 @@ export default function RadarPage() {
     currentLocation,
     setNearbyUsers,
     setNearbyEvents,
+    pruneExpiredEvents,
     setNearbySignals,
     setCurrentLocation,
     addNearbySignal,
@@ -141,7 +124,11 @@ export default function RadarPage() {
 
   const [radius, setRadius] = useState(10000)
   const [selectedUser, setSelectedUser] = useState<IRadarUser | null>(null)
-  const [selectedEvent, setSelectedEvent] = useState<IEventResponse | null>(null)
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(null)
+  const radarRef = useRef<HTMLDivElement>(null)
+  const [radarSize, setRadarSize] = useState(0)
+  const requestId = useRef(0)
+  const eventNow = useRadarEventClock()
   const [selectedSignal, setSelectedSignal] = useState<IRadarSignal | null>(null)
   const [pendingsConnections, setPendingsConnections] = useState<IConnectionResponse[]>([])
   const [isSendSignalModalOpen, setIsSendSignalModalOpen] = useState(false)
@@ -154,14 +141,14 @@ export default function RadarPage() {
   const [newMarkersCount, setNewMarkersCount] = useState(0)
   const [newMarkerIds, setNewMarkerIds] = useState<Set<string>>(new Set())
   
-  const searchMessages = [
+  const searchMessages = useMemo(() => [
     t("searchMessages.one"),
     t("searchMessages.two"),
     t("searchMessages.three"),
     t("searchMessages.four"),
     t("searchMessages.five"),
     t("searchMessages.six"),
-  ]
+  ], [t])
   /* =========================
      SOCKET
   ========================= */
@@ -178,13 +165,21 @@ export default function RadarPage() {
      FETCH
   ========================= */
 
-  const fetchNearbyData = async () => {
+  const fetchNearbyData = useCallback(async () => {
     if (!currentLocation || !isVisible) return
 
+    const id = ++requestId.current
+    const isCurrent = () => requestId.current === id && useAuthStore.getState().isVisible &&
+      useRadarStore.getState().currentLocation === currentLocation
+    pruneExpiredEvents(Date.now())
     setIsSearching(true)
     let msgIndex = 0
 
     const msgTimer = setInterval(() => {
+      if (!isCurrent()) {
+        clearInterval(msgTimer)
+        return
+      }
       setSearchMessage(searchMessages[msgIndex % searchMessages.length])
       msgIndex++
     }, 1500)
@@ -196,7 +191,9 @@ export default function RadarPage() {
         radius,
       )
 
-      const prevIds = new Set(nearbyUsers.map((u) => u.userId))
+      if (!isCurrent()) return
+
+      const prevIds = new Set(useRadarStore.getState().nearbyUsers.map((u) => u.userId))
       setNewMarkerIds(
         new Set(users.filter((u) => !prevIds.has(u.userId)).map((u) => u.userId)),
       )
@@ -205,24 +202,66 @@ export default function RadarPage() {
       setNearbyEvents(events)
       setNearbySignals(signals)
 
-      setConnections(await connectionService.getAcceptedConnections())
-      setPendingsConnections(await connectionService.getMyPendingConnections())
+      setTimeout(() => {
+        if (isCurrent()) setNewMarkerIds(new Set())
+      }, 3000)
 
-      setTimeout(() => setNewMarkerIds(new Set()), 3000)
+      const connections = await connectionService.getAcceptedConnections()
+      if (!isCurrent()) return
+      setConnections(connections)
+      const pending = await connectionService.getMyPendingConnections()
+      if (isCurrent()) setPendingsConnections(pending)
+    } catch (error) {
+      if (isCurrent()) console.error("Error fetching nearby data:", error)
     } finally {
       clearInterval(msgTimer)
-      setTimeout(() => setIsSearching(false), 800)
+      if (isCurrent()) setTimeout(() => {
+        if (isCurrent()) setIsSearching(false)
+      }, 800)
     }
-  }
+  }, [currentLocation, isVisible, radius, searchMessages, pruneExpiredEvents,
+    setNearbyUsers, setNearbyEvents, setNearbySignals, setConnections])
 
   useEffect(() => {
-    if (isVisible) fetchNearbyData()
-    else {
+    if (!isVisible) {
       setNearbyUsers([])
       setNearbyEvents([])
       setNearbySignals([])
+      setIsSearching(false)
+      return
     }
-  }, [isVisible, radius, setNearbyUsers, setNearbyEvents, setNearbySignals])
+
+    let refreshFrame: number
+    function refreshWhenVisible() {
+      if (document.visibilityState !== "visible") return
+      cancelAnimationFrame(refreshFrame)
+      refreshFrame = requestAnimationFrame(() => void fetchNearbyData())
+    }
+    function refreshOnPageRestore(event: PageTransitionEvent) {
+      if (event.persisted) refreshWhenVisible()
+    }
+
+    void fetchNearbyData()
+    document.addEventListener("visibilitychange", refreshWhenVisible)
+    window.addEventListener("focus", refreshWhenVisible)
+    window.addEventListener("pageshow", refreshOnPageRestore)
+    return () => {
+      requestId.current++
+      cancelAnimationFrame(refreshFrame)
+      document.removeEventListener("visibilitychange", refreshWhenVisible)
+      window.removeEventListener("focus", refreshWhenVisible)
+      window.removeEventListener("pageshow", refreshOnPageRestore)
+    }
+  }, [fetchNearbyData, isVisible, setNearbyUsers, setNearbyEvents, setNearbySignals])
+
+  useEffect(() => {
+    const radar = radarRef.current
+    if (!radar) return
+
+    const observer = new ResizeObserver(([entry]) => setRadarSize(entry.contentRect.width))
+    observer.observe(radar)
+    return () => observer.disconnect()
+  }, [])
 
   const handleSendSignal = async (note?: string) => {
     try {
@@ -273,10 +312,6 @@ export default function RadarPage() {
     } catch (error) {
       console.error("Error registering profile view:", error)
     }
-  }
-
-  const handleEventClick = (event: IEventResponse) => {
-    setSelectedEvent(event)
   }
 
   const handleSignalClick = async (senderId: string) => {
@@ -352,6 +387,11 @@ export default function RadarPage() {
   })
 
   const { isModalOpen } = useUIStore()
+  const eventMarkers = useMemo(
+    () => isVisible ? projectRadarEvents(nearbyEvents, currentLocation, radius, radarSize) : [],
+    [isVisible, nearbyEvents, currentLocation, radius, radarSize],
+  )
+  const selectedEvent = eventMarkers.find(({ event }) => event.eventId === selectedEventId)?.event
 
   return (
     <div className="relative w-full h-screen bg-black  flex flex-col">
@@ -371,7 +411,12 @@ export default function RadarPage() {
           {[2000, 5000, 10000].map((r) => (
             <button
               key={r}
-              onClick={() => setRadius(r)}
+              onClick={() => {
+                if (radius === r) return
+                requestId.current++
+                setSelectedEventId(null)
+                setRadius(r)
+              }}
               className={`flex-1 py-2 rounded-full text-sm ${
                 radius === r
                   ? "bg-gradient-to-r from-[#00FFB3] to-[#1DE3F2] text-black"
@@ -405,6 +450,7 @@ export default function RadarPage() {
       {/* RADAR */}
       <div className={cn("flex-1 flex items-center justify-center relative", selectedUser && "pointer-events-none")}>
         <motion.div
+          ref={radarRef}
           className="relative w-full max-w-[420px] aspect-square"
           style={{ pointerEvents: isModalOpen ? 'none' : 'auto', filter: isModalOpen ? 'blur(2px)' : 'none' }}
         >
@@ -559,17 +605,15 @@ export default function RadarPage() {
               })
             })()}
 
-          {/* EVENTS 
-          {isVisible &&
-            nearbyEvents.map((e, i) => (
-              <EventMarker
-                    key={e.eventId}
-                    event={e}
-                    position={position}
-                    onClick={() => handleEventClick(e)}
-                    index={i}
-                  />
-            ))}*/}
+          {eventMarkers.map(({ event, position }, index) => (
+            <EventMarker
+              key={event.eventId}
+              event={event}
+              position={{ x: position.x / radarSize * 100, y: position.y / radarSize * 100 }}
+              onClick={() => setSelectedEventId(event.eventId)}
+              index={index}
+            />
+          ))}
         </motion.div>
 
         {/* ACTION BUTTONS */}
@@ -680,10 +724,17 @@ export default function RadarPage() {
       {selectedEvent && (
         <EventDetailModal
           event={selectedEvent}
-          onClose={() => setSelectedEvent(null)}
+          onClose={() => setSelectedEventId(null)}
+          inProgress={isRadarEventInProgress(selectedEvent, eventNow)}
           labels={{
             location: t("eventDetail.location"),
             date: t("eventDetail.date"),
+            endDate: t("eventDetail.endDate"),
+            category: t("eventDetail.category"),
+            distance: t("eventDetail.distance"),
+            missing: t("eventDetail.missing"),
+            inProgress: t("eventDetail.inProgress"),
+            close: t("close"),
             dateLocale: t("eventDetail.dateLocale"),
           }}
         />
