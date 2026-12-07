@@ -4,7 +4,7 @@ import { hasCoordinates, type Coordinates } from "../events/event-location"
 
 type Point = { x: number; y: number }
 
-export const EVENT_MARKER_SIZE = 36
+export const EVENT_MARKER_SIZE = 44
 const OUTER_RING_RADIUS = 0.425
 const MAX_ANGLE_OFFSET = Math.PI / 15
 const MAX_RADIAL_OFFSET = 0.07
