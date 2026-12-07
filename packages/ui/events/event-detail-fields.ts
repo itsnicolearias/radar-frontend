@@ -14,23 +14,27 @@ export const eventDetailLabels = {
   dateLocale: "es-AR",
 }
 
-export function eventDetailFields(event: IEventResponse, labels: typeof eventDetailLabels) {
-  const dateFormat = new Intl.DateTimeFormat(labels.dateLocale, {
+export function formatEventDate(value: string | null, locale: string, timezone?: string | null) {
+  const date = value ? Date.parse(value) : NaN
+  if (!Number.isFinite(date)) return undefined
+
+  return new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
     timeStyle: "short",
-    timeZone: eventTimezone(event.timezone),
-  })
-  const formatDate = (value: string | null) => {
-    const date = value ? Date.parse(value) : NaN
-    return Number.isFinite(date) ? dateFormat.format(date) : labels.missing
-  }
+    timeZone: eventTimezone(timezone),
+  }).format(date)
+}
 
-  const { distance } = event
-  const formattedDistance = distance == null
-    ? labels.missing
-    : distance < 1000
-      ? `${Math.round(distance)} m`
-      : `${(distance / 1000).toLocaleString(labels.dateLocale, { maximumFractionDigits: 1 })} km`
+export function formatEventDistance(distance: number | undefined, locale: string) {
+  if (distance == null || !Number.isFinite(distance) || distance < 0) return undefined
+  return distance < 1000
+    ? `${Math.round(distance)} m`
+    : `${(distance / 1000).toLocaleString(locale, { maximumFractionDigits: 1 })} km`
+}
+
+export function eventDetailFields(event: IEventResponse, labels: typeof eventDetailLabels) {
+  const formatDate = (value: string | null) => formatEventDate(value, labels.dateLocale, event.timezone) ?? labels.missing
+  const formattedDistance = formatEventDistance(event.distance, labels.dateLocale) ?? labels.missing
   const category = eventCategoryOptions(labels.dateLocale)
     .find(({ value }) => matchesEventCategory(event.category, value))?.label ?? event.category
 

@@ -3,8 +3,9 @@
     "title": "Nearby events",
     "myEvents": "My events",
     "showingMyEvents": "Showing my events",
-    "emptyTitle": "No events available",
+    "emptyTitle": "No nearby events match these filters",
     "emptySubtitle": "Create the first event in your area",
+    "deleteEvent": "Delete event",
     "confirmDelete": "Are you sure you want to delete this event?",
     "alerts": {
       "deleted": "Event deleted successfully",
@@ -25,7 +26,12 @@
       "tomorrow": "Tomorrow",
       "interested": "I’m interested",
       "notInterested": "Not interested",
-      "boosted": "BOOSTED"
+      "boosted": "BOOSTED",
+      "start": "Starts",
+      "end": "Ends",
+      "missing": "Not provided",
+      "upcoming": "Upcoming",
+      "inProgress": "In progress"
     },
     "edit": {
       "title": "Edit event",
@@ -62,6 +68,15 @@
         "startDateRequired": "Start date is required",
         "endDateRequired": "End date is required"
       }
-    }
+    },
+    "radius": "Search radius",
+    "locationTitle": "Location unavailable",
+    "locationSubtitle": "Allow location access to see nearby events.",
+    "radiusUnavailable": "Your plan does not include nearby searches.",
+    "emptyOwnTitle": "None of your active events match these filters",
+    "loading": "Loading events…",
+    "loadError": "Could not load events.",
+    "retry": "Retry",
+    "loadMore": "Load more"
   }
 }

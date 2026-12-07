@@ -7,6 +7,7 @@ interface EventsState {
   myEvents: IEventResponse[]
   isLoading: boolean
   error: string | null
+  revision: number
   selectedCategory: string | null
   setEvents: (events: IEventResponse[], page?: { count: number; viewerId?: string }) => void
   setMyEvents: (events: IEventResponse[]) => void
@@ -27,6 +28,7 @@ const initialState = {
   isLoading: false,
   error: null,
   selectedCategory: null,
+  revision: 0,
 }
 
 export const useEventsStore = create<EventsState>()(
@@ -50,6 +52,7 @@ export const useEventsStore = create<EventsState>()(
 
     saveOwnedEvent: (event) =>
       set((state) => {
+        state.revision++
         for (const list of [state.events, state.myEvents]) {
           const index = list.findIndex(({ eventId }) => eventId === event.eventId)
           if (index === -1) list.unshift(event)
@@ -59,12 +62,14 @@ export const useEventsStore = create<EventsState>()(
 
     addEvent: (event) =>
       set((state) => {
+        state.revision++
         state.events.unshift(event)
         state.myEvents.unshift(event)
       }),
 
     updateEvent: (eventId, updatedEvent) =>
       set((state) => {
+        state.revision++
         const index = state.events.findIndex((e) => e.eventId === eventId)
         if (index !== -1) {
           state.events[index] = { ...state.events[index], ...updatedEvent }
@@ -77,23 +82,21 @@ export const useEventsStore = create<EventsState>()(
 
     removeEvent: (eventId) =>
       set((state) => {
+        state.revision++
         state.events = state.events.filter((e) => e.eventId !== eventId)
         state.myEvents = state.myEvents.filter((e) => e.eventId !== eventId)
       }),
 
     toggleInterest: (eventId, userId) =>
       set((state) => {
-        const event = state.events.find((e) => e.eventId === eventId)
-        if (event) {
-          const isCurrentlyInterested = event.InterestedUsers?.some((u) => u.userId === userId)
-          if (isCurrentlyInterested) {
-            event.InterestedUsers = event.InterestedUsers?.filter((u) => u.userId !== userId) || []
-          } else {
-            if (!event.InterestedUsers) {
-              event.InterestedUsers = []
-            }
-            event.InterestedUsers.push({ userId } as any)
-          }
+        for (const list of [state.events, state.myEvents]) {
+          const event = list.find((e) => e.eventId === eventId)
+          if (!event) continue
+
+          const interestedUsers = event.InterestedUsers ?? []
+          event.InterestedUsers = interestedUsers.some((user) => user.userId === userId)
+            ? interestedUsers.filter((user) => user.userId !== userId)
+            : [...interestedUsers, { userId }]
         }
       }),
 

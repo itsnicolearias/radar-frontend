@@ -276,10 +276,11 @@ export interface IEventResponse extends EventPlaceMetadata {
   InterestedUsers?: Pick<IUser, "userId">[]
 }
 
-export type IEventApiResponse = Omit<IEventResponse, "latitude" | "longitude" | "price"> & {
+export type IEventApiResponse = Omit<IEventResponse, "latitude" | "longitude" | "price" | "distance"> & {
   latitude: string | number | null
   longitude: string | number | null
   price: string | number | null
+  distance?: string | number | null
 }
 
 export interface EventWriteFields {
@@ -340,6 +341,11 @@ export interface GeocodedPlace extends EventPlace {
   timezone: string
   precision: "approximate" | "exact"
 }
+
+export type EventsListQuery = { page?: number; limit?: number } & (
+  | (PlaceCoordinates & { radius: number })
+  | { latitude?: never; longitude?: never; radius?: never }
+)
 
 export interface IEventsListResponse {
   rows: IEventResponse[]

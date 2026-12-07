@@ -1,64 +1,44 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Dimensions, Alert } from "react-native"
-import { useRouter } from "expo-router"
-import { matchesEventCategory, useEventsStore, useAuthStore } from "@radar/features"
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, ActivityIndicator } from "react-native"
+import { useCallback, useState } from "react"
+import { useFocusEffect, useRouter } from "expo-router"
+import { eventListCategories, useEventsList, useEventsStore, useAuthStore } from "@radar/features"
 import { eventService } from "@radar/api"
 import { PlaceAttribution } from "../components/events/location-picker"
 import { BottomNavNative } from "../../../packages/ui/navigation/bottom-nav.native"
 import { Edit, Trash2 } from "lucide-react-native"
+import { isRadarEventInProgress } from "../../../packages/features/events/radar-event-status"
+import { formatEventDate, formatEventDistance } from "../../../packages/ui/events/event-detail-fields"
 
-const { width } = Dimensions.get("window")
-const CATEGORIES = ["Todos", "Música", "Gastronomía", "Arte", "Deportes", "Social"]
+const CATEGORY_LABELS = { music: "Música", food: "Gastronomía", art: "Arte", sports: "Deportes", social: "Social" }
 
 export default function EventsScreen() {
   const router = useRouter()
-  const { events, setEvents, toggleInterest, selectedCategory, setSelectedCategory, setLoading, removeEvent } = useEventsStore()
+  const [isFocused, setIsFocused] = useState(false)
+  useFocusEffect(useCallback(() => {
+    setIsFocused(true)
+    return () => setIsFocused(false)
+  }, []))
+  const {
+    events, now, showMyEvents, setShowMyEvents, selectedCategory, setSelectedCategory,
+    radius, radiusOptions, setRadius, missingLocation, radiusUnavailable, isLoading, hasError, hasMore, loadMore,
+  } = useEventsList(isFocused)
+  const { toggleInterest, removeEvent } = useEventsStore()
   const { user } = useAuthStore()
-  const [showMyEvents, setShowMyEvents] = useState(false)
-
-  useEffect(() => {
-    let active = true
-    const fetchEvents = async () => {
-      setLoading(true)
-      try {
-        const response = await eventService.getAllEvents()
-        if (active) setEvents(response.rows, { count: response.count, viewerId: useAuthStore.getState().user?.userId })
-      } catch (error) {
-        console.error("[v0] Error fetching events:", error)
-      } finally {
-        if (active) setLoading(false)
-      }
-    }
-
-    fetchEvents()
-    return () => { active = false }
-  }, [setEvents, setLoading])
 
   const handleInterestClick = async (eventId: string, isInterested: boolean) => {
+    if (!user?.userId) return
     try {
       if (isInterested) {
         await eventService.unmarkInterest(eventId)
       } else {
         await eventService.markInterest(eventId)
       }
-      // Update local state immediately
-      toggleInterest(eventId, user!.userId!)
+      toggleInterest(eventId, user.userId)
     } catch (error) {
       console.error("[v0] Error toggling interest:", error)
     }
-  }
-
-  const filteredEvents = events.filter((event) => {
-    if (showMyEvents && event.userId !== user?.userId) return false
-    if (selectedCategory && selectedCategory !== "Todos" && !matchesEventCategory(event.category, selectedCategory)) return false
-    return true
-  })
-
-  const formatDate = (date: string) => {
-    const eventDate = new Date(date)
-    return eventDate.toLocaleDateString("es-AR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
   }
 
   const handleDeleteEvent = (eventId: string) => {
@@ -96,22 +76,37 @@ export default function EventsScreen() {
         </View>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoriesScroll}>
-          {CATEGORIES.map((category) => (
+          {[null, ...eventListCategories].map((category) => (
             <TouchableOpacity
-              key={category}
+              key={category ?? "all"}
               style={[styles.categoryChip, selectedCategory === category && styles.categoryChipActive]}
-              onPress={() => setSelectedCategory(selectedCategory === category ? "Todos" : category)}
+              onPress={() => setSelectedCategory(selectedCategory === category ? null : category)}
+              accessibilityState={{ selected: selectedCategory === category }}
             >
               <Text style={[styles.categoryText, selectedCategory === category && styles.categoryTextActive]}>
-                {category}
+                {category ? CATEGORY_LABELS[category] : "Todos"}
               </Text>
             </TouchableOpacity>
           ))}
         </ScrollView>
 
+        {!showMyEvents && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoriesScroll} accessibilityLabel="Radio de búsqueda">
+            {radiusOptions.map((meters) => (
+              <TouchableOpacity key={meters} accessibilityRole="button" accessibilityState={{ selected: radius === meters }}
+                style={[styles.categoryChip, radius === meters && styles.categoryChipActive]} onPress={() => setRadius(meters)}>
+                <Text style={[styles.categoryText, radius === meters && styles.categoryTextActive]}>
+                  {(meters / 1000).toLocaleString("es-AR")} km
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        )}
+
         <TouchableOpacity
           style={[styles.myEventsButton, showMyEvents && styles.myEventsButtonActive]}
           onPress={() => setShowMyEvents(!showMyEvents)}
+          accessibilityState={{ selected: showMyEvents }}
         >
           <Text style={[styles.myEventsText, showMyEvents && styles.myEventsTextActive]}>
             {showMyEvents ? "Mostrando mis eventos" : "Mis eventos"}
@@ -120,76 +115,100 @@ export default function EventsScreen() {
       </View>
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-        {filteredEvents.some((event) => event.locationSource || event.geocodingProvider) && (
+        {events.some((event) => event.locationSource || event.geocodingProvider) && (
           <View style={styles.attribution}><PlaceAttribution /></View>
         )}
-        {filteredEvents.length === 0 ? (
+        {missingLocation && (
           <View style={styles.emptyState}>
-            <Text style={styles.emptyText}>No hay eventos disponibles</Text>
-            <Text style={styles.emptySubtext}>Crea el primer evento de tu zona</Text>
+            <Text style={styles.emptyText}>Ubicación no disponible</Text>
+            <Text style={styles.emptySubtext}>Activa los permisos de ubicación para ver eventos cercanos.</Text>
           </View>
-        ) : (
-          filteredEvents.map((event) => {
-            const isInterested = event?.InterestedUsers?.some((u) => u.userId === user?.userId)
-            const isOwner = event.userId === user?.userId
+        )}
+        {radiusUnavailable && <Text style={[styles.emptyState, styles.emptyText]}>Tu plan no incluye búsquedas cercanas.</Text>}
+        {events.length === 0 && !isLoading && !hasError && !missingLocation && !radiusUnavailable && !hasMore && (
+          <View style={styles.emptyState}>
+            <Text style={styles.emptyText}>
+              {showMyEvents ? "No hay eventos propios activos con estos filtros" : "No hay eventos cercanos con estos filtros"}
+            </Text>
+          </View>
+        )}
+        {events.map((event) => {
+          const isInterested = event.InterestedUsers?.some((u) => u.userId === user?.userId)
+          const isOwner = event.userId === user?.userId
+          const distance = formatEventDistance(event.distance, "es-AR")
+          const start = formatEventDate(event.startDate, "es-AR", event.timezone)
+          const end = formatEventDate(event.endDate, "es-AR", event.timezone)
 
-            return (
-              <View key={event.eventId} style={styles.eventCardWrapper}>
-                <TouchableOpacity
-                  style={styles.eventCard}
-                  onPress={() => router.push(`/events/${event.eventId}`)}
-                >
-                  <View style={styles.eventImage}>
-                    <Text style={styles.eventImageText}>{event.title[0]}</Text>
+          return (
+            <View key={event.eventId} style={styles.eventCardWrapper}>
+              <TouchableOpacity
+                style={styles.eventCard}
+                onPress={() => router.push(`/events/${event.eventId}`)}
+              >
+                <View style={styles.eventImage}>
+                  <Text style={styles.eventImageText}>{event.title[0]}</Text>
+                </View>
+
+                <View style={styles.eventInfo}>
+                  <Text style={styles.eventTitle} numberOfLines={1}>
+                    {event.title}
+                  </Text>
+                  <Text style={styles.eventLocation} numberOfLines={1}>
+                    📍 {event.location}{distance ? ` · ${distance}` : ""}
+                  </Text>
+                  <View style={styles.eventMeta}>
+                    <Text style={styles.eventStatus}>{isRadarEventInProgress(event, now) ? "En curso" : "Próximamente"}</Text>
+                    <Text style={styles.eventDate}>Inicio · {start ?? "Sin informar"}</Text>
+                    <Text style={styles.eventDate}>Finalización · {end ?? "Sin informar"}</Text>
+                    <Text style={styles.eventAttendees}>👥 {event.attendeesCount ?? event.InterestedUsers?.length ?? 0}</Text>
                   </View>
-
-                  <View style={styles.eventInfo}>
-                    <Text style={styles.eventTitle} numberOfLines={1}>
-                      {event.title}
-                    </Text>
-                    <Text style={styles.eventLocation} numberOfLines={1}>
-                      📍 {event.location} · {event.distance}
-                    </Text>
-                    <View style={styles.eventMeta}>
-                      <Text style={styles.eventDate}>🕐 {formatDate(event.startDate)}</Text>
-                      <Text style={styles.eventAttendees}>👥 {event.InterestedUsers?.length || 0}</Text>
+                  <View style={styles.eventFooter}>
+                    <View style={styles.categoryBadge}>
+                      <Text style={styles.categoryBadgeText}>{event.category}</Text>
                     </View>
-                    <View style={styles.eventFooter}>
-                      <View style={styles.categoryBadge}>
-                        <Text style={styles.categoryBadgeText}>{event.category}</Text>
-                      </View>
-                      <TouchableOpacity
-                        style={[styles.interestButton, isInterested && styles.interestButtonActive]}
-                        onPress={() => handleInterestClick(event.eventId, isInterested || false)}
-                      >
-                        <Text style={[styles.interestButtonText, isInterested && styles.interestButtonTextActive]}>
-                          {isInterested ? "No me interesa" : "Me interesa ❤️"}
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                </TouchableOpacity>
-
-                {isOwner && (
-                  <View style={styles.eventActions}>
                     <TouchableOpacity
-                      style={styles.editButton}
-                      accessibilityLabel="Editar evento"
-                      onPress={() => router.push({ pathname: "/events/create", params: { eventId: event.eventId } })}
+                      style={[styles.interestButton, isInterested && styles.interestButtonActive]}
+                      onPress={() => handleInterestClick(event.eventId, isInterested || false)}
                     >
-                      <Edit color="#000" size={16} />
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={styles.deleteButton}
-                      onPress={() => handleDeleteEvent(event.eventId)}
-                    >
-                      <Trash2 color="#FFF" size={16} />
+                      <Text style={[styles.interestButtonText, isInterested && styles.interestButtonTextActive]}>
+                        {isInterested ? "No me interesa" : "Me interesa ❤️"}
+                      </Text>
                     </TouchableOpacity>
                   </View>
-                )}
-              </View>
-            )
-          })
+                </View>
+              </TouchableOpacity>
+
+              {isOwner && (
+                <View style={styles.eventActions}>
+                  <TouchableOpacity
+                    style={styles.editButton}
+                    accessibilityLabel="Editar evento"
+                    onPress={() => router.push({ pathname: "/events/create", params: { eventId: event.eventId } })}
+                  >
+                    <Edit color="#000" size={16} />
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.deleteButton}
+                    accessibilityLabel="Eliminar evento"
+                    onPress={() => handleDeleteEvent(event.eventId)}
+                  >
+                    <Trash2 color="#FFF" size={16} />
+                  </TouchableOpacity>
+                </View>
+              )}
+            </View>
+          )
+        })}
+        {(isLoading || hasError || hasMore) && (
+          <View style={styles.pagination} accessibilityLiveRegion="polite">
+            {isLoading && <ActivityIndicator color="#00FFB3" accessibilityLabel="Cargando eventos" />}
+            {hasError && <Text style={styles.emptySubtext}>No se pudieron cargar los eventos.</Text>}
+            {(hasError || hasMore) && (
+              <TouchableOpacity accessibilityRole="button" style={styles.categoryChip} onPress={loadMore}>
+                <Text style={styles.eventStatus}>{hasError ? "Reintentar" : "Cargar más"}</Text>
+              </TouchableOpacity>
+            )}
+          </View>
         )}
       </ScrollView>
 
@@ -306,6 +325,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   emptySubtext: {
+    textAlign: "center",
     fontSize: 14,
     color: "#5A6E7A",
   },
@@ -344,9 +364,17 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   eventMeta: {
-    flexDirection: "row",
-    gap: 16,
+    gap: 4,
     marginBottom: 12,
+  },
+  eventStatus: {
+    color: "#00FFB3",
+    fontWeight: "600",
+  },
+  pagination: {
+    alignItems: "center",
+    gap: 12,
+    paddingBottom: 24,
   },
   eventDate: {
     fontSize: 14,

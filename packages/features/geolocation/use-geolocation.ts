@@ -22,7 +22,12 @@ export const useGeolocation = (enableTracking = true) => {
   const { setCurrentLocation } = useRadarStore()
 
   useEffect(() => {
-    if (!enableTracking) return
+    if (!enableTracking) {
+      setCurrentLocation(null)
+      return
+    }
+
+    let active = true
 
     // Check if geolocation is supported
     if (!navigator.geolocation) {
@@ -37,6 +42,7 @@ export const useGeolocation = (enableTracking = true) => {
     // Get initial position
     navigator.geolocation.getCurrentPosition(
       async (position) => {
+        if (!active) return
         const { latitude, longitude } = position.coords
         setState({
           latitude,
@@ -55,6 +61,7 @@ export const useGeolocation = (enableTracking = true) => {
         }
       },
       (error) => {
+        if (!active) return
         setState((prev) => ({
           ...prev,
           error: error.message,
@@ -71,6 +78,7 @@ export const useGeolocation = (enableTracking = true) => {
     // Watch position changes
     const watchId = navigator.geolocation.watchPosition(
       async (position) => {
+        if (!active) return
         const { latitude, longitude } = position.coords
         setState((prev) => ({
           ...prev,
@@ -88,6 +96,7 @@ export const useGeolocation = (enableTracking = true) => {
         }
       },
       (error) => {
+        if (!active) return
         console.log("[v0] Geolocation watch error:", error)
       },
       {
@@ -98,6 +107,7 @@ export const useGeolocation = (enableTracking = true) => {
     )
 
     return () => {
+      active = false
       navigator.geolocation.clearWatch(watchId)
     }
   }, [enableTracking, setCurrentLocation])
