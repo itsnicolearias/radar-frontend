@@ -35,9 +35,10 @@ export const useEventsStore = create<EventsState>()(
 
     setEvents: (events, page) =>
       set((state) => {
-        const visible = new Set(events.map(({ eventId }) => eventId))
+        const refreshed = new Map(events.map((event) => [event.eventId, event]))
+        state.myEvents = state.myEvents.map((event) => refreshed.get(event.eventId) ?? event)
         const savedOutsidePage = page?.viewerId && page.count > events.length
-          ? state.myEvents.filter((event) => event.userId === page.viewerId && !visible.has(event.eventId))
+          ? state.myEvents.filter((event) => event.userId === page.viewerId && !refreshed.has(event.eventId))
           : []
         state.events = [...savedOutsidePage, ...events]
       }),

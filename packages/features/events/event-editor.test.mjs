@@ -3,6 +3,7 @@ import { test } from "node:test"
 import { registerHooks } from "node:module"
 import { eventTimezone, formatEventDate, parseEventDate } from "./event-dates.ts"
 import { eventMapTiles, hasCoordinates } from "./event-location.ts"
+import { useEventsStore } from "./use-events-store.ts"
 
 const hooks = registerHooks({
   resolve(specifier, context, next) {
@@ -66,4 +67,34 @@ test("map tiles wrap at the antimeridian and zero is a valid single coordinate",
   const tiles = eventMapTiles({ latitude: 0, longitude: 180 })
   assert.equal(tiles.filter(({ center }) => center).length, 1)
   assert.ok(tiles.some(({ url }) => url.includes("/15/0/")))
+})
+
+test("refreshing events updates the saved edit cache, even after the event goes off-page", () => {
+  const { reset, saveOwnedEvent, setEvents } = useEventsStore.getState()
+  const saved = {
+    eventId: "festival",
+    userId: "organizer",
+    title: "Festival",
+    location: "Sede anterior",
+    startDate: "2029-12-12T22:00:00Z",
+  }
+  const refreshed = {
+    ...saved,
+    title: "Festival de verano",
+    location: "Sede nueva",
+    startDate: "2029-12-13T22:00:00Z",
+  }
+  const page = { count: 2, viewerId: saved.userId }
+  reset()
+  try {
+    saveOwnedEvent(saved)
+    setEvents([refreshed], page)
+    assert.deepEqual(useEventsStore.getState().myEvents, [refreshed])
+    assert.deepEqual(useEventsStore.getState().events, [refreshed])
+
+    setEvents([], page)
+    assert.deepEqual(useEventsStore.getState().events, [refreshed])
+  } finally {
+    reset()
+  }
 })
