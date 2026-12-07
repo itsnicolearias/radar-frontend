@@ -1,41 +1,40 @@
 import { axiosRequestor } from "../../../lib/api/axios-client"
-import type { IEventResponse, IEventCreatePayload, IEventsListResponse } from "@radar/types"
+import type { IEventApiResponse, IEventResponse, IEventCreatePayload, IEventUpdatePayload, IEventsListResponse } from "@radar/types"
+
+function decimal(value: string | number | null | undefined): number | null {
+  if (value == null || (typeof value === "string" && !value.trim())) return null
+  const numeric = Number(value)
+  return Number.isFinite(numeric) ? numeric : null
+}
+
+function normalizeEvent(event: IEventApiResponse): IEventResponse {
+  return {
+    ...event,
+    latitude: decimal(event.latitude),
+    longitude: decimal(event.longitude),
+    price: decimal(event.price),
+  }
+}
 
 export const eventService = {
   async getAllEvents(): Promise<IEventsListResponse> {
-    try {
-      const response = await axiosRequestor.get<IEventsListResponse>("/events")
-      return response.data
-    } catch (error) {
-      throw error
-    }
+    const { data } = await axiosRequestor.get<{ rows: IEventApiResponse[]; count: number }>("/events")
+    return { rows: data.rows.map(normalizeEvent), count: data.count }
   },
 
   async getEventById(eventId: string): Promise<IEventResponse> {
-    try {
-      const response = await axiosRequestor.get<IEventResponse>(`/events/${eventId}`)
-      return response.data
-    } catch (error) {
-      throw error
-    }
+    const { data } = await axiosRequestor.get<IEventApiResponse>(`/events/${encodeURIComponent(eventId)}`)
+    return normalizeEvent(data)
   },
 
   async createEvent(payload: IEventCreatePayload): Promise<IEventResponse> {
-    try {
-      const response = await axiosRequestor.post<IEventResponse>("/events", payload)
-      return response.data
-    } catch (error) {
-      throw error
-    }
+    const { data } = await axiosRequestor.post<IEventApiResponse>("/events", payload)
+    return normalizeEvent(data)
   },
 
-  async updateEvent(eventId: string, payload: Partial<IEventCreatePayload>): Promise<IEventResponse> {
-    try {
-      const response = await axiosRequestor.patch<IEventResponse>(`/events/${eventId}`, payload)
-      return response.data
-    } catch (error) {
-      throw error
-    }
+  async updateEvent(eventId: string, payload: IEventUpdatePayload): Promise<IEventResponse> {
+    const { data } = await axiosRequestor.put<IEventApiResponse>(`/events/${encodeURIComponent(eventId)}`, payload)
+    return normalizeEvent(data)
   },
 
   async deleteEvent(eventId: string): Promise<void> {
