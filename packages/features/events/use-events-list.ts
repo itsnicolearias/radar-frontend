@@ -3,8 +3,8 @@ import { create } from "zustand"
 import { eventService } from "@radar/api"
 import type { IEventResponse, IEventsListResponse } from "@radar/types"
 import { useAuthStore } from "../auth/use-auth-store"
-import { useRadarStore } from "../radar/use-radar-store"
 import { useSearchRadius, useSearchRadiusStore } from "../radar/use-search-radius"
+import { isCurrentSearchLocation } from "../radar/use-search-location"
 import { distanceBetween, hasCoordinates, type Coordinates } from "./event-location"
 import { matchesEventCategory } from "./event-editor-messages"
 import { useEventClock } from "./use-event-clock"
@@ -57,7 +57,7 @@ async function loadPage(scope: Scope, refresh = false) {
     useAuthStore.getState().token === scope.token &&
     useEventsStore.getState().revision === scope.revision &&
     (scope.mode === "owned" || (
-      useRadarStore.getState().currentLocation === scope.location &&
+      isCurrentSearchLocation(scope.location) &&
       useSearchRadiusStore.getState().radius === scope.radius
     ))
 
@@ -101,10 +101,9 @@ export function useEventsList(enabled = true) {
   const [showMyEvents, setShowMyEvents] = useState(false)
   const token = useAuthStore((state) => state.token)
   const userId = useAuthStore((state) => state.user?.userId)
-  const location = useRadarStore((state) => state.currentLocation)
   const { revision, selectedCategory, setSelectedCategory, events, myEvents } = useEventsStore()
   const radiusFilter = useSearchRadius(enabled && !showMyEvents)
-  const { radius, radiusReady } = radiusFilter
+  const { location, radius, radiusReady } = radiusFilter
   const missingLocation = !showMyEvents && !hasCoordinates(location)
 
   const scope = useMemo<Scope | null>(() => {

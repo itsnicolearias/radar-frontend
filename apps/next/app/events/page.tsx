@@ -150,7 +150,7 @@ export default function EventsPage() {
                       endDate={event.endDate}
                       timezone={event.timezone}
                       status={t(isRadarEventInProgress(event, now) ? "card.inProgress" : "card.upcoming")}
-                      attendeesCount={event?.InterestedUsers?.length}
+                      attendeesCount={event.attendeesCount ?? event.InterestedUsers?.length}
                       price={event.price ?? undefined}
                       distance={event.distance}
                       category={event.category ?? undefined}

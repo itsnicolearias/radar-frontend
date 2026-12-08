@@ -4,7 +4,7 @@ import { create } from "zustand"
 import { eventService } from "@radar/api"
 import { useAuthStore } from "../auth/use-auth-store"
 import { hasCoordinates, type Coordinates } from "../events/event-location"
-import { useRadarStore } from "./use-radar-store"
+import { useSearchLocation } from "./use-search-location"
 
 const DEFAULT_RADIUS = 10_000
 const MAX_RADIUS = 50_000
@@ -69,7 +69,7 @@ useAuthStore.subscribe(({ token }, previous) => {
 
 export function useSearchRadius(enabled = true) {
   const token = useAuthStore((state) => state.token)
-  const location = useRadarStore((state) => state.currentLocation)
+  const location = useSearchLocation()
   const { radius, limit, session, checking, setRadius, checkLimit } = useSearchRadiusStore()
 
   useEffect(() => {
@@ -79,5 +79,5 @@ export function useSearchRadius(enabled = true) {
   const options = RADIUS_OPTIONS.filter((meters) => meters <= limit)
   if (limit > 0 && !options.includes(limit)) options.push(limit)
 
-  return { radius, radiusOptions: options, setRadius, radiusReady: !token || (token === session && !checking) }
+  return { location, radius, radiusOptions: options, setRadius, radiusReady: !token || (token === session && !checking) }
 }

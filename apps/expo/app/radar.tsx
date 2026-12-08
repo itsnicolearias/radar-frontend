@@ -18,6 +18,7 @@ import { UserMarkerNative } from "../../../packages/ui/radar/user-marker.native"
 import { EventMarkerNative } from "../../../packages/ui/radar/event-marker.native"
 import { projectRadarEvents } from "../../../packages/features/radar/event-projection"
 import { useRadarEventClock } from "../../../packages/features/radar/use-radar-event-clock"
+import { isCurrentSearchLocation } from "../../../packages/features/radar/use-search-location"
 import { isRadarEventInProgress } from "../../../packages/features/events/radar-event-status"
 import { CentralUserMarkerNative } from "../../../packages/ui/radar/central-user-marker.native"
 import GhostButton from "../../../packages/ui/components/ghost-button.native"
@@ -112,10 +113,8 @@ export default function RadarScreen() {
     nearbyUsers,
     nearbyEvents,
     nearbySignals,
-    currentLocation,
     setNearbyUsers,
     setNearbySignals,
-    setCurrentLocation,
     addNearbySignal,
     updateUserLocation,
     setNearbyEvents,
@@ -124,7 +123,7 @@ export default function RadarScreen() {
   const { getLocalConnectionState, setLocalConnectionState, removeConnection, connections, setConnections } =
     useConnectionStore()
 
-  const { radius, radiusOptions, setRadius, radiusReady } = useSearchRadius(isVisible)
+  const { location: currentLocation, radius, radiusOptions, setRadius, radiusReady } = useSearchRadius(isVisible)
   const eventsRevision = useEventsStore((state) => state.revision)
   const [isSendSignalModalOpen, setIsSendSignalModalOpen] = useState(false)
   const [selectedSignal, setSelectedSignal] = useState<IRadarSignal | null>(null)
@@ -158,7 +157,7 @@ export default function RadarScreen() {
     pendingId.current = id
     const isCurrent = () => requestId.current === id && useAuthStore.getState().isVisible &&
       useAuthStore.getState().token === token &&
-      useRadarStore.getState().currentLocation === currentLocation &&
+      isCurrentSearchLocation(currentLocation) &&
       useSearchRadiusStore.getState().radius === radius &&
       useEventsStore.getState().revision === eventsRevision
     pruneExpiredEvents(Date.now())
@@ -264,12 +263,6 @@ export default function RadarScreen() {
     },
     [updateUserLocation],
   )
-
-  useEffect(() => {
-    if (!currentLocation && user) {
-      setCurrentLocation({ latitude: user?.lastLatitude!, longitude: user?.lastLongitude! })
-    }
-  }, [currentLocation, setCurrentLocation, user])
 
   useEffect(() => {
     if (user && user.isVerified === false && !user.displayName && !showWelcomeModal) {

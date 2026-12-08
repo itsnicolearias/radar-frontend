@@ -8,6 +8,14 @@ export function hasCoordinates(value: { latitude?: number | null; longitude?: nu
     && typeof value.longitude === "number" && Math.abs(value.longitude) <= 180
 }
 
+export function parseCoordinates(latitude: unknown, longitude: unknown): Coordinates | null {
+  const parse = (value: unknown) => typeof value === "number" || (typeof value === "string" && value.trim())
+    ? Number(value)
+    : NaN
+  const coordinates = { latitude: parse(latitude), longitude: parse(longitude) }
+  return hasCoordinates(coordinates) ? coordinates : null
+}
+
 export function distanceBetween(origin: Coordinates, destination: Coordinates): number {
   const radians = Math.PI / 180
   const latitude = (destination.latitude - origin.latitude) * radians

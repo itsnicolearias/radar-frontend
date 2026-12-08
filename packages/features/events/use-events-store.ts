@@ -94,9 +94,13 @@ export const useEventsStore = create<EventsState>()(
           if (!event) continue
 
           const interestedUsers = event.InterestedUsers ?? []
-          event.InterestedUsers = interestedUsers.some((user) => user.userId === userId)
+          const wasInterested = interestedUsers.some((user) => user.userId === userId)
+          event.InterestedUsers = wasInterested
             ? interestedUsers.filter((user) => user.userId !== userId)
             : [...interestedUsers, { userId }]
+          if (event.attendeesCount != null) {
+            event.attendeesCount = Math.max(0, event.attendeesCount + (wasInterested ? -1 : 1))
+          }
         }
       }),
 

@@ -40,6 +40,7 @@ import { UserMarker } from "../../../../packages/ui/radar/user-marker"
 import { EventMarker } from "../../../../packages/ui/radar/event-marker"
 import { projectRadarEvents } from "../../../../packages/features/radar/event-projection"
 import { useRadarEventClock } from "../../../../packages/features/radar/use-radar-event-clock"
+import { isCurrentSearchLocation } from "../../../../packages/features/radar/use-search-location"
 import { isRadarEventInProgress } from "../../../../packages/features/events/radar-event-status"
 import { CentralUserMarker } from "../../../../packages/ui/radar/central-user-marker"
 import { AnimatePresence, motion } from "framer-motion"
@@ -113,12 +114,10 @@ export default function RadarPage() {
     nearbyUsers,
     nearbyEvents,
     nearbySignals,
-    currentLocation,
     setNearbyUsers,
     setNearbyEvents,
     pruneExpiredEvents,
     setNearbySignals,
-    setCurrentLocation,
     addNearbySignal,
     updateUserLocation,
   } = useRadarStore()
@@ -126,7 +125,7 @@ export default function RadarPage() {
   const { connections, setConnections, removeConnection } =
     useConnectionStore()
 
-  const { radius, radiusOptions, setRadius, radiusReady } = useSearchRadius(isVisible)
+  const { location: currentLocation, radius, radiusOptions, setRadius, radiusReady } = useSearchRadius(isVisible)
   const eventsRevision = useEventsStore((state) => state.revision)
   const [selectedUser, setSelectedUser] = useState<IRadarUser | null>(null)
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null)
@@ -178,7 +177,7 @@ export default function RadarPage() {
     pendingId.current = id
     const isCurrent = () => requestId.current === id && useAuthStore.getState().isVisible &&
       useAuthStore.getState().token === token &&
-      useRadarStore.getState().currentLocation === currentLocation &&
+      isCurrentSearchLocation(currentLocation) &&
       useSearchRadiusStore.getState().radius === radius &&
       useEventsStore.getState().revision === eventsRevision
     pruneExpiredEvents(Date.now())
@@ -303,15 +302,6 @@ export default function RadarPage() {
     },
     [updateUserLocation],
   )
-
-  useEffect(() => {
-    if (!currentLocation && user) {
-      setCurrentLocation({
-        latitude: user.lastLatitude!,
-        longitude: user.lastLongitude!,
-      })
-    }
-  }, [currentLocation, setCurrentLocation, user])
 
   useEffect(() => {
 

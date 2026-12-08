@@ -8,8 +8,8 @@ export interface IUser {
   isVerified: boolean
   invisibleMode?: boolean
   isVisible?: boolean
-  lastLatitude?: number | null
-  lastLongitude?: number | null
+  lastLatitude?: number | string | null
+  lastLongitude?: number | string | null
   lastSeenAt?: Date | null
   createdAt?: string
   updatedAt?: string
