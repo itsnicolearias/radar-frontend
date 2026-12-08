@@ -1,6 +1,7 @@
 import { create } from "zustand"
 import { immer } from "zustand/middleware/immer"
 import type { IEventResponse, IRadarUser, IRadarSignal } from "@radar/types"
+import { isRadarEventExpired } from "../events/radar-event-status"
 
 interface RadarState {
   nearbyUsers: IRadarUser[]
@@ -11,6 +12,7 @@ interface RadarState {
   error: string | null
   setNearbyUsers: (users: IRadarUser[]) => void
   setNearbyEvents: (events: IEventResponse[]) => void
+  pruneExpiredEvents: (now: number) => void
   setNearbySignals: (signals: IRadarSignal[]) => void
   addNearbySignal: (signal: IRadarSignal) => void
   removeNearbySignal: (signalId: string) => void
@@ -37,7 +39,14 @@ export const useRadarStore = create<RadarState>()(
       }),
     setNearbyEvents: (events) =>
       set((state) => {
-        state.nearbyEvents = events
+        const now = Date.now()
+        state.nearbyEvents = events.filter((event) => !isRadarEventExpired(event, now))
+      }),
+    pruneExpiredEvents: (now) =>
+      set((state) => {
+        if (state.nearbyEvents.some((event) => isRadarEventExpired(event, now))) {
+          state.nearbyEvents = state.nearbyEvents.filter((event) => !isRadarEventExpired(event, now))
+        }
       }),
     setNearbySignals: (signals) =>
       set((state) => {

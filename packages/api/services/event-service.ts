@@ -7,7 +7,7 @@ function decimal(value: string | number | null | undefined): number | null {
   return Number.isFinite(numeric) ? numeric : null
 }
 
-function normalizeEvent(event: IEventApiResponse): IEventResponse {
+export function normalizeEvent(event: IEventApiResponse): IEventResponse {
   return {
     ...event,
     latitude: decimal(event.latitude),
