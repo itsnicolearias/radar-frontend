@@ -3,13 +3,16 @@
 import type React from "react"
 import { MapPin, Calendar, Users, Heart, DollarSign } from "lucide-react"
 import { cn } from "../lib/utils"
-import { formatDistance } from "../../../lib/utils/format-distance"
+import { formatEventDate, formatEventDistance } from "./event-detail-fields"
 
 interface EventCardProps {
   title: string
   description?: string
   location: string
   startDate: string
+  endDate?: string | null
+  timezone?: string | null
+  status?: string
   attendeesCount?: number
   price?: number
   distance?: number
@@ -22,8 +25,9 @@ interface EventCardProps {
   className?: string
   locale?: string
   labels?: {
-    today: string
-    tomorrow: string
+    start: string
+    end: string
+    missing: string
     interested: string
     notInterested: string
     boosted: string
@@ -35,6 +39,9 @@ export const EventCard: React.FC<EventCardProps> = ({
   description,
   location,
   startDate,
+  endDate,
+  timezone,
+  status,
   attendeesCount = 0,
   price = 0,
   distance,
@@ -49,29 +56,16 @@ export const EventCard: React.FC<EventCardProps> = ({
   labels,
 }) => {
   const text = labels ?? {
-    today: "Hoy",
-    tomorrow: "Manana",
-    interested: "No me interesa",
-    notInterested: "Me interesa",
+    start: "Inicio",
+    end: "Finalización",
+    missing: "Sin informar",
+    interested: "Me interesa",
+    notInterested: "No me interesa",
     boosted: "BOOSTED",
   }
 
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString)
-    const today = new Date()
-    const tomorrow = new Date(today)
-    tomorrow.setDate(tomorrow.getDate() + 1)
-
-    const timeStr = date.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })
-
-    if (date.toDateString() === today.toDateString()) {
-      return `${text.today}, ${timeStr}`
-    }
-    if (date.toDateString() === tomorrow.toDateString()) {
-      return `${text.tomorrow}, ${timeStr}`
-    }
-    return date.toLocaleDateString(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
-  }
+  const formatDate = (date?: string | null) => formatEventDate(date ?? null, locale, timezone) ?? text.missing
+  const distanceLabel = formatEventDistance(distance, locale)
 
   const initial = title.charAt(0).toUpperCase()
 
@@ -84,13 +78,14 @@ export const EventCard: React.FC<EventCardProps> = ({
       )}
       onClick={onClick}
     >
-      {(isBoosted || category) && (
+      {(isBoosted || category || status) && (
         <div className="px-4 pt-3 flex gap-2">
           {isBoosted && (
             <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-[#00FFB3] text-black shadow-lg shadow-[#00FFB3]/30">
               {text.boosted}
             </span>
           )}
+          {status && <span className="rounded-full border border-[#00FFB3]/30 px-3 py-1 text-xs font-semibold text-[#00FFB3]">{status}</span>}
           {category && (
             <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-[#FF005C]/20 text-[#FF005C] border border-[#FF005C]/30">
               {category}
@@ -118,14 +113,17 @@ export const EventCard: React.FC<EventCardProps> = ({
           <div className="flex items-center gap-1">
             <MapPin className="w-4 h-4 text-[#00FFB3]" />
             <span>{location}</span>
-            {distance !== undefined && <span className="text-[#00FFB3]">- {formatDistance(distance)}</span>}
+            {distanceLabel && <span className="text-[#00FFB3]">· {distanceLabel}</span>}
           </div>
         </div>
 
-        <div className="flex items-center gap-4 text-sm text-[#8B8B8B]">
-          <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-3 text-sm text-[#8B8B8B]">
+          <div className="flex items-center gap-2">
             <Calendar className="w-4 h-4 text-[#1DE3F2]" />
-            <span>{formatDate(startDate)}</span>
+            <div>
+              <div>{text.start} · <time dateTime={startDate}>{formatDate(startDate)}</time></div>
+              <div>{text.end} · <time dateTime={endDate ?? undefined}>{formatDate(endDate)}</time></div>
+            </div>
           </div>
           <div className="flex items-center gap-1">
             <Users className="w-4 h-4 text-[#00FFB3]" />

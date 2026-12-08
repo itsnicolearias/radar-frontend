@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Plus, Edit, Trash2 } from "lucide-react";
 import { EventCard, EventCategoryFilter, BottomNav } from "@radar/ui";
-import { matchesEventCategory, useEventsStore, useAuthStore } from "@radar/features";
+import { eventListCategories, useEventsList, useEventsStore, useAuthStore } from "@radar/features";
 import { eventService } from "@radar/api";
+import { isRadarEventInProgress } from "../../../../packages/features/events/radar-event-status";
 import { PlaceAttribution } from "./create/location-picker";
 
 export default function EventsPage() {
@@ -14,55 +15,31 @@ export default function EventsPage() {
   const nav = useTranslations("dashboard.bottomNav");
   const locale = useLocale();
   const router = useRouter();
-  const { events, setEvents, toggleInterest, selectedCategory, setSelectedCategory, setLoading, removeEvent } = useEventsStore();
+  const {
+    events, now, showMyEvents, setShowMyEvents, selectedCategory, setSelectedCategory,
+    radius, radiusOptions, setRadius, missingLocation, radiusUnavailable, isLoading, hasError, hasMore, loadMore,
+  } = useEventsList();
+  const { toggleInterest, removeEvent } = useEventsStore();
   const { user } = useAuthStore();
-  const [showMyEvents, setShowMyEvents] = useState(false);
   const [alertMessage, setAlertMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
-
-  const categories = useMemo(
-    () => [t("categories.all"), t("categories.music"), t("categories.food"), t("categories.art"), t("categories.sports"), t("categories.social")],
-    [t],
-  );
-
-  useEffect(() => {
-    let active = true;
-    const fetchEvents = async () => {
-      setLoading(true);
-      try {
-        const response = await eventService.getAllEvents();
-        if (active) setEvents(response.rows, { count: response.count, viewerId: useAuthStore.getState().user?.userId });
-      } catch (error) {
-        console.error("[events] Error fetching events:", error);
-      } finally {
-        if (active) setLoading(false);
-      }
-    };
-
-    fetchEvents();
-    return () => { active = false; };
-  }, [setEvents, setLoading]);
+  const numberLocale = locale === "en" ? "en-US" : "es-AR";
 
   const handleInterestClick = async (eventId: string, isInterested: boolean) => {
+    if (!user?.userId) return;
     try {
       if (isInterested) {
         await eventService.unmarkInterest(eventId);
       } else {
         await eventService.markInterest(eventId);
       }
-      toggleInterest(eventId, user!.userId);
+      toggleInterest(eventId, user.userId);
     } catch (error) {
       console.error("[events] Error toggling interest:", error);
     }
   };
 
-  const filteredEvents = events.filter((event) => {
-    if (showMyEvents && event.userId !== user?.userId) return false;
-    if (selectedCategory && selectedCategory !== categories[0] && !matchesEventCategory(event.category, selectedCategory)) return false;
-    return true;
-  });
-
   const handleTabChange = (tab: "radar" | "chats" | "events" | "profile") => {
-    router.push(`/${tab === "radar" ? "radar" : tab}`);
+    router.push(`/${locale}/${tab}`);
   };
 
   const handleDeleteEvent = async (eventId: string) => {
@@ -107,11 +84,30 @@ export default function EventsPage() {
             </button>
           </div>
 
-          <EventCategoryFilter categories={categories.slice(1)} selectedCategory={selectedCategory} onCategoryChange={setSelectedCategory} />
+          <EventCategoryFilter
+            categories={eventListCategories}
+            allLabel={t("categories.all")}
+            getCategoryLabel={(category) => t(`categories.${category as typeof eventListCategories[number]}`)}
+            selectedCategory={selectedCategory}
+            onCategoryChange={setSelectedCategory}
+          />
+
+          {!showMyEvents && (
+            <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label={t("radius")}>
+              {radiusOptions.map((meters) => (
+                <button key={meters} type="button" aria-pressed={radius === meters}
+                  onClick={() => setRadius(meters)}
+                  className={`rounded-full border border-[#00FFB3]/20 px-4 py-2 text-sm ${radius === meters ? "bg-[#00FFB3] text-black" : "bg-[#1A1A1A] text-white"}`}>
+                  {(meters / 1000).toLocaleString(numberLocale)} km
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="mt-4">
             <button
               onClick={() => setShowMyEvents(!showMyEvents)}
+              aria-pressed={showMyEvents}
               className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${
                 showMyEvents ? "bg-[#FF005C] text-white shadow-lg shadow-[#FF005C]/30" : "bg-[#1A1A1A] text-[#C5C5C5] border border-[#1DE3F2]/30"
               }`}
@@ -124,17 +120,24 @@ export default function EventsPage() {
 
       <div className="relative flex-1 px-6 py-6 overflow-y-auto lg:px-12">
         <div className="max-w-7xl mx-auto">
-          {filteredEvents.some((event) => event.locationSource || event.geocodingProvider) && (
+          {events.some((event) => event.locationSource || event.geocodingProvider) && (
             <div className="mb-4"><PlaceAttribution /></div>
           )}
-          {filteredEvents.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 text-center">
-              <p className="text-[#C5C5C5] text-lg">{t("emptyTitle")}</p>
-              <p className="text-[#8B8B8B] text-sm mt-2">{t("emptySubtitle")}</p>
+          {missingLocation && (
+            <div className="py-16 text-center" role="status">
+              <p className="text-[#C5C5C5] text-lg">{t("locationTitle")}</p>
+              <p className="text-[#8B8B8B] text-sm mt-2">{t("locationSubtitle")}</p>
             </div>
-          ) : (
+          )}
+          {radiusUnavailable && <p className="py-16 text-center text-[#C5C5C5]" role="status">{t("radiusUnavailable")}</p>}
+          {events.length === 0 && !isLoading && !hasError && !missingLocation && !radiusUnavailable && !hasMore && (
+            <div className="py-16 text-center" role="status">
+              <p className="text-[#C5C5C5] text-lg">{t(showMyEvents ? "emptyOwnTitle" : "emptyTitle")}</p>
+            </div>
+          )}
+          {events.length > 0 && (
             <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4 lg:gap-6">
-              {filteredEvents.map((event) => {
+              {events.map((event) => {
                 const isInterested = event?.InterestedUsers?.some((u) => u.userId === user?.userId);
                 const isOwner = event.userId === user?.userId;
                 return (
@@ -144,16 +147,20 @@ export default function EventsPage() {
                       description={event.description ?? ""}
                       location={event.location ?? ""}
                       startDate={event.startDate}
-                      attendeesCount={event?.InterestedUsers?.length}
+                      endDate={event.endDate}
+                      timezone={event.timezone}
+                      status={t(isRadarEventInProgress(event, now) ? "card.inProgress" : "card.upcoming")}
+                      attendeesCount={event.attendeesCount ?? event.InterestedUsers?.length}
                       price={event.price ?? undefined}
                       distance={event.distance}
                       category={event.category ?? undefined}
                       isInterested={isInterested}
                       isBoosted={false}
-                      locale={locale === "en" ? "en-US" : "es-AR"}
+                      locale={numberLocale}
                       labels={{
-                        today: t("card.today"),
-                        tomorrow: t("card.tomorrow"),
+                        start: t("card.start"),
+                        end: t("card.end"),
+                        missing: t("card.missing"),
                         interested: t("card.interested"),
                         notInterested: t("card.notInterested"),
                         boosted: t("card.boosted"),
@@ -178,6 +185,7 @@ export default function EventsPage() {
                             e.stopPropagation();
                             handleDeleteEvent(event.eventId);
                           }}
+                          aria-label={t("deleteEvent")}
                           className="p-2 bg-[#FF005C] rounded-full hover:scale-110 transition-transform shadow-lg"
                         >
                           <Trash2 className="w-4 h-4 text-white" />
@@ -187,6 +195,17 @@ export default function EventsPage() {
                   </div>
                 );
               })}
+            </div>
+          )}
+          {(isLoading || hasError || hasMore) && (
+            <div className="mt-6 flex flex-col items-center gap-3 text-center text-[#C5C5C5]" aria-live="polite">
+              {isLoading && <p>{t("loading")}</p>}
+              {hasError && <p>{t("loadError")}</p>}
+              {(hasError || hasMore) && (
+                <button type="button" onClick={loadMore} className="rounded-full border border-[#00FFB3]/30 px-4 py-2 text-[#00FFB3]">
+                  {t(hasError ? "retry" : "loadMore")}
+                </button>
+              )}
             </div>
           )}
         </div>

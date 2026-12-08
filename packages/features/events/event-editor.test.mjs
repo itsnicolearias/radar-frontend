@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { registerHooks } from "node:module"
 import { eventTimezone, formatEventDate, parseEventDate } from "./event-dates.ts"
-import { eventMapTiles, hasCoordinates } from "./event-location.ts"
+import { eventMapTiles, hasCoordinates, parseCoordinates } from "./event-location.ts"
 import { useEventsStore } from "./use-events-store.ts"
 
 const hooks = registerHooks({
@@ -69,6 +69,13 @@ test("map tiles wrap at the antimeridian and zero is a valid single coordinate",
   assert.ok(tiles.some(({ url }) => url.includes("/15/0/")))
 })
 
+test("saved locations accept backend decimals and reject missing or out-of-range coordinates", () => {
+  assert.deepEqual(parseCoordinates("0.0000000", "-60.7000000"), { latitude: 0, longitude: -60.7 })
+  assert.equal(parseCoordinates("", -60.7), null)
+  assert.equal(parseCoordinates(null, -60.7), null)
+  assert.equal(parseCoordinates(-31.61, "-181"), null)
+})
+
 test("refreshing events updates the saved edit cache, even after the event goes off-page", () => {
   const { reset, saveOwnedEvent, setEvents } = useEventsStore.getState()
   const saved = {
@@ -94,6 +101,29 @@ test("refreshing events updates the saved edit cache, even after the event goes 
 
     setEvents([], page)
     assert.deepEqual(useEventsStore.getState().events, [refreshed])
+  } finally {
+    reset()
+  }
+})
+
+test("toggling interest updates the aggregate count in both event lists", () => {
+  const { reset, setEvents, setMyEvents, toggleInterest } = useEventsStore.getState()
+  const event = { eventId: "festival", attendeesCount: 5, InterestedUsers: [] }
+  reset()
+  try {
+    setEvents([event])
+    setMyEvents([event])
+    toggleInterest(event.eventId, "viewer")
+    for (const list of [useEventsStore.getState().events, useEventsStore.getState().myEvents]) {
+      assert.equal(list[0].attendeesCount, 6)
+      assert.deepEqual(list[0].InterestedUsers, [{ userId: "viewer" }])
+    }
+
+    toggleInterest(event.eventId, "viewer")
+    for (const list of [useEventsStore.getState().events, useEventsStore.getState().myEvents]) {
+      assert.equal(list[0].attendeesCount, 5)
+      assert.deepEqual(list[0].InterestedUsers, [])
+    }
   } finally {
     reset()
   }

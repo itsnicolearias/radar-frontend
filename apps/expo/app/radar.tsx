@@ -6,7 +6,7 @@ import { LinearGradient } from "expo-linear-gradient"
 import { useFocusEffect, useRouter } from "expo-router"
 import { MotiView } from "moti"
 import { Radio, MapPin, RefreshCcw } from "lucide-react-native"
-import { useRadarStore, useAuthStore, useSocketEvent, useChatStore, useConnectionStore } from "@radar/features"
+import { useRadarStore, useSearchRadius, useSearchRadiusStore, useEventsStore, useAuthStore, useSocketEvent, useChatStore, useConnectionStore } from "@radar/features"
 import { connectionService, profileViewService, radarService, signalService } from "@radar/api"
 import type { IRadarUser, IRadarSignal, IConnectionResponse } from "@radar/types"
 import { BottomNavNative } from "../../../packages/ui/navigation/bottom-nav.native"
@@ -18,6 +18,7 @@ import { UserMarkerNative } from "../../../packages/ui/radar/user-marker.native"
 import { EventMarkerNative } from "../../../packages/ui/radar/event-marker.native"
 import { projectRadarEvents } from "../../../packages/features/radar/event-projection"
 import { useRadarEventClock } from "../../../packages/features/radar/use-radar-event-clock"
+import { isCurrentSearchLocation } from "../../../packages/features/radar/use-search-location"
 import { isRadarEventInProgress } from "../../../packages/features/events/radar-event-status"
 import { CentralUserMarkerNative } from "../../../packages/ui/radar/central-user-marker.native"
 import GhostButton from "../../../packages/ui/components/ghost-button.native"
@@ -106,16 +107,14 @@ function clampAwayFromCenter(position: { x: number; y: number }) {
 
 export default function RadarScreen() {
   const router = useRouter()
-  const { user, isVisible, toggleVisibility } = useAuthStore()
+  const { user, token, isVisible, toggleVisibility } = useAuthStore()
   const { setReplyingToSignal } = useChatStore()
   const {
     nearbyUsers,
     nearbyEvents,
     nearbySignals,
-    currentLocation,
     setNearbyUsers,
     setNearbySignals,
-    setCurrentLocation,
     addNearbySignal,
     updateUserLocation,
     setNearbyEvents,
@@ -124,12 +123,14 @@ export default function RadarScreen() {
   const { getLocalConnectionState, setLocalConnectionState, removeConnection, connections, setConnections } =
     useConnectionStore()
 
-  const [radiusKm, setRadiusKm] = useState(10)
+  const { location: currentLocation, radius, radiusOptions, setRadius, radiusReady } = useSearchRadius(isVisible)
+  const eventsRevision = useEventsStore((state) => state.revision)
   const [isSendSignalModalOpen, setIsSendSignalModalOpen] = useState(false)
   const [selectedSignal, setSelectedSignal] = useState<IRadarSignal | null>(null)
   const [selectedUser, setSelectedUser] = useState<IRadarUser | null>(null)
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null)
   const requestId = useRef(0)
+  const pendingId = useRef<number | null>(null)
   const eventNow = useRadarEventClock()
   const [isScanning, setIsScanning] = useState(false)
   const [pendingsConnections, setPendingsConnections] = useState<IConnectionResponse[]>([])
@@ -150,18 +151,24 @@ export default function RadarScreen() {
   ]
 
   const fetchNearbyData = useCallback(async () => {
-    if (!currentLocation || !isVisible) return
+    if (!token || !currentLocation || !isVisible || !radiusReady || radius <= 0 || pendingId.current === requestId.current) return
 
     const id = ++requestId.current
+    pendingId.current = id
     const isCurrent = () => requestId.current === id && useAuthStore.getState().isVisible &&
-      useRadarStore.getState().currentLocation === currentLocation
+      useAuthStore.getState().token === token &&
+      isCurrentSearchLocation(currentLocation) &&
+      useSearchRadiusStore.getState().radius === radius &&
+      useEventsStore.getState().revision === eventsRevision
     pruneExpiredEvents(Date.now())
     setIsSearching(true)
     try {
       const { users, events, signals } = await radarService.getNearby(
         currentLocation.latitude,
         currentLocation.longitude,
-        radiusKm * 1000,
+        radius,
+        token,
+        eventsRevision,
       )
 
       if (!isCurrent()) return
@@ -188,13 +195,17 @@ export default function RadarScreen() {
       const pendings = await connectionService.getMyPendingConnections()
       if (isCurrent()) setPendingsConnections(pendings)
     } catch (error) {
-      if (isCurrent()) console.error("Error fetching nearby data:", error)
+      if (isCurrent()) {
+        useSearchRadiusStore.getState().applyLimitError(error, token)
+        console.error("Error fetching nearby data:", error)
+      }
     } finally {
+      if (pendingId.current === id) pendingId.current = null
       if (isCurrent()) setTimeout(() => {
         if (isCurrent()) setIsSearching(false)
       }, 2000)
     }
-  }, [currentLocation, isVisible, radiusKm, pruneExpiredEvents,
+  }, [currentLocation, isVisible, radius, radiusReady, token, eventsRevision, pruneExpiredEvents,
     setNearbyUsers, setNearbyEvents, setNearbySignals, setConnections])
 
   useEffect(() => {
@@ -254,12 +265,6 @@ export default function RadarScreen() {
   )
 
   useEffect(() => {
-    if (!currentLocation && user) {
-      setCurrentLocation({ latitude: user?.lastLatitude!, longitude: user?.lastLongitude! })
-    }
-  }, [currentLocation, setCurrentLocation, user])
-
-  useEffect(() => {
     if (user && user.isVerified === false && !user.displayName && !showWelcomeModal) {
       setShowWelcomeModal(true)
     }
@@ -283,18 +288,18 @@ export default function RadarScreen() {
     const hasBearingData = userLat != null && userLon != null && targetLat != null && targetLon != null
     
     if (hasBearingData && distance != null) {
-      return getMarkerPositionFromBearing(userLat, userLon, targetLat, targetLon, distance, radiusKm * 1000, jitterAngle)
+      return getMarkerPositionFromBearing(userLat, userLon, targetLat, targetLon, distance, radius, jitterAngle)
     }
 
     // Fallback a posicionamiento relativo si no hay bearing
     const baseRadius = center * RING_STEPS[ringIndex]
     const offset = ringIndex * (Math.PI / 6)
     const angle = indexInRing * GOLDEN_ANGLE + offset + jitterAngle
-    const radius = baseRadius + (hashToUnit(userId, "r") - 0.5) * 2 * RADIAL_JITTER
+    const markerRadius = baseRadius + (hashToUnit(userId, "r") - 0.5) * 2 * RADIAL_JITTER
 
     return {
-      x: center + Math.cos(angle) * radius,
-      y: center + Math.sin(angle) * radius,
+      x: center + Math.cos(angle) * markerRadius,
+      y: center + Math.sin(angle) * markerRadius,
     }
   }
 
@@ -382,8 +387,8 @@ export default function RadarScreen() {
   })
 
   const eventMarkers = useMemo(
-    () => isVisible ? projectRadarEvents(nearbyEvents, currentLocation, radiusKm * 1000, RADAR_SIZE) : [],
-    [isVisible, nearbyEvents, currentLocation, radiusKm],
+    () => isVisible ? projectRadarEvents(nearbyEvents, currentLocation, radius, RADAR_SIZE) : [],
+    [isVisible, nearbyEvents, currentLocation, radius],
   )
   const selectedEvent = eventMarkers.find(({ event }) => event.eventId === selectedEventId)?.event
 
@@ -394,7 +399,7 @@ export default function RadarScreen() {
         <View style={styles.headerLeft}>
           <View style={styles.radiusInfo}>
             <MapPin color="#00FFB3" size={14} />
-            <Text style={styles.radiusLabel}>{radiusKm} km</Text>
+            <Text style={styles.radiusLabel}>{radius / 1000} km</Text>
           </View>
         </View>
         <Text style={styles.title}>RADAR</Text>
@@ -404,23 +409,25 @@ export default function RadarScreen() {
       </View>
 
       <View style={styles.radiusFilter}>
-        {[2, 5, 10].map((km) => (
+        {radiusOptions.map((meters) => (
           <TouchableOpacity
-            key={km}
-            style={[styles.radiusButton, radiusKm === km && styles.radiusButtonActive]}
+            key={meters}
+            accessibilityRole="button"
+            accessibilityState={{ selected: radius === meters }}
+            style={[styles.radiusButton, radius === meters && styles.radiusButtonActive]}
             onPress={() => {
-              if (radiusKm === km) return
+              if (radius === meters) return
               requestId.current++
               setSelectedEventId(null)
-              setRadiusKm(km)
+              setRadius(meters)
             }}
           >
-            {radiusKm === km ? (
+            {radius === meters ? (
               <LinearGradient colors={["#00FFB3", "#1DE3F2"]} style={styles.radiusButtonGradient}>
-                <Text style={styles.radiusButtonTextActive}>{km} km</Text>
+                <Text style={styles.radiusButtonTextActive}>{meters / 1000} km</Text>
               </LinearGradient>
             ) : (
-              <Text style={styles.radiusButtonText}>{km} km</Text>
+              <Text style={styles.radiusButtonText}>{meters / 1000} km</Text>
             )}
           </TouchableOpacity>
         ))}

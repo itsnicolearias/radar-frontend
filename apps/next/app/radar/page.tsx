@@ -2,9 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import {
   useRadarStore,
+  useSearchRadius,
+  useSearchRadiusStore,
+  useEventsStore,
   useAuthStore,
   useSocketEvent,
   useConnectionStore,
@@ -37,6 +40,7 @@ import { UserMarker } from "../../../../packages/ui/radar/user-marker"
 import { EventMarker } from "../../../../packages/ui/radar/event-marker"
 import { projectRadarEvents } from "../../../../packages/features/radar/event-projection"
 import { useRadarEventClock } from "../../../../packages/features/radar/use-radar-event-clock"
+import { isCurrentSearchLocation } from "../../../../packages/features/radar/use-search-location"
 import { isRadarEventInProgress } from "../../../../packages/features/events/radar-event-status"
 import { CentralUserMarker } from "../../../../packages/ui/radar/central-user-marker"
 import { AnimatePresence, motion } from "framer-motion"
@@ -104,17 +108,16 @@ export default function RadarPage() {
   const chatDistanceT = useTranslations("chatPage.distance")
   const profileT = useTranslations("profilePage.userProfile")
   const router = useRouter()
-  const { user, isVisible, toggleVisibility } = useAuthStore()
+  const locale = useLocale()
+  const { user, token, isVisible, toggleVisibility } = useAuthStore()
   const {
     nearbyUsers,
     nearbyEvents,
     nearbySignals,
-    currentLocation,
     setNearbyUsers,
     setNearbyEvents,
     pruneExpiredEvents,
     setNearbySignals,
-    setCurrentLocation,
     addNearbySignal,
     updateUserLocation,
   } = useRadarStore()
@@ -122,12 +125,14 @@ export default function RadarPage() {
   const { connections, setConnections, removeConnection } =
     useConnectionStore()
 
-  const [radius, setRadius] = useState(10000)
+  const { location: currentLocation, radius, radiusOptions, setRadius, radiusReady } = useSearchRadius(isVisible)
+  const eventsRevision = useEventsStore((state) => state.revision)
   const [selectedUser, setSelectedUser] = useState<IRadarUser | null>(null)
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null)
   const radarRef = useRef<HTMLDivElement>(null)
   const [radarSize, setRadarSize] = useState(0)
   const requestId = useRef(0)
+  const pendingId = useRef<number | null>(null)
   const eventNow = useRadarEventClock()
   const [selectedSignal, setSelectedSignal] = useState<IRadarSignal | null>(null)
   const [pendingsConnections, setPendingsConnections] = useState<IConnectionResponse[]>([])
@@ -166,11 +171,15 @@ export default function RadarPage() {
   ========================= */
 
   const fetchNearbyData = useCallback(async () => {
-    if (!currentLocation || !isVisible) return
+    if (!token || !currentLocation || !isVisible || !radiusReady || radius <= 0 || pendingId.current === requestId.current) return
 
     const id = ++requestId.current
+    pendingId.current = id
     const isCurrent = () => requestId.current === id && useAuthStore.getState().isVisible &&
-      useRadarStore.getState().currentLocation === currentLocation
+      useAuthStore.getState().token === token &&
+      isCurrentSearchLocation(currentLocation) &&
+      useSearchRadiusStore.getState().radius === radius &&
+      useEventsStore.getState().revision === eventsRevision
     pruneExpiredEvents(Date.now())
     setIsSearching(true)
     let msgIndex = 0
@@ -189,6 +198,8 @@ export default function RadarPage() {
         currentLocation.latitude,
         currentLocation.longitude,
         radius,
+        token,
+        eventsRevision,
       )
 
       if (!isCurrent()) return
@@ -212,14 +223,18 @@ export default function RadarPage() {
       const pending = await connectionService.getMyPendingConnections()
       if (isCurrent()) setPendingsConnections(pending)
     } catch (error) {
-      if (isCurrent()) console.error("Error fetching nearby data:", error)
+      if (isCurrent()) {
+        useSearchRadiusStore.getState().applyLimitError(error, token)
+        console.error("Error fetching nearby data:", error)
+      }
     } finally {
+      if (pendingId.current === id) pendingId.current = null
       clearInterval(msgTimer)
       if (isCurrent()) setTimeout(() => {
         if (isCurrent()) setIsSearching(false)
       }, 800)
     }
-  }, [currentLocation, isVisible, radius, searchMessages, pruneExpiredEvents,
+  }, [currentLocation, isVisible, radius, radiusReady, token, eventsRevision, searchMessages, pruneExpiredEvents,
     setNearbyUsers, setNearbyEvents, setNearbySignals, setConnections])
 
   useEffect(() => {
@@ -287,15 +302,6 @@ export default function RadarPage() {
     },
     [updateUserLocation],
   )
-
-  useEffect(() => {
-    if (!currentLocation && user) {
-      setCurrentLocation({
-        latitude: user.lastLatitude!,
-        longitude: user.lastLongitude!,
-      })
-    }
-  }, [currentLocation, setCurrentLocation, user])
 
   useEffect(() => {
 
@@ -408,9 +414,10 @@ export default function RadarPage() {
         </div>
 
         <div className="flex gap-2">
-          {[2000, 5000, 10000].map((r) => (
+          {radiusOptions.map((r) => (
             <button
               key={r}
+              aria-pressed={radius === r}
               onClick={() => {
                 if (radius === r) return
                 requestId.current++
@@ -649,7 +656,7 @@ export default function RadarPage() {
 
       <BottomNav
         activeTab="radar"
-        onTabChange={(tab) => router.push(`/${tab}`)}
+        onTabChange={(tab) => router.push(`/${locale}/${tab}`)}
         labels={{
           radar: nav("radar"),
           chats: nav("chats"),

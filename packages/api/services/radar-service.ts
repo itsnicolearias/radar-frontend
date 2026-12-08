@@ -4,12 +4,21 @@ import { normalizeEvent } from "./event-service"
 
 type RadarNearbyApiResponse = Omit<IRadarNearbyResponse, "events"> & { events: IEventApiResponse[] }
 
+const pendingNearby = new Map<string, Promise<IRadarNearbyResponse>>()
+
 export const radarService = {
-  async getNearby(latitude: number, longitude: number, radius = 1000): Promise<IRadarNearbyResponse> {
-    const response = await axiosRequestor.get<{ data: RadarNearbyApiResponse }>("/radar/nearby", {
+  getNearby(latitude: number, longitude: number, radius = 1000, session?: string | null, revision = 0): Promise<IRadarNearbyResponse> {
+    const key = JSON.stringify([session, revision, latitude, longitude, radius])
+    const pending = pendingNearby.get(key)
+    if (pending) return pending
+
+    const request = axiosRequestor.get<{ data: RadarNearbyApiResponse }>("/radar/nearby", {
       params: { latitude, longitude, radius },
-    })
-    const { events, ...nearby } = response.data.data
-    return { ...nearby, events: events.map(normalizeEvent) }
+    }).then(({ data }) => {
+      const { events, ...nearby } = data.data
+      return { ...nearby, events: events.map(normalizeEvent) }
+    }).finally(() => pendingNearby.delete(key))
+    pendingNearby.set(key, request)
+    return request
   },
 }

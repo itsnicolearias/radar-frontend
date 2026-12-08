@@ -8,6 +8,24 @@ export function hasCoordinates(value: { latitude?: number | null; longitude?: nu
     && typeof value.longitude === "number" && Math.abs(value.longitude) <= 180
 }
 
+export function parseCoordinates(latitude: unknown, longitude: unknown): Coordinates | null {
+  const parse = (value: unknown) => typeof value === "number" || (typeof value === "string" && value.trim())
+    ? Number(value)
+    : NaN
+  const coordinates = { latitude: parse(latitude), longitude: parse(longitude) }
+  return hasCoordinates(coordinates) ? coordinates : null
+}
+
+export function distanceBetween(origin: Coordinates, destination: Coordinates): number {
+  const radians = Math.PI / 180
+  const latitude = (destination.latitude - origin.latitude) * radians
+  const longitude = (destination.longitude - origin.longitude) * radians
+  const haversine = Math.sin(latitude / 2) ** 2 +
+    Math.cos(origin.latitude * radians) * Math.cos(destination.latitude * radians) *
+    Math.sin(longitude / 2) ** 2
+  return 2 * 6_371_000 * Math.asin(Math.sqrt(Math.min(1, haversine)))
+}
+
 export const EVENT_MAP_TILE_SIZE = 256
 export const EVENT_MAP_COPYRIGHT = "https://www.openstreetmap.org/copyright"
 

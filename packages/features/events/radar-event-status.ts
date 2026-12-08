@@ -5,7 +5,8 @@ export function radarEventEnd(event: IEventResponse): number {
 }
 
 export function isRadarEventExpired(event: IEventResponse, now: number): boolean {
-  return radarEventEnd(event) <= now
+  const end = radarEventEnd(event)
+  return !Number.isFinite(end) || end <= now
 }
 
 export function isRadarEventInProgress(event: IEventResponse, now: number): boolean {
