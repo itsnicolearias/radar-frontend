@@ -7,11 +7,15 @@ import { Plus, Edit, Trash2 } from "lucide-react";
 import { EventCard, EventCategoryFilter, BottomNav } from "@radar/ui";
 import { eventListCategories, useEventsList, useEventsStore, useAuthStore } from "@radar/features";
 import { eventService } from "@radar/api";
+import type { IEventResponse } from "@radar/types";
+import { canManageEvent } from "../../../../packages/features/events/event-source";
+import { EventDetailModal } from "../../../../packages/ui/events/event-detail-modal";
 import { isRadarEventInProgress } from "../../../../packages/features/events/radar-event-status";
 import { PlaceAttribution } from "./create/location-picker";
 
 export default function EventsPage() {
   const t = useTranslations("eventsPage");
+  const detail = useTranslations("dashboard.radar");
   const nav = useTranslations("dashboard.bottomNav");
   const locale = useLocale();
   const router = useRouter();
@@ -22,6 +26,8 @@ export default function EventsPage() {
   const { toggleInterest, removeEvent } = useEventsStore();
   const { user } = useAuthStore();
   const [alertMessage, setAlertMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+  const selectedEvent = events.find((event) => event.eventId === selectedEventId);
   const numberLocale = locale === "en" ? "en-US" : "es-AR";
 
   const handleInterestClick = async (eventId: string, isInterested: boolean) => {
@@ -42,8 +48,9 @@ export default function EventsPage() {
     router.push(`/${locale}/${tab}`);
   };
 
-  const handleDeleteEvent = async (eventId: string) => {
-    if (!confirm(t("confirmDelete"))) return;
+  const handleDeleteEvent = async (event: IEventResponse) => {
+    if (!canManageEvent(event, user?.userId, "canDelete") || !confirm(t("confirmDelete"))) return;
+    const { eventId } = event;
 
     try {
       await eventService.deleteEvent(eventId);
@@ -139,23 +146,17 @@ export default function EventsPage() {
             <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4 lg:gap-6">
               {events.map((event) => {
                 const isInterested = event?.InterestedUsers?.some((u) => u.userId === user?.userId);
-                const isOwner = event.userId === user?.userId;
+                const canEdit = canManageEvent(event, user?.userId, "canEdit");
+                const canDelete = canManageEvent(event, user?.userId, "canDelete");
                 return (
                   <div key={event.eventId} className="relative group">
                     <EventCard
-                      title={event.title}
-                      description={event.description ?? ""}
-                      location={event.location ?? ""}
-                      startDate={event.startDate}
-                      endDate={event.endDate}
-                      timezone={event.timezone}
-                      status={t(isRadarEventInProgress(event, now) ? "card.inProgress" : "card.upcoming")}
-                      attendeesCount={event.attendeesCount ?? event.InterestedUsers?.length}
-                      price={event.price ?? undefined}
-                      distance={event.distance}
-                      category={event.category ?? undefined}
+                      className={canEdit || canDelete ? "[&>div:first-child]:pr-24" : undefined}
+                      event={event}
+                      status={Number.isFinite(Date.parse(event.startDate))
+                        ? t(isRadarEventInProgress(event, now) ? "card.inProgress" : "card.upcoming")
+                        : undefined}
                       isInterested={isInterested}
-                      isBoosted={false}
                       locale={numberLocale}
                       labels={{
                         start: t("card.start"),
@@ -163,14 +164,13 @@ export default function EventsPage() {
                         missing: t("card.missing"),
                         interested: t("card.interested"),
                         notInterested: t("card.notInterested"),
-                        boosted: t("card.boosted"),
                       }}
                       onInterestClick={() => handleInterestClick(event.eventId, isInterested || false)}
-                      onClick={() => router.push(`/events/${event.eventId}`)}
+                      onClick={() => setSelectedEventId(event.eventId)}
                     />
-                    {isOwner && (
+                    {(canEdit || canDelete) && (
                       <div className="absolute top-2 right-2 flex gap-2 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
-                        <button
+                        {canEdit && <button
                           onClick={(e) => {
                             e.stopPropagation();
                             router.push(`/${locale}/events/create?eventId=${encodeURIComponent(event.eventId)}`);
@@ -179,17 +179,17 @@ export default function EventsPage() {
                           className="p-2 bg-[#00FFB3] rounded-full hover:scale-110 transition-transform shadow-lg"
                         >
                           <Edit className="w-4 h-4 text-black" />
-                        </button>
-                        <button
+                        </button>}
+                        {canDelete && <button
                           onClick={(e) => {
                             e.stopPropagation();
-                            handleDeleteEvent(event.eventId);
+                            handleDeleteEvent(event);
                           }}
                           aria-label={t("deleteEvent")}
                           className="p-2 bg-[#FF005C] rounded-full hover:scale-110 transition-transform shadow-lg"
                         >
                           <Trash2 className="w-4 h-4 text-white" />
-                        </button>
+                        </button>}
                       </div>
                     )}
                   </div>
@@ -210,6 +210,25 @@ export default function EventsPage() {
           )}
         </div>
       </div>
+
+      {selectedEvent && (
+        <EventDetailModal
+          event={selectedEvent}
+          onClose={() => setSelectedEventId(null)}
+          inProgress={isRadarEventInProgress(selectedEvent, now)}
+          labels={{
+            location: detail("eventDetail.location"),
+            date: detail("eventDetail.date"),
+            endDate: detail("eventDetail.endDate"),
+            category: detail("eventDetail.category"),
+            distance: detail("eventDetail.distance"),
+            missing: detail("eventDetail.missing"),
+            inProgress: detail("eventDetail.inProgress"),
+            close: detail("close"),
+            dateLocale: detail("eventDetail.dateLocale"),
+          }}
+        />
+      )}
 
       <BottomNav
         activeTab="events"

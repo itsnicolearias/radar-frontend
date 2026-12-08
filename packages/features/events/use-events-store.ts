@@ -93,13 +93,21 @@ export const useEventsStore = create<EventsState>()(
           const event = list.find((e) => e.eventId === eventId)
           if (!event) continue
 
+          const hadInterestList = Array.isArray(event.InterestedUsers)
           const interestedUsers = event.InterestedUsers ?? []
           const wasInterested = interestedUsers.some((user) => user.userId === userId)
           event.InterestedUsers = wasInterested
             ? interestedUsers.filter((user) => user.userId !== userId)
             : [...interestedUsers, { userId }]
+          const change = wasInterested ? -1 : 1
+          if (event.interestedCount != null) {
+            event.interestedCount = Math.max(0, event.interestedCount + change)
+          }
           if (event.attendeesCount != null) {
-            event.attendeesCount = Math.max(0, event.attendeesCount + (wasInterested ? -1 : 1))
+            event.attendeesCount = Math.max(0, event.attendeesCount + change)
+          }
+          if (event.interestedCount == null && event.attendeesCount == null && !hadInterestList) {
+            event.interestedCount = null
           }
         }
       }),

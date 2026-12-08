@@ -8,6 +8,11 @@ import { eventService } from "@radar/api"
 import { PlaceAttribution } from "../components/events/location-picker"
 import { BottomNavNative } from "../../../packages/ui/navigation/bottom-nav.native"
 import { Edit, Trash2 } from "lucide-react-native"
+import type { IEventResponse } from "@radar/types"
+import { canManageEvent } from "../../../packages/features/events/event-source"
+import { EventDetailModal } from "../../../packages/ui/events/event-detail-modal.native"
+import { EventMedia, EventMetadata, EventSourceBadge } from "../../../packages/ui/events/event-metadata.native"
+import { eventPresentation } from "../../../packages/ui/events/event-presentation"
 import { isRadarEventInProgress } from "../../../packages/features/events/radar-event-status"
 import { formatEventDate, formatEventDistance } from "../../../packages/ui/events/event-detail-fields"
 
@@ -26,6 +31,8 @@ export default function EventsScreen() {
   } = useEventsList(isFocused)
   const { toggleInterest, removeEvent } = useEventsStore()
   const { user } = useAuthStore()
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(null)
+  const selectedEvent = events.find((event) => event.eventId === selectedEventId)
 
   const handleInterestClick = async (eventId: string, isInterested: boolean) => {
     if (!user?.userId) return
@@ -41,7 +48,11 @@ export default function EventsScreen() {
     }
   }
 
-  const handleDeleteEvent = (eventId: string) => {
+  const handleDeleteEvent = (event: IEventResponse) => {
+    const { eventId } = event
+    const canDelete = () => canManageEvent(event, useAuthStore.getState().user?.userId, "canDelete")
+    const token = useAuthStore.getState().token
+    if (!canDelete()) return
     Alert.alert(
       "Eliminar evento",
       "¿Estás seguro que deseas eliminar el evento?",
@@ -51,6 +62,7 @@ export default function EventsScreen() {
           text: "Eliminar",
           style: "destructive",
           onPress: async () => {
+            if (token !== useAuthStore.getState().token || !canDelete()) return
             try {
               await eventService.deleteEvent(eventId)
               removeEvent(eventId)
@@ -134,41 +146,49 @@ export default function EventsScreen() {
         )}
         {events.map((event) => {
           const isInterested = event.InterestedUsers?.some((u) => u.userId === user?.userId)
-          const isOwner = event.userId === user?.userId
+          const canEdit = canManageEvent(event, user?.userId, "canEdit")
+          const canDelete = canManageEvent(event, user?.userId, "canDelete")
+          const { badge, fields, imageUrl } = eventPresentation(event)
           const distance = formatEventDistance(event.distance, "es-AR")
           const start = formatEventDate(event.startDate, "es-AR", event.timezone)
           const end = formatEventDate(event.endDate, "es-AR", event.timezone)
 
           return (
             <View key={event.eventId} style={styles.eventCardWrapper}>
-              <TouchableOpacity
-                style={styles.eventCard}
-                onPress={() => router.push(`/events/${event.eventId}`)}
-              >
-                <View style={styles.eventImage}>
-                  <Text style={styles.eventImageText}>{event.title[0]}</Text>
-                </View>
+              <View style={styles.eventCard}>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel={event.title} onPress={() => setSelectedEventId(event.eventId)}>
+                  <EventMedia title={event.title} url={imageUrl} />
+                  <View style={styles.eventHeading}>
+                    <EventSourceBadge label={badge} />
+                    <Text style={styles.eventTitle}>{event.title}</Text>
+                    {(event.location || distance) && (
+                      <Text style={styles.eventLocation} numberOfLines={1}>
+                        {[event.location, distance].filter(Boolean).join(" · ")}
+                      </Text>
+                    )}
+                  </View>
+                </TouchableOpacity>
 
                 <View style={styles.eventInfo}>
-                  <Text style={styles.eventTitle} numberOfLines={1}>
-                    {event.title}
-                  </Text>
-                  <Text style={styles.eventLocation} numberOfLines={1}>
-                    📍 {event.location}{distance ? ` · ${distance}` : ""}
-                  </Text>
                   <View style={styles.eventMeta}>
-                    <Text style={styles.eventStatus}>{isRadarEventInProgress(event, now) ? "En curso" : "Próximamente"}</Text>
+                    {start && (
+                      <Text style={styles.eventStatus}>{isRadarEventInProgress(event, now) ? "En curso" : "Próximamente"}</Text>
+                    )}
                     <Text style={styles.eventDate}>Inicio · {start ?? "Sin informar"}</Text>
                     <Text style={styles.eventDate}>Finalización · {end ?? "Sin informar"}</Text>
-                    <Text style={styles.eventAttendees}>👥 {event.attendeesCount ?? event.InterestedUsers?.length ?? 0}</Text>
+                    <EventMetadata fields={fields} />
                   </View>
                   <View style={styles.eventFooter}>
-                    <View style={styles.categoryBadge}>
-                      <Text style={styles.categoryBadgeText}>{event.category}</Text>
-                    </View>
+                    {event.category && (
+                      <View style={styles.categoryBadge}>
+                        <Text style={styles.categoryBadgeText}>{event.category}</Text>
+                      </View>
+                    )}
                     <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: !!isInterested }}
                       style={[styles.interestButton, isInterested && styles.interestButtonActive]}
-                      onPress={() => handleInterestClick(event.eventId, isInterested || false)}
+                      onPress={() => handleInterestClick(event.eventId, !!isInterested)}
                     >
                       <Text style={[styles.interestButtonText, isInterested && styles.interestButtonTextActive]}>
                         {isInterested ? "No me interesa" : "Me interesa ❤️"}
@@ -176,24 +196,26 @@ export default function EventsScreen() {
                     </TouchableOpacity>
                   </View>
                 </View>
-              </TouchableOpacity>
+              </View>
 
-              {isOwner && (
+              {(canEdit || canDelete) && (
                 <View style={styles.eventActions}>
-                  <TouchableOpacity
+                  {canEdit && <TouchableOpacity
                     style={styles.editButton}
+                    accessibilityRole="button"
                     accessibilityLabel="Editar evento"
                     onPress={() => router.push({ pathname: "/events/create", params: { eventId: event.eventId } })}
                   >
                     <Edit color="#000" size={16} />
-                  </TouchableOpacity>
-                  <TouchableOpacity
+                  </TouchableOpacity>}
+                  {canDelete && <TouchableOpacity
                     style={styles.deleteButton}
+                    accessibilityRole="button"
                     accessibilityLabel="Eliminar evento"
-                    onPress={() => handleDeleteEvent(event.eventId)}
+                    onPress={() => handleDeleteEvent(event)}
                   >
                     <Trash2 color="#FFF" size={16} />
-                  </TouchableOpacity>
+                  </TouchableOpacity>}
                 </View>
               )}
             </View>
@@ -211,6 +233,14 @@ export default function EventsScreen() {
           </View>
         )}
       </ScrollView>
+
+      {selectedEvent && (
+        <EventDetailModal
+          event={selectedEvent}
+          onClose={() => setSelectedEventId(null)}
+          inProgress={isRadarEventInProgress(selectedEvent, now)}
+        />
+      )}
 
       <BottomNavNative
         activeTab="events"
@@ -337,31 +367,16 @@ const styles = StyleSheet.create({
     borderColor: "rgba(0, 255, 179, 0.2)",
     overflow: "hidden",
   },
-  eventImage: {
-    width: "100%",
-    height: 120,
-    backgroundColor: "#00FFB3",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  eventImageText: {
-    fontSize: 48,
-    fontWeight: "bold",
-    color: "#000000",
-  },
-  eventInfo: {
-    padding: 16,
-  },
+  eventHeading: { paddingHorizontal: 16, paddingTop: 12, gap: 6 },
+  eventInfo: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 16 },
   eventTitle: {
     fontSize: 18,
     fontWeight: "bold",
     color: "#FFFFFF",
-    marginBottom: 8,
   },
   eventLocation: {
     fontSize: 14,
     color: "#8B8B8B",
-    marginBottom: 8,
   },
   eventMeta: {
     gap: 4,
@@ -380,14 +395,12 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: "#8B8B8B",
   },
-  eventAttendees: {
-    fontSize: 14,
-    color: "#8B8B8B",
-  },
   eventFooter: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+    flexWrap: "wrap",
+    gap: 8,
   },
   categoryBadge: {
     paddingHorizontal: 12,

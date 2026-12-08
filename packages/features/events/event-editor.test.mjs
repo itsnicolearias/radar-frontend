@@ -108,7 +108,7 @@ test("refreshing events updates the saved edit cache, even after the event goes 
 
 test("toggling interest updates the aggregate count in both event lists", () => {
   const { reset, setEvents, setMyEvents, toggleInterest } = useEventsStore.getState()
-  const event = { eventId: "festival", attendeesCount: 5, InterestedUsers: [] }
+  const event = { eventId: "festival", attendeesCount: 5, interestedCount: 5, confirmedAttendeesCount: 12, InterestedUsers: [] }
   reset()
   try {
     setEvents([event])
@@ -116,12 +116,16 @@ test("toggling interest updates the aggregate count in both event lists", () => 
     toggleInterest(event.eventId, "viewer")
     for (const list of [useEventsStore.getState().events, useEventsStore.getState().myEvents]) {
       assert.equal(list[0].attendeesCount, 6)
+      assert.equal(list[0].interestedCount, 6)
+      assert.equal(list[0].confirmedAttendeesCount, 12)
       assert.deepEqual(list[0].InterestedUsers, [{ userId: "viewer" }])
     }
 
     toggleInterest(event.eventId, "viewer")
     for (const list of [useEventsStore.getState().events, useEventsStore.getState().myEvents]) {
       assert.equal(list[0].attendeesCount, 5)
+      assert.equal(list[0].interestedCount, 5)
+      assert.equal(list[0].confirmedAttendeesCount, 12)
       assert.deepEqual(list[0].InterestedUsers, [])
     }
   } finally {
