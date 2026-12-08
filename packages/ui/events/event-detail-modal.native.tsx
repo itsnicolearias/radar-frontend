@@ -2,15 +2,22 @@ import React from "react"
 import { View, Text, TouchableOpacity, Modal, ScrollView, StyleSheet } from "react-native"
 import { X } from "lucide-react-native"
 import type { IEventResponse } from "@radar/types"
+import { useEventDetails } from "../../features/events/use-event-details"
+import { EventMedia, EventMetadata, EventSourceBadge } from "./event-metadata.native"
+import { eventPresentation } from "./event-presentation"
 import { eventDetailFields, eventDetailLabels } from "./event-detail-fields"
 
 interface EventDetailModalProps {
   event: IEventResponse
   onClose: () => void
   inProgress?: boolean
+  loadDetails?: boolean
 }
 
-export const EventDetailModal: React.FC<EventDetailModalProps> = ({ event, onClose, inProgress }) => {
+export const EventDetailModal: React.FC<EventDetailModalProps> = ({ event: summary, onClose, inProgress, loadDetails = false }) => {
+  const event = useEventDetails(summary, loadDetails)
+  const { badge, imageUrl, fields } = eventPresentation(event)
+
   return (
     <Modal visible transparent onRequestClose={onClose}>
       <View style={styles.container}>
@@ -23,7 +30,12 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({ event, onClo
           </View>
           <ScrollView bounces={false}>
             {inProgress && <Text style={styles.inProgress}>{eventDetailLabels.inProgress}</Text>}
-            <Text style={styles.description}>{event.description}</Text>
+            <View style={styles.summary}>
+              <EventSourceBadge label={badge} />
+              <EventMedia title={event.title} url={imageUrl} />
+              {event.description && <Text style={styles.description}>{event.description}</Text>}
+              <EventMetadata fields={fields} />
+            </View>
             {eventDetailFields(event, eventDetailLabels).map(({ key, label, value }) => (
               <Text key={key} style={styles.detailText}>
                 <Text style={styles.bold}>{label}</Text> {value}
@@ -65,11 +77,11 @@ const styles = StyleSheet.create({
     fontWeight: "bold",
     color: "#FFFFFF",
   },
+  summary: { gap: 10, marginBottom: 16 },
   description: {
     color: "#C5C5C5",
     fontSize: 16,
     lineHeight: 24,
-    marginBottom: 24,
   },
   inProgress: {
     color: "#FF9CBD",

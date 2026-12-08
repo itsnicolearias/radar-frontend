@@ -1,6 +1,8 @@
 import { useRef, useState } from "react"
 import { eventSchema, eventService, eventUpdateSchema, placeErrorStatus } from "@radar/api"
 import type { EventWriteFields, IEventResponse } from "@radar/types"
+import { useAuthStore } from "../auth/use-auth-store"
+import { canManageEvent } from "./event-source"
 import { eventTimezone, formatEventDate, parseEventDate } from "./event-dates"
 import { useEventLocation } from "./use-event-location"
 import { useEventsStore } from "./use-events-store"
@@ -77,6 +79,10 @@ export function useEventEditor(event: IEventResponse | undefined, onSaved: () =>
 
   async function save() {
     if (inFlight.current || location.busy) return
+    if (event && !canManageEvent(event, useAuthStore.getState().user?.userId, "canEdit")) {
+      setErrors({ save: "saveFailed" })
+      return
+    }
 
     if ((!event || location.changed) && !location.canWriteLocation()) {
       setErrors({ save: "placeRateLimited" })

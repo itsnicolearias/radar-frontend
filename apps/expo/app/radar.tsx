@@ -714,6 +714,7 @@ export default function RadarScreen() {
       {selectedEvent && (
         <EventDetailModal
           event={selectedEvent}
+          loadDetails
           onClose={() => setSelectedEventId(null)}
           inProgress={isRadarEventInProgress(selectedEvent, eventNow)}
         />

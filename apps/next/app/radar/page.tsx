@@ -731,6 +731,7 @@ export default function RadarPage() {
       {selectedEvent && (
         <EventDetailModal
           event={selectedEvent}
+          loadDetails
           onClose={() => setSelectedEventId(null)}
           inProgress={isRadarEventInProgress(selectedEvent, eventNow)}
           labels={{

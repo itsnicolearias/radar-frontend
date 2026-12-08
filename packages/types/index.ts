@@ -254,10 +254,12 @@ export interface EventPlaceMetadata {
   timezone?: string | null
 }
 
+export type EventSourceType = "community" | "official" | "external"
+
 export interface IEventResponse extends EventPlaceMetadata {
   locationSource?: "geocoded" | "manual" | null
   eventId: string
-  userId: string
+  userId: string | null
   title: string
   description: string | null
   location: string | null
@@ -268,10 +270,26 @@ export interface IEventResponse extends EventPlaceMetadata {
   isPublic: boolean
   maxAttendees: number | null
   price: number | null
+  currency?: string | null
+  sourceType?: EventSourceType | null
+  sourceName?: string | null
+  sourceUrl?: string | null
+  ticketUrl?: string | null
+  publicationStatus?: string | null
+  publishedAt?: string | null
+  organizerName?: string | null
+  Organizer?: { userId: string; displayName: string | null } | null
+  imageUrl?: string | null
+  imageAuthorized?: boolean | null
+  canEdit?: boolean | null
+  canDelete?: boolean | null
   createdAt: string
   updatedAt: string
   distance?: number
-  attendeesCount?: number
+  /** Legacy count of users who marked interest. */
+  attendeesCount?: number | null
+  interestedCount?: number | null
+  confirmedAttendeesCount?: number | null
   category?: string | null
   InterestedUsers?: Pick<IUser, "userId">[]
 }
