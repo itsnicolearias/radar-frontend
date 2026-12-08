@@ -50,6 +50,8 @@
         "confirmButton": "Entendido"
       },
       "sendSignal": {
+        "sent": "Señal enviada",
+        "error": "No se pudo enviar la señal",
         "title": "Enviar senal",
         "placeholder": "Escribe tu mensaje temporal...",
         "send": "Enviar senal (1/dia)",

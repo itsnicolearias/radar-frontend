@@ -8,6 +8,7 @@
     "deleteEvent": "Eliminar evento",
     "confirmDelete": "Estas seguro que deseas eliminar el evento?",
     "alerts": {
+      "interestError": "No se pudo actualizar tu interés",
       "deleted": "Evento eliminado correctamente",
       "deleteError": "Error al eliminar el evento",
       "updated": "Evento actualizado correctamente",

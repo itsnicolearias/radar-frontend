@@ -6,9 +6,10 @@ interface NotificationState {
   notifications: INotificationResponse[]
   unreadCount: number
   isLoading: boolean
+  deliveredIds: Record<string, true>
   setNotifications: (notifications: INotificationResponse[]) => void
   setUnreadCount: (count: number) => void
-  addNotification: (notification: INotificationResponse) => void
+  addNotification: (notification: INotificationResponse) => boolean
   markAsRead: (notificationId: string) => void
   markAllAsRead: () => void
   removeNotification: (notificationId: string) => void
@@ -17,10 +18,11 @@ interface NotificationState {
 }
 
 export const useNotificationStore = create<NotificationState>()(
-  immer((set) => ({
+  immer((set, get) => ({
     notifications: [],
     unreadCount: 0,
     isLoading: false,
+    deliveredIds: {},
     setNotifications: (notifications) =>
       set((state) => {
         state.notifications = notifications
@@ -29,13 +31,18 @@ export const useNotificationStore = create<NotificationState>()(
       set((state) => {
         state.unreadCount = count
       }),
-    addNotification: (notification) =>
+    addNotification: (notification) => {
+      const { notificationId } = notification
+      if (get().deliveredIds[notificationId] || get().notifications.some((item) => item.notificationId === notificationId)) return false
       set((state) => {
+        state.deliveredIds[notificationId] = true
         state.notifications.unshift(notification)
         if (!notification.isRead) {
           state.unreadCount += 1
         }
-      }),
+      })
+      return true
+    },
     markAsRead: (notificationId) =>
       set((state) => {
         const notification = state.notifications.find((n) => n.notificationId === notificationId)
@@ -66,6 +73,7 @@ export const useNotificationStore = create<NotificationState>()(
     reset: () =>
       set((state) => {
         state.notifications = []
+        state.deliveredIds = {}
         state.unreadCount = 0
         state.isLoading = false
       }),

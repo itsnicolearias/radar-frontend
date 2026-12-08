@@ -1,8 +1,10 @@
 "use client"
 
+import { FeedbackDialog } from "../feedback/dialog.native"
+
 import type React from "react"
 import { useState } from "react"
-import { View, Text, TextInput, TouchableOpacity, Modal, StyleSheet, ScrollView } from "react-native"
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView } from "react-native"
 import { X, Send } from "lucide-react-native"
 import { LinearGradient } from "expo-linear-gradient"
 
@@ -25,9 +27,7 @@ export const SendSignalModalNative: React.FC<SendSignalModalNativeProps> = ({ on
   }
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <View style={styles.modal}>
+    <FeedbackDialog onClose={onClose} overlayStyle={styles.overlay} panelStyle={styles.modal}>
           <View style={styles.header}>
             <Text style={styles.title}>Enviar Señal</Text>
             <TouchableOpacity onPress={onClose} style={styles.closeButton}>
@@ -74,9 +74,7 @@ export const SendSignalModalNative: React.FC<SendSignalModalNativeProps> = ({ on
               </LinearGradient>
             </TouchableOpacity>
           </ScrollView>
-        </View>
-      </View>
-    </Modal>
+    </FeedbackDialog>
   )
 }
 

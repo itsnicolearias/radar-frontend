@@ -1,5 +1,6 @@
 "use client";
 
+import { showFeedback } from "@radar/features/notifications/use-feedback-store"
 import { useState } from "react";
 import { ArrowLeft, Settings, LogOut } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -30,7 +31,6 @@ export default function ProfilePage() {
   const [showAge, setShowAge] = useState(profile?.showAge ?? true);
   const [showLocation, setShowLocation] = useState(profile?.showLocation ?? true);
   const [isSaving, setIsSaving] = useState(false);
-  const [alertMessage, setAlertMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   const handlePhotoUpload = async (photoUrl: string) => {
     try {
@@ -52,7 +52,6 @@ export default function ProfilePage() {
 
   const handleSave = async () => {
     setIsSaving(true);
-    setAlertMessage(null);
 
     try {
       const profilePayload: any = {
@@ -84,12 +83,10 @@ export default function ProfilePage() {
         setProfile({ ...profile, ...response.data.Profile });
       }
 
-      setAlertMessage({ type: "success", text: t("alerts.saved") });
-      setTimeout(() => setAlertMessage(null), 3000);
+      showFeedback(t("alerts.saved"), "success");
     } catch (error) {
       console.error("[profile] Error saving profile:", error);
-      setAlertMessage({ type: "error", text: t("alerts.saveError") });
-      setTimeout(() => setAlertMessage(null), 3000);
+      showFeedback(t("alerts.saveError"), "error");
     } finally {
       setIsSaving(false);
     }
@@ -106,15 +103,6 @@ export default function ProfilePage() {
         }}
       />
 
-      {alertMessage && (
-        <div
-          className={`fixed top-20 left-1/2 -translate-x-1/2 z-50 px-6 py-3 rounded-full shadow-lg backdrop-blur-lg ${
-            alertMessage.type === "success" ? "bg-[#00FFB3]/20 border border-[#00FFB3] text-[#00FFB3]" : "bg-[#FF005C]/20 border border-[#FF005C] text-[#FF005C]"
-          }`}
-        >
-          {alertMessage.text}
-        </div>
-      )}
 
       <div className="bg-[#1A1A1A]/40 backdrop-blur-xl p-6 pb-8 border-b border-[#00FFB3]/20 relative z-10">
         <div className="flex items-center justify-between">

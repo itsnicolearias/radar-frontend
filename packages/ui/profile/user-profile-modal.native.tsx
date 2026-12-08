@@ -1,5 +1,6 @@
+import { FeedbackDialog } from "../feedback/dialog.native"
 import type React from "react"
-import { View, Text, TouchableOpacity, Modal, StyleSheet, ScrollView, Image } from "react-native"
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Image } from "react-native"
 import { X, MessageCircle, MapPin, Heart, HeartOff, Clock } from "lucide-react-native"
 import { LinearGradient } from "expo-linear-gradient"
 import Animated, { useAnimatedStyle, withSpring, useSharedValue } from "react-native-reanimated"
@@ -51,9 +52,7 @@ export const UserProfileModalNative: React.FC<UserProfileModalNativeProps> = ({
     //removeConnection(user.userId)
   }
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <View style={styles.modal}>
+    <FeedbackDialog onClose={onClose} overlayStyle={styles.overlay} panelStyle={styles.modal}>
           <LinearGradient
             colors={["#1DE3F2", "#00FFB3"]}
             start={{ x: 0, y: 0 }}
@@ -147,9 +146,7 @@ export const UserProfileModalNative: React.FC<UserProfileModalNativeProps> = ({
               </Animated.View>
             )}
           </ScrollView>
-        </View>
-      </View>
-    </Modal>
+    </FeedbackDialog>
   )
 }
 

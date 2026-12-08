@@ -1,5 +1,6 @@
+import { FeedbackDialog } from "../feedback/dialog.native"
 import type React from "react"
-import { View, Text, TouchableOpacity, Modal, StyleSheet, Image } from "react-native"
+import { View, Text, TouchableOpacity, StyleSheet, Image } from "react-native"
 import { X, MessageCircle, User, Heart, Clock } from "lucide-react-native"
 import { LinearGradient } from "expo-linear-gradient"
 import Animated, { useAnimatedStyle, withSpring, useSharedValue } from "react-native-reanimated"
@@ -64,9 +65,7 @@ export const SignalDetailModalNative: React.FC<SignalDetailModalNativeProps> = (
   }
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <View style={styles.modal}>
+    <FeedbackDialog onClose={onClose} overlayStyle={styles.overlay} panelStyle={styles.modal}>
           <View style={styles.userInfo}>
             <View style={styles.avatarContainer}>
               {signal?.Sender?.Profile?.photoUrl ? (
@@ -130,9 +129,7 @@ export const SignalDetailModalNative: React.FC<SignalDetailModalNativeProps> = (
           <TouchableOpacity onPress={onClose}>
             <Text style={styles.cancelText}>Cerrar</Text>
           </TouchableOpacity>
-        </View>
-      </View>
-    </Modal>
+    </FeedbackDialog>
   )
 }
 

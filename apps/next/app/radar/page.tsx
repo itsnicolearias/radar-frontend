@@ -1,5 +1,7 @@
 "use client"
 
+import { showFeedback } from "@radar/features/notifications/use-feedback-store"
+import { DialogPresence } from "@radar/ui/feedback/dialog"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useLocale, useTranslations } from "next-intl"
@@ -11,7 +13,6 @@ import {
   useAuthStore,
   useSocketEvent,
   useConnectionStore,
-  useSocket,
   useChatStore,
 } from "@radar/features"
 import {
@@ -141,8 +142,6 @@ export default function RadarPage() {
   const [selectedSignal, setSelectedSignal] = useState<IRadarSignal | null>(null)
   const [pendingsConnections, setPendingsConnections] = useState<IConnectionResponse[]>([])
   const [isSendSignalModalOpen, setIsSendSignalModalOpen] = useState(false)
-  const [isAnimatingSignal, setIsAnimatingSignal] = useState(false)
-  const socket = useSocket()
   const [showWelcomeModal, setShowWelcomeModal] = useState(false)
   const { setReplyingToSignal } = useChatStore()
   const [isSearching, setIsSearching] = useState(false)
@@ -283,14 +282,17 @@ export default function RadarPage() {
   }, [])
 
   const handleSendSignal = async (note?: string) => {
+    const token = useAuthStore.getState().token
     try {
-      setIsAnimatingSignal(true)
       const newSignal = await signalService.sendSignal(note)
+      if (token !== useAuthStore.getState().token) return
       addNearbySignal(newSignal)
-      setTimeout(() => setIsAnimatingSignal(false), 2000)
+      showFeedback(t("sendSignal.sent"), "success")
     } catch (error) {
-      console.error("[v0] Error sending signal:", error)
-      setIsAnimatingSignal(false)
+      console.error("[radar] Error sending signal:", error)
+      if (token === useAuthStore.getState().token) {
+        showFeedback(t("sendSignal.error"), "error")
+      }
     }
   }
 
@@ -610,12 +612,8 @@ export default function RadarPage() {
 
         {/* ACTION BUTTONS */}
         <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-30" style={{ pointerEvents: isModalOpen ? 'none' : 'auto', opacity: isModalOpen ? 0 : 1 }}>
-          <motion.div
-            className="absolute inset-0 w-16 h-16 rounded-full bg-[#00FFB3]/30"
-            animate={{ scale: motionEnabled && isAnimatingSignal ? 1.2 : 1 }}
-            transition={{ duration: motionEnabled ? 1 : 0 }}
-          />
           <motion.button
+            aria-label={t("sendSignal.title")}
             onClick={() => setIsSendSignalModalOpen(true)}
             className="relative w-16 h-16 rounded-full flex items-center justify-center bg-gradient-to-br from-[#00FFB3] to-[#1DE3F2]"
           >
@@ -652,104 +650,114 @@ export default function RadarPage() {
 
 
       {/* MODALS */}
-      {isSendSignalModalOpen && (
-        <SendSignalModal
-          onClose={() => setIsSendSignalModalOpen(false)}
-          onSend={handleSendSignal}
-          labels={{
-            title: t("sendSignal.title"),
-            placeholder: t("sendSignal.placeholder"),
-            send: t("sendSignal.send"),
-            quickReplies: [t("sendSignal.quickOne"), t("sendSignal.quickTwo"), t("sendSignal.quickThree")],
-          }}
-        />
-      )}
+      <DialogPresence>
+        {isSendSignalModalOpen && (
+          <SendSignalModal
+            onClose={() => setIsSendSignalModalOpen(false)}
+            onSend={handleSendSignal}
+            labels={{
+              title: t("sendSignal.title"),
+              placeholder: t("sendSignal.placeholder"),
+              send: t("sendSignal.send"),
+              quickReplies: [t("sendSignal.quickOne"), t("sendSignal.quickTwo"), t("sendSignal.quickThree")],
+            }}
+          />
+        )}
+      </DialogPresence>
 
-      {selectedSignal && (
-        <SignalDetailModal
-          signal={selectedSignal}
-          onClose={() => setSelectedSignal(null)}
-          onRespond={() => handleRespond(selectedSignal)}
-          onViewProfile={() => handleSignalClick(selectedSignal.senderId)}
-          isUserConnected={isUserConnected(selectedSignal.senderId)}
-          sendConnection={() => handleConnect(selectedSignal.senderId)}
-          isConnectionPending={() => isTheConnectionPending(selectedSignal.senderId)}
-          labels={{
-            now: chatDistanceT("now"),
-            agoMinutes: (count) => chatDistanceT("agoMinutes", { count }),
-            agoHours: (count) => chatDistanceT("agoHours", { count }),
-            yesterday: chatDistanceT("yesterday"),
-            agoDays: (count) => chatDistanceT("agoDays", { count }),
-            respondSignal: t("respondSignal"),
-            pending: t("pending"),
-            sendRequest: t("sendRequest"),
-            viewProfile: t("viewProfile"),
-            close: t("close"),
-          }}
-        />
-      )}
+      <DialogPresence>
+        {selectedSignal && (
+          <SignalDetailModal
+            signal={selectedSignal}
+            onClose={() => setSelectedSignal(null)}
+            onRespond={() => handleRespond(selectedSignal)}
+            onViewProfile={() => handleSignalClick(selectedSignal.senderId)}
+            isUserConnected={isUserConnected(selectedSignal.senderId)}
+            sendConnection={() => handleConnect(selectedSignal.senderId)}
+            isConnectionPending={() => isTheConnectionPending(selectedSignal.senderId)}
+            labels={{
+              now: chatDistanceT("now"),
+              agoMinutes: (count) => chatDistanceT("agoMinutes", { count }),
+              agoHours: (count) => chatDistanceT("agoHours", { count }),
+              yesterday: chatDistanceT("yesterday"),
+              agoDays: (count) => chatDistanceT("agoDays", { count }),
+              respondSignal: t("respondSignal"),
+              pending: t("pending"),
+              sendRequest: t("sendRequest"),
+              viewProfile: t("viewProfile"),
+              close: t("close"),
+            }}
+          />
+        )}
+      </DialogPresence>
 
-      {selectedUser && (
-        <UserProfileModal
-          user={selectedUser}
-          onClose={() => setSelectedUser(null)}
-          onMessage={() => router.push(`/chats/${selectedUser.userId}`)}
-          isUserConnected={() => isUserConnected(selectedUser.userId)}
-          sendConnection={() => handleConnect(selectedUser.userId)}
-          deleteConnection={() => handleDeleteConnection(selectedUser.userId)}
-          isConnectionPending={() => isTheConnectionPending(selectedUser.userId)}
-          labels={{
-            near: profileT("near"),
-            distanceMeters: (count) => profileT("distanceMeters", { count }),
-            distanceKm: (count) => profileT("distanceKm", { count }),
-            distanceLabel: (distance) => formatProfileDistance(distance),
-            interests: profileT("interests"),
-            about: profileT("about"),
-            message: profileT("message"),
-            removeFriend: profileT("removeFriend"),
-            pending: t("pending"),
-            sendRequest: t("sendRequest"),
-          }}
-        />
-      )}
+      <DialogPresence>
+        {selectedUser && (
+          <UserProfileModal
+            user={selectedUser}
+            onClose={() => setSelectedUser(null)}
+            onMessage={() => router.push(`/chats/${selectedUser.userId}`)}
+            isUserConnected={() => isUserConnected(selectedUser.userId)}
+            sendConnection={() => handleConnect(selectedUser.userId)}
+            deleteConnection={() => handleDeleteConnection(selectedUser.userId)}
+            isConnectionPending={() => isTheConnectionPending(selectedUser.userId)}
+            labels={{
+              near: profileT("near"),
+              distanceMeters: (count) => profileT("distanceMeters", { count }),
+              distanceKm: (count) => profileT("distanceKm", { count }),
+              distanceLabel: (distance) => formatProfileDistance(distance),
+              interests: profileT("interests"),
+              about: profileT("about"),
+              message: profileT("message"),
+              removeFriend: profileT("removeFriend"),
+              pending: t("pending"),
+              sendRequest: t("sendRequest"),
+            }}
+          />
+        )}
+      </DialogPresence>
 
-      {selectedEvent && (
-        <EventDetailModal
-          event={selectedEvent}
-          loadDetails
-          onClose={() => setSelectedEventId(null)}
-          inProgress={isRadarEventInProgress(selectedEvent, eventNow)}
-          labels={{
-            location: t("eventDetail.location"),
-            date: t("eventDetail.date"),
-            endDate: t("eventDetail.endDate"),
-            category: t("eventDetail.category"),
-            distance: t("eventDetail.distance"),
-            missing: t("eventDetail.missing"),
-            inProgress: t("eventDetail.inProgress"),
-            close: t("close"),
-            dateLocale: t("eventDetail.dateLocale"),
-          }}
-        />
-      )}
+      <DialogPresence>
+        {selectedEvent && (
+          <EventDetailModal
+            event={selectedEvent}
+            loadDetails
+            onClose={() => setSelectedEventId(null)}
+            inProgress={isRadarEventInProgress(selectedEvent, eventNow)}
+            labels={{
+              location: t("eventDetail.location"),
+              date: t("eventDetail.date"),
+              endDate: t("eventDetail.endDate"),
+              category: t("eventDetail.category"),
+              distance: t("eventDetail.distance"),
+              missing: t("eventDetail.missing"),
+              inProgress: t("eventDetail.inProgress"),
+              close: t("close"),
+              dateLocale: t("eventDetail.dateLocale"),
+            }}
+          />
+        )}
+      </DialogPresence>
 
-      {showWelcomeModal && (
-        <WelcomeModal
-          isOpen={showWelcomeModal}
-          onClose={() => setShowWelcomeModal(false)}
-          userDisplayName={user?.displayName}
-          userEmailConfirmed={user?.isVerified}
-          labels={{
-            title: t("welcome.title"),
-            description: t("welcome.description"),
-            emailTitle: t("welcome.emailTitle"),
-            emailDescription: t("welcome.emailDescription"),
-            nicknameTitle: t("welcome.nicknameTitle"),
-            nicknameDescription: t("welcome.nicknameDescription"),
-            confirmButton: t("welcome.confirmButton"),
-          }}
-        />
-      )}
+      <DialogPresence>
+        {showWelcomeModal && (
+          <WelcomeModal
+            isOpen={showWelcomeModal}
+            onClose={() => setShowWelcomeModal(false)}
+            userDisplayName={user?.displayName}
+            userEmailConfirmed={user?.isVerified}
+            labels={{
+              title: t("welcome.title"),
+              description: t("welcome.description"),
+              emailTitle: t("welcome.emailTitle"),
+              emailDescription: t("welcome.emailDescription"),
+              nicknameTitle: t("welcome.nicknameTitle"),
+              nicknameDescription: t("welcome.nicknameDescription"),
+              confirmButton: t("welcome.confirmButton"),
+            }}
+          />
+        )}
+      </DialogPresence>
     </div>
   )
 }

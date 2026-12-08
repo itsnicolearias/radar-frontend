@@ -1,5 +1,7 @@
 "use client";
 
+import { showFeedback } from "@radar/features/notifications/use-feedback-store"
+import { DialogPresence } from "@radar/ui/feedback/dialog"
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -7,9 +9,12 @@ import { MessageCircle, Users, Check, X, Crown } from "lucide-react";
 import { motion } from "framer-motion";
 import { useChatStore, useConnectionStore, useSocketEvent, useProfileViewsStore, useAuthStore } from "@radar/features";
 import { messageService, connectionService, profileViewService } from "@radar/api";
-import type { IConnectionResponse, IMessageResponse, IRadarUser } from "@radar/types";
+import type { IConnectionResponse, IRadarUser } from "@radar/types";
 import { BottomNav, UserProfileModal } from "@radar/ui";
 import { formatDistance } from "../../../../lib/utils/format-distance";
+
+import { FeedbackView } from "@radar/ui/feedback/feedback-view"
+import { claimUnreadCue } from "@radar/features/chat/use-unread-messages"
 
 export default function ChatsPage() {
   const t = useTranslations("chatPage");
@@ -21,7 +26,7 @@ export default function ChatsPage() {
   const [showPremiumModal, setShowPremiumModal] = useState(false);
 
   const { user } = useAuthStore();
-  const { chats, setChats, updateChatLastMessage, incrementUnreadCount } = useChatStore();
+  const { chats, setChats, unreadCues } = useChatStore();
   const { connections, pendingRequests, setConnections, setPendingRequests, myPendingRequests, setMyPendingRequests } = useConnectionStore();
   const { profileViews, setProfileViews } = useProfileViewsStore();
 
@@ -47,15 +52,6 @@ export default function ChatsPage() {
 
     fetchData();
   }, [setChats, setConnections, setPendingRequests, setProfileViews, setMyPendingRequests]);
-
-  useSocketEvent<IMessageResponse>(
-    "new-message",
-    (message) => {
-      updateChatLastMessage(message.senderId, message);
-      incrementUnreadCount(message.senderId);
-    },
-    [updateChatLastMessage, incrementUnreadCount],
-  );
 
   useSocketEvent<IConnectionResponse>(
     "new-connection-request",
@@ -94,9 +90,12 @@ export default function ChatsPage() {
   };
 
   const handleAcceptConnection = async (connectionId: string) => {
+    const token = useAuthStore.getState().token
     try {
       await connectionService.updateConnection(connectionId, "accepted");
-      setPendingRequests(pendingRequests.filter((r) => r.connectionId !== connectionId));
+      if (token !== useAuthStore.getState().token) return;
+      setPendingRequests(useConnectionStore.getState().pendingRequests.filter((r) => r.connectionId !== connectionId));
+      showFeedback(t("request.accepted"), "success");
     } catch (error) {
       console.error("[chats] Error accepting connection:", error);
     }
@@ -189,7 +188,7 @@ export default function ChatsPage() {
                           <span className="text-[#1A1A1A] font-semibold text-base">{chat.user.displayName?.[0] || "U"}</span>
                         )}
                       </div>
-                      {chat.unreadCount > 0 && <div className="absolute -top-1 -right-1 w-5 h-5 bg-[#FF005C] rounded-full text-white text-xs flex items-center justify-center font-bold">{chat.unreadCount}</div>}
+                      {chat.unreadCount > 0 && <FeedbackView effect="unread" cue={unreadCues[chat.conversationId]} claim={claimUnreadCue} className="absolute -top-1 -right-1 w-5 h-5 bg-[#FF005C] rounded-full text-white text-xs flex items-center justify-center font-bold">{chat.unreadCount}</FeedbackView>}
                     </div>
 
                     <div className="flex-1 min-w-0">
@@ -377,45 +376,47 @@ export default function ChatsPage() {
         )}
       </div>
 
-      {selectedUser && (
-        <UserProfileModal
-          user={selectedUser}
-          onClose={() => setSelectedUser(null)}
-          onMessage={() => {
-            setSelectedUser(null);
-            router.push(`/chats/${selectedUser.userId}`);
-          }}
-          isUserConnected={() => connections.some((c) => c.receiverId === selectedUser.userId || c.senderId === selectedUser.userId)}
-          sendConnection={async () => {
-            try {
-              await connectionService.createConnection(selectedUser.userId);
-            } catch (error) {
-              console.error("[chats] Error sending connection:", error);
-            }
-          }}
-          deleteConnection={async () => {
-            try {
-              const connection = connections.find((c) => c.senderId === selectedUser.userId || c.receiverId === selectedUser.userId);
-              if (connection) await connectionService.deleteConnection(connection.connectionId);
-            } catch (error) {
-              console.error("[chats] Error deleting connection:", error);
-            }
-          }}
-          isConnectionPending={() => isConnectionPending(selectedUser.userId)}
-          labels={{
-            near: profileT("near"),
-            distanceMeters: (count) => profileT("distanceMeters", { count }),
-            distanceKm: (count) => profileT("distanceKm", { count }),
-            distanceLabel: (distance) => formatProfileDistance(distance),
-            interests: profileT("interests"),
-            about: profileT("about"),
-            message: profileT("message"),
-            removeFriend: profileT("removeFriend"),
-            pending: profileT("pending"),
-            sendRequest: profileT("sendRequest"),
-          }}
-        />
-      )}
+      <DialogPresence>
+        {selectedUser && (
+          <UserProfileModal
+            user={selectedUser}
+            onClose={() => setSelectedUser(null)}
+            onMessage={() => {
+              setSelectedUser(null);
+              router.push(`/chats/${selectedUser.userId}`);
+            }}
+            isUserConnected={() => connections.some((c) => c.receiverId === selectedUser.userId || c.senderId === selectedUser.userId)}
+            sendConnection={async () => {
+              try {
+                await connectionService.createConnection(selectedUser.userId);
+              } catch (error) {
+                console.error("[chats] Error sending connection:", error);
+              }
+            }}
+            deleteConnection={async () => {
+              try {
+                const connection = connections.find((c) => c.senderId === selectedUser.userId || c.receiverId === selectedUser.userId);
+                if (connection) await connectionService.deleteConnection(connection.connectionId);
+              } catch (error) {
+                console.error("[chats] Error deleting connection:", error);
+              }
+            }}
+            isConnectionPending={() => isConnectionPending(selectedUser.userId)}
+            labels={{
+              near: profileT("near"),
+              distanceMeters: (count) => profileT("distanceMeters", { count }),
+              distanceKm: (count) => profileT("distanceKm", { count }),
+              distanceLabel: (distance) => formatProfileDistance(distance),
+              interests: profileT("interests"),
+              about: profileT("about"),
+              message: profileT("message"),
+              removeFriend: profileT("removeFriend"),
+              pending: profileT("pending"),
+              sendRequest: profileT("sendRequest"),
+            }}
+          />
+        )}
+      </DialogPresence>
 
       {showPremiumModal && (
         <div

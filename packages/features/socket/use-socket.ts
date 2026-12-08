@@ -1,40 +1,33 @@
 "use client"
 
-import type React from "react"
-
-import { useEffect, useRef } from "react"
+import { useEffect, useState, type DependencyList } from "react"
 import type { Socket } from "socket.io-client"
-import { initializeSocket, disconnectSocket } from "@radar/api"
+import { getSocket, initializeSocket, disconnectSocket } from "@radar/api"
 import { useAuthStore } from "../auth/use-auth-store"
 
+let socketToken: string | null = null
+
 export const useSocket = () => {
-  const { token, isAuthenticated } = useAuthStore()
-  const socketRef = useRef<Socket | null>(null)
+  const token = useAuthStore((state) => state.isAuthenticated ? state.token : null)
+  const [socket, setSocket] = useState<Socket | null>(null)
 
   useEffect(() => {
-    if (isAuthenticated && token) {
-      socketRef.current = initializeSocket(token)
+    if (socketToken !== token) {
+      disconnectSocket()
+      socketToken = token
     }
+    setSocket(token ? getSocket() ?? initializeSocket(token) : null)
+  }, [token])
 
-    return () => {
-      if (!isAuthenticated) {
-        disconnectSocket()
-        socketRef.current = null
-      }
-    }
-  }, [isAuthenticated, token])
-
-  return socketRef.current
+  return token === socketToken ? socket : null
 }
 
-export const useSocketEvent = <T,>(event: string, callback: (data: T) => void, deps: React.DependencyList = []) => {
+export const useSocketEvent = <T,>(event: string, callback: (data: T) => void, deps: DependencyList = []) => {
   const socket = useSocket()
 
   useEffect(() => {
     if (!socket) return
-
     socket.on(event, callback)
-
     return () => {
       socket.off(event, callback)
     }

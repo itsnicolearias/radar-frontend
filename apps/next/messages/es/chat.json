@@ -6,6 +6,7 @@
       "connected": "Conectados"
     },
     "request": {
+      "accepted": "Conexión aceptada",
       "accept": "Aceptar solicitud",
       "reject": "Rechazar"
     },
@@ -42,6 +43,8 @@
       "deleteMessage": "Eliminar mensaje",
       "replyingSignal": "Respondiendo a la senal:",
       "signalReply": "Respuesta a senal:",
+      "send": "Enviar mensaje",
+      "sending": "Enviando…",
       "messagePlaceholder": "Escribi un mensaje...",
       "loading": "Cargando...",
       "errors": {

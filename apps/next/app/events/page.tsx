@@ -1,5 +1,8 @@
 "use client";
 
+import { useEventInterest } from "@radar/features/events/use-event-interest"
+import { showFeedback } from "@radar/features/notifications/use-feedback-store"
+import { DialogPresence } from "@radar/ui/feedback/dialog"
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -23,26 +26,15 @@ export default function EventsPage() {
     events, now, showMyEvents, setShowMyEvents, selectedCategory, setSelectedCategory,
     radius, radiusOptions, setRadius, missingLocation, radiusUnavailable, isLoading, hasError, hasMore, loadMore,
   } = useEventsList();
-  const { toggleInterest, removeEvent } = useEventsStore();
+  const { removeEvent } = useEventsStore();
   const { user } = useAuthStore();
-  const [alertMessage, setAlertMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const selectedEvent = events.find((event) => event.eventId === selectedEventId);
   const numberLocale = locale === "en" ? "en-US" : "es-AR";
 
-  const handleInterestClick = async (eventId: string, isInterested: boolean) => {
-    if (!user?.userId) return;
-    try {
-      if (isInterested) {
-        await eventService.unmarkInterest(eventId);
-      } else {
-        await eventService.markInterest(eventId);
-      }
-      toggleInterest(eventId, user.userId);
-    } catch (error) {
-      console.error("[events] Error toggling interest:", error);
-    }
-  };
+  const { changeInterest, pending, claimInterest, interestCue } = useEventInterest(() => {
+    showFeedback(t("alerts.interestError"), "error")
+  })
 
   const handleTabChange = (tab: "radar" | "chats" | "events" | "profile") => {
     router.push(`/${locale}/${tab}`);
@@ -55,12 +47,10 @@ export default function EventsPage() {
     try {
       await eventService.deleteEvent(eventId);
       removeEvent(eventId);
-      setAlertMessage({ type: "success", text: t("alerts.deleted") });
-      setTimeout(() => setAlertMessage(null), 3000);
+      showFeedback(t("alerts.deleted"), "success");
     } catch (error) {
       console.error("[events] Error deleting event:", error);
-      setAlertMessage({ type: "error", text: t("alerts.deleteError") });
-      setTimeout(() => setAlertMessage(null), 3000);
+      showFeedback(t("alerts.deleteError"), "error");
     }
   };
 
@@ -68,15 +58,6 @@ export default function EventsPage() {
     <div className="min-h-screen bg-black pb-24 flex flex-col">
       <div className="absolute inset-0 bg-gradient-radial from-[#00FFB3]/5 via-transparent to-transparent pointer-events-none" />
 
-      {alertMessage && (
-        <div
-          className={`fixed top-20 left-1/2 -translate-x-1/2 z-50 px-6 py-3 rounded-full shadow-lg backdrop-blur-lg ${
-            alertMessage.type === "success" ? "bg-[#00FFB3]/20 border border-[#00FFB3] text-[#00FFB3]" : "bg-[#FF005C]/20 border border-[#FF005C] text-[#FF005C]"
-          }`}
-        >
-          {alertMessage.text}
-        </div>
-      )}
 
       <header className="relative z-10 bg-black/90 backdrop-blur-lg px-6 py-4 pt-12 top-0 border-b border-[#00FFB3]/10 lg:px-12">
         <div className="max-w-7xl mx-auto">
@@ -157,6 +138,9 @@ export default function EventsPage() {
                         ? t(isRadarEventInProgress(event, now) ? "card.inProgress" : "card.upcoming")
                         : undefined}
                       isInterested={isInterested}
+                      interestPending={pending.has(event.eventId)}
+                      interestCue={interestCue(event.eventId)}
+                      claimInterest={claimInterest}
                       locale={numberLocale}
                       labels={{
                         start: t("card.start"),
@@ -165,7 +149,7 @@ export default function EventsPage() {
                         interested: t("card.interested"),
                         notInterested: t("card.notInterested"),
                       }}
-                      onInterestClick={() => handleInterestClick(event.eventId, isInterested || false)}
+                      onInterestClick={() => changeInterest(event.eventId, isInterested || false)}
                       onClick={() => setSelectedEventId(event.eventId)}
                     />
                     {(canEdit || canDelete) && (
@@ -211,24 +195,26 @@ export default function EventsPage() {
         </div>
       </div>
 
-      {selectedEvent && (
-        <EventDetailModal
-          event={selectedEvent}
-          onClose={() => setSelectedEventId(null)}
-          inProgress={isRadarEventInProgress(selectedEvent, now)}
-          labels={{
-            location: detail("eventDetail.location"),
-            date: detail("eventDetail.date"),
-            endDate: detail("eventDetail.endDate"),
-            category: detail("eventDetail.category"),
-            distance: detail("eventDetail.distance"),
-            missing: detail("eventDetail.missing"),
-            inProgress: detail("eventDetail.inProgress"),
-            close: detail("close"),
-            dateLocale: detail("eventDetail.dateLocale"),
-          }}
-        />
-      )}
+      <DialogPresence>
+        {selectedEvent && (
+          <EventDetailModal
+            event={selectedEvent}
+            onClose={() => setSelectedEventId(null)}
+            inProgress={isRadarEventInProgress(selectedEvent, now)}
+            labels={{
+              location: detail("eventDetail.location"),
+              date: detail("eventDetail.date"),
+              endDate: detail("eventDetail.endDate"),
+              category: detail("eventDetail.category"),
+              distance: detail("eventDetail.distance"),
+              missing: detail("eventDetail.missing"),
+              inProgress: detail("eventDetail.inProgress"),
+              close: detail("close"),
+              dateLocale: detail("eventDetail.dateLocale"),
+            }}
+          />
+        )}
+      </DialogPresence>
 
       <BottomNav
         activeTab="events"
