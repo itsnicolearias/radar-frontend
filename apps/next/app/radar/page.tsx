@@ -44,6 +44,7 @@ import { useRadarEventClock } from "../../../../packages/features/radar/use-rada
 import { isCurrentSearchLocation } from "../../../../packages/features/radar/use-search-location"
 import { isRadarEventInProgress } from "../../../../packages/features/events/radar-event-status"
 import { CentralUserMarker } from "../../../../packages/ui/radar/central-user-marker"
+import { RadarAmbient } from "@radar/ui/radar/radar-ambient"
 import { RadarEffects, useRadarMotionEnabled } from "../../../../packages/ui/radar/radar-effects"
 import { useRadarDetections } from "../../../../packages/ui/radar/radar-motion"
 import { AnimatePresence, motion } from "framer-motion"
@@ -467,24 +468,8 @@ export default function RadarPage() {
           className="relative w-full max-w-[420px] aspect-square"
           style={{ pointerEvents: isModalOpen ? 'none' : 'auto', filter: isModalOpen ? 'blur(2px)' : 'none' }}
         >
-          {/* COMPASS */}
+          <RadarAmbient animated={motionEnabled === true} />
           <RadarCompass />
-
-          {/* PARTICLES */}
-          {motionEnabled && [...Array(8)].map((_, i) => (
-            <motion.div
-              key={`particle-${i}`}
-              className="absolute w-1 h-1 rounded-full bg-[#00FFB3]"
-              style={{ left: "50%", top: "50%" }}
-              initial={{ opacity: 0.2, x: Math.random() * 200 - 100, y: Math.random() * 200 - 100 }}
-              animate={{
-                opacity: [0.2, 0.5, 0.2],
-                x: [Math.random() * 200 - 100, Math.random() * 200 - 100, Math.random() * 200 - 100],
-                y: [Math.random() * 200 - 100, Math.random() * 200 - 100, Math.random() * 200 - 100],
-              }}
-              transition={{ duration: 10 + Math.random() * 5, repeat: Infinity }}
-            />
-          ))}
 
           {motionEnabled && <RadarEffects />}
 

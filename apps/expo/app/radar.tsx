@@ -23,6 +23,7 @@ import { useRadarEventClock } from "../../../packages/features/radar/use-radar-e
 import { isCurrentSearchLocation } from "../../../packages/features/radar/use-search-location"
 import { isRadarEventInProgress } from "../../../packages/features/events/radar-event-status"
 import { CentralUserMarkerNative } from "../../../packages/ui/radar/central-user-marker.native"
+import { RadarAmbient } from "@radar/ui/radar/radar-ambient.native"
 import { RadarEffectsNative, useRadarMotionEnabled } from "../../../packages/ui/radar/radar-effects.native"
 import { useRadarDetections } from "../../../packages/ui/radar/radar-motion"
 import GhostButton from "../../../packages/ui/components/ghost-button.native"
@@ -35,7 +36,7 @@ import type { MarkerPosition } from "../../../lib/utils/collision-detection"
 
 const MAX_USERS_ON_RADAR = 15
 
-const { width, height } = Dimensions.get("window")
+const { width } = Dimensions.get("window")
 const RADAR_SIZE = width * 0.85
 const center = RADAR_SIZE / 2
 const RING_STEPS = [0.25, 0.4, 0.55, 0.7]
@@ -467,38 +468,8 @@ export default function RadarScreen() {
           position: "relative",
         }}
       >
-        {/* COMPASS */}
+        <RadarAmbient size={RADAR_SIZE} animated={motionEnabled === true} />
         <RadarCompassNative />
-
-        {motionEnabled && [...Array(8)].map((_, i) => (
-          <MotiView
-            key={`particle-${i}`}
-            from={{
-              opacity: 0.2,
-              translateX: Math.random() * width - width / 2,
-              translateY: Math.random() * height - height / 2,
-            }}
-            animate={{
-              opacity: [0.2, 0.5, 0.2],
-              translateX: [
-                Math.random() * width - width / 2,
-                Math.random() * width - width / 2,
-                Math.random() * width - width / 2,
-              ],
-              translateY: [
-                Math.random() * height - height / 2,
-                Math.random() * height - height / 2,
-                Math.random() * height - height / 2,
-              ],
-            }}
-            transition={{
-              type: "timing",
-              duration: 10000 + Math.random() * 5000,
-              loop: true,
-            }}
-            style={styles.particle}
-          />
-        ))}
 
         {motionEnabled && <RadarEffectsNative size={RADAR_SIZE} emphasized={isSearching} />}
 
@@ -848,13 +819,6 @@ const styles = StyleSheet.create({
     color: "#00FFB3",
     fontSize: 12,
     fontWeight: "600",
-  },
-  particle: {
-    position: "absolute",
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: "#00FFB3",
   },
   newBadge: {
     position: "absolute",
