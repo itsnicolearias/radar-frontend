@@ -1,34 +1,33 @@
 "use client"
 
-import type React from "react"
-import { motion } from "framer-motion"
+import { useUIStore } from "@radar/features"
+import { CentralUserEffects } from "./radar-effects"
+import { radarMotion as r } from "./radar-motion"
 
 interface CentralUserMarkerProps {
   initial: string
   label?: string
+  motionEnabled: boolean | null
 }
 
-export const CentralUserMarker: React.FC<CentralUserMarkerProps> = ({ initial, label }) => {
-  const { useUIStore } = require("@radar/features")
-  const { isModalOpen } = useUIStore()
+export function CentralUserMarker({ initial, label, motionEnabled }: CentralUserMarkerProps) {
+  const isModalOpen = useUIStore((state) => state.isModalOpen)
 
   return (
     <div
-      className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center z-20"
+      className="absolute left-1/2 top-1/2 size-16 -translate-x-1/2 -translate-y-1/2"
       style={{ pointerEvents: isModalOpen ? "none" : "auto", zIndex: isModalOpen ? 0 : 20 }}
     >
-      <motion.div
-        initial={{ scale: 0 }}
-        animate={{ scale: 1 }}
-        className="relative w-16 h-16 rounded-full flex items-center justify-center font-bold text-black text-lg border-2 bg-white from-[#00FFB3] to-[#1DE3F2] border-[#00FFB3]"
-        style={{
-          boxShadow: "0 0 30px rgba(0, 255, 179, 0.8), 0 0 60px rgba(29, 227, 242, 0.4)",
-          transform: isModalOpen ? "none" : undefined,
-        }}
+      {motionEnabled && <CentralUserEffects />}
+      <div
+        className="relative flex size-full items-center justify-center rounded-full border-2 bg-white text-lg font-bold text-black"
+        style={{ borderColor: r.green, boxShadow: `0 0 16px ${r.green}80` }}
       >
         {initial}
-      </motion.div>
-      <span className="mt-2 text-[#00FFB3] text-sm font-semibold">{label}</span>
+      </div>
+      <span className="absolute left-1/2 mt-2 -translate-x-1/2 whitespace-nowrap text-sm font-semibold" style={{ color: r.green }}>
+        {label}
+      </span>
     </div>
   )
 }

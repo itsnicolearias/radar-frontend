@@ -21,6 +21,8 @@ import { useRadarEventClock } from "../../../packages/features/radar/use-radar-e
 import { isCurrentSearchLocation } from "../../../packages/features/radar/use-search-location"
 import { isRadarEventInProgress } from "../../../packages/features/events/radar-event-status"
 import { CentralUserMarkerNative } from "../../../packages/ui/radar/central-user-marker.native"
+import { RadarEffectsNative, useRadarMotionEnabled } from "../../../packages/ui/radar/radar-effects.native"
+import { useRadarDetections } from "../../../packages/ui/radar/radar-motion"
 import GhostButton from "../../../packages/ui/components/ghost-button.native"
 import InvisibleBadge from "../../../packages/ui/components/invisible-badge.native"
 import { WelcomeModalNative } from "../../../packages/ui/modals/welcome-modal.native"
@@ -34,7 +36,6 @@ const MAX_USERS_ON_RADAR = 15
 const { width, height } = Dimensions.get("window")
 const RADAR_SIZE = width * 0.85
 const center = RADAR_SIZE / 2
-const WAVE_SIZE = RADAR_SIZE * 0.35
 const RING_STEPS = [0.25, 0.4, 0.55, 0.7]
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5))
 const RADIAL_JITTER = 6
@@ -107,6 +108,13 @@ function clampAwayFromCenter(position: { x: number; y: number }) {
 
 export default function RadarScreen() {
   const router = useRouter()
+  const [focused, setFocused] = useState(false)
+  useFocusEffect(useCallback(() => {
+    setFocused(true)
+    return () => setFocused(false)
+  }, []))
+  const motionEnabled = useRadarMotionEnabled(focused)
+  const claimDetection = useRadarDetections()
   const { user, token, isVisible, toggleVisibility } = useAuthStore()
   const { setReplyingToSignal } = useChatStore()
   const {
@@ -458,7 +466,7 @@ export default function RadarScreen() {
         {/* COMPASS */}
         <RadarCompassNative />
 
-        {[...Array(8)].map((_, i) => (
+        {motionEnabled && [...Array(8)].map((_, i) => (
           <MotiView
             key={`particle-${i}`}
             from={{
@@ -488,32 +496,7 @@ export default function RadarScreen() {
           />
         ))}
 
-        {[0, 1, 2].map((i) => (
-          <MotiView
-            key={i}
-            from={{ scale: 0.7, opacity: 0.8 }}
-            animate={{ scale: 2, opacity: 0 }}
-            transition={{
-              type: "timing",
-              duration: 3500,
-              delay: i * 1000,
-              loop: true,
-            }}
-             style={[
-              {
-                position: "absolute",
-                width: WAVE_SIZE,
-                height: WAVE_SIZE,
-                borderRadius: WAVE_SIZE / 2,
-                left: center - WAVE_SIZE / 2,
-                top: center - WAVE_SIZE / 2,
-                borderWidth: 3,
-                borderColor: "rgba(0,255,179,0.4)",
-              },
-              isScanning && styles.scanWaveActive,
-            ]}
-          />
-        ))}
+        {motionEnabled && <RadarEffectsNative size={RADAR_SIZE} emphasized={isScanning} />}
 
       {[0.35, 0.6, 0.85].map((scale, i) => {
         const size = RADAR_SIZE * scale
@@ -545,13 +528,14 @@ export default function RadarScreen() {
         }}
       >
         <CentralUserMarkerNative
+          motionEnabled={motionEnabled}
           initial={user?.displayName?.[0]?.toUpperCase() || user?.firstName?.[0]?.toUpperCase() || "U"}
         />
       </View>
 
       {isVisible && (() => {
         // Calcular posiciones iniciales de todos los usuarios
-        const initialPositions: Array<MarkerPosition & { user: IRadarUser; bucketIndex: number; indexInRing: number }> = []
+        const initialPositions: Array<MarkerPosition & { user: IRadarUser }> = []
         
         ringBuckets.forEach((bucket, ringIndex) => {
           const count = bucket.length || 1
@@ -574,8 +558,6 @@ export default function RadarScreen() {
               x: position.x,
               y: position.y,
               user: nearbyUser,
-              bucketIndex: ringIndex,
-              indexInRing: indexInRing,
             })
           })
         })
@@ -598,7 +580,7 @@ export default function RadarScreen() {
             <View key={item.user.userId}>
               {isNew && (
                 <MotiView
-                  from={{ opacity: 0, scale: 0.5 }}
+                  from={motionEnabled ? { opacity: 0, scale: 0.5 } : undefined}
                   animate={{ opacity: 1, scale: 1 }}
                   style={[
                     styles.newBadge,
@@ -617,27 +599,31 @@ export default function RadarScreen() {
                 position={finalPosition}
                 hasSignal={hasSignal}
                 onPress={() => handleSelectUser(item.user)}
-                index={item.indexInRing}
+                motionEnabled={motionEnabled}
+                claimDetection={claimDetection}
+                selected={selectedUser?.userId === item.user.userId}
                 onSelectSignal={() => setSelectedSignal(findSignal!)}
               />
             </View>
           )
         })
       })()}
-        {eventMarkers.map(({ event, position }, index) => (
+        {eventMarkers.map(({ event, position }) => (
           <EventMarkerNative
             key={event.eventId}
             event={event}
             position={position}
             onPress={() => setSelectedEventId(event.eventId)}
-            index={index}
+            motionEnabled={motionEnabled}
+            claimDetection={claimDetection}
+            selected={selectedEventId === event.eventId}
           />
         ))}
       </View>
 
 
       <TouchableOpacity style={styles.sendSignalButton} onPress={() => setIsSendSignalModalOpen(true)}>
-          <MotiView
+          {motionEnabled && <MotiView
             animate={{
               scale: isScanning ? 1.2 : 1,
             }}
@@ -647,7 +633,7 @@ export default function RadarScreen() {
               loop: true,
             }}
             style={styles.sendSignalPulse}
-          />
+          />}
           <LinearGradient colors={["#00FFB3", "#1DE3F2"]} style={styles.sendSignalGradient}>
             <Radio color="#000000" size={28} />
           </LinearGradient>
@@ -659,18 +645,15 @@ export default function RadarScreen() {
               <Text style={styles.refreshBadgeText}>{newMarkersCount}</Text>
             </View>
           )}
-          <MotiView
-            animate={{
-              rotate: isSearching ? "360deg" : "0deg",
-            }}
-            transition={{
-              type: "timing",
-              duration: 1000,
-              loop: isSearching,
-            }}
-          >
-            <RefreshCcw color="#00FFB3" size={20} />
-          </MotiView>
+          {motionEnabled && isSearching ? (
+            <MotiView
+              from={{ rotate: "0deg" }}
+              animate={{ rotate: "360deg" }}
+              transition={{ type: "timing", duration: 1000, loop: true }}
+            >
+              <RefreshCcw color="#00FFB3" size={20} />
+            </MotiView>
+          ) : <RefreshCcw color="#00FFB3" size={20} />}
         </TouchableOpacity>
       </View>
 
@@ -816,21 +799,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     position: "relative",
     backgroundColor: "#000000",
-  },
-  scanWave: {
-  position: "absolute",
-  width: RADAR_SIZE * 0.3,
-  height: RADAR_SIZE * 0.3,
-  borderRadius: (RADAR_SIZE * 0.3) / 2,
-  borderWidth: 3,
-  borderColor: "rgba(0, 255, 179, 0.4)",
-  left: RADAR_SIZE / 2 - (RADAR_SIZE * 0.3) / 2,
-  top: RADAR_SIZE / 2 - (RADAR_SIZE * 0.3) / 2,
-},
-
-  scanWaveActive: {
-    borderColor: "rgba(0, 255, 179, 0.7)",
-    borderWidth: 5,
   },
   radarCircle: {
     position: "absolute",

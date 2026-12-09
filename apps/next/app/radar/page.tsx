@@ -43,6 +43,8 @@ import { useRadarEventClock } from "../../../../packages/features/radar/use-rada
 import { isCurrentSearchLocation } from "../../../../packages/features/radar/use-search-location"
 import { isRadarEventInProgress } from "../../../../packages/features/events/radar-event-status"
 import { CentralUserMarker } from "../../../../packages/ui/radar/central-user-marker"
+import { RadarEffects, useRadarMotionEnabled } from "../../../../packages/ui/radar/radar-effects"
+import { useRadarDetections } from "../../../../packages/ui/radar/radar-motion"
 import { AnimatePresence, motion } from "framer-motion"
 import { Radio, MapPin, RefreshCcw } from "lucide-react"
 import { useUIStore } from "@radar/features"
@@ -130,6 +132,8 @@ export default function RadarPage() {
   const [selectedUser, setSelectedUser] = useState<IRadarUser | null>(null)
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null)
   const radarRef = useRef<HTMLDivElement>(null)
+  const motionEnabled = useRadarMotionEnabled(radarRef)
+  const claimDetection = useRadarDetections()
   const [radarSize, setRadarSize] = useState(0)
   const requestId = useRef(0)
   const pendingId = useRef<number | null>(null)
@@ -465,7 +469,7 @@ export default function RadarPage() {
           <RadarCompass />
 
           {/* PARTICLES */}
-          {[...Array(8)].map((_, i) => (
+          {motionEnabled && [...Array(8)].map((_, i) => (
             <motion.div
               key={`particle-${i}`}
               className="absolute w-1 h-1 rounded-full bg-[#00FFB3]"
@@ -480,28 +484,7 @@ export default function RadarPage() {
             />
           ))}
 
-          {/* WAVES */}
-          {[0, 1, 2].map((i) => (
-            <motion.div
-              key={i}
-              className="absolute rounded-full"
-              style={{
-                width: "35%",
-                height: "35%",
-                left: "32.5%",
-                top: "32.5%",
-                borderWidth: 3,
-                borderColor: "rgba(0, 255, 179, 0.4)",
-              }}
-              animate={{ scale: [0.7, 2], opacity: [0.8, 0] }}
-              transition={{
-                duration: 3.5,
-                repeat: Infinity,
-                delay: i * 1,
-                ease: "easeOut",
-              }}
-            />
-          ))}
+          {motionEnabled && <RadarEffects />}
 
           {/* RINGS */}
           {[35, 60, 85].map((s, i) => (
@@ -521,16 +504,16 @@ export default function RadarPage() {
           <CentralUserMarker
             initial={user?.displayName?.[0]?.toUpperCase() || "U"}
             label={t("selfLabel")}
+            motionEnabled={motionEnabled}
           />
 
           {/* USERS */}
             {isVisible && (() => {
               // Calcular posiciones iniciales de todos los usuarios
-              const initialPositions: Array<MarkerPosition & { user: IRadarUser; bucketIndex: number; indexInRing: number }> = []
+              const initialPositions: Array<MarkerPosition & { user: IRadarUser }> = []
               
               ringBuckets.forEach((bucket, ringIndex) => {
                 const offset = ringIndex * (Math.PI / 6)
-                const baseRadius = USER_RADII[ringIndex]
                 
                 bucket.forEach((nearbyUser, idxInRing) => {
                   const jitterAngle = (hashToUnit(nearbyUser.userId, "a") - 0.5) * ANGLE_JITTER
@@ -563,8 +546,6 @@ export default function RadarPage() {
                     x: position.x,
                     y: position.y,
                     user: nearbyUser,
-                    bucketIndex: ringIndex,
-                    indexInRing: idxInRing,
                   })
                 })
               })
@@ -587,7 +568,7 @@ export default function RadarPage() {
                   <div key={item.user.userId}>
                     {isNew && (
                       <motion.div
-                        initial={{ opacity: 0, scale: 0.5 }}
+                        initial={motionEnabled ? { opacity: 0, scale: 0.5 } : false}
                         animate={{ opacity: 1, scale: 1 }}
                         className="absolute bg-[#00FFB3] px-3 py-1 rounded-full z-30"
                         style={{
@@ -604,7 +585,9 @@ export default function RadarPage() {
                       position={finalPosition}
                       hasSignal={hasSignal}
                       onClick={() => handleUserClick(item.user)}
-                      index={item.indexInRing}
+                      motionEnabled={motionEnabled}
+                      claimDetection={claimDetection}
+                      selected={selectedUser?.userId === item.user.userId}
                       onSelectSignal={() => setSelectedSignal(findSignal)}
                     />
                   </div>
@@ -612,13 +595,15 @@ export default function RadarPage() {
               })
             })()}
 
-          {eventMarkers.map(({ event, position }, index) => (
+          {eventMarkers.map(({ event, position }) => (
             <EventMarker
               key={event.eventId}
               event={event}
               position={{ x: position.x / radarSize * 100, y: position.y / radarSize * 100 }}
               onClick={() => setSelectedEventId(event.eventId)}
-              index={index}
+              motionEnabled={motionEnabled}
+              claimDetection={claimDetection}
+              selected={selectedEventId === event.eventId}
             />
           ))}
         </motion.div>
@@ -627,8 +612,8 @@ export default function RadarPage() {
         <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-30" style={{ pointerEvents: isModalOpen ? 'none' : 'auto', opacity: isModalOpen ? 0 : 1 }}>
           <motion.div
             className="absolute inset-0 w-16 h-16 rounded-full bg-[#00FFB3]/30"
-            animate={{ scale: isAnimatingSignal ? 1.2 : 1 }}
-            transition={{ duration: 1, repeat: Infinity }}
+            animate={{ scale: motionEnabled && isAnimatingSignal ? 1.2 : 1 }}
+            transition={{ duration: motionEnabled ? 1 : 0 }}
           />
           <motion.button
             onClick={() => setIsSendSignalModalOpen(true)}
@@ -641,8 +626,8 @@ export default function RadarPage() {
         <motion.button
           onClick={fetchNearbyData}
           className="absolute bottom-8 right-8 w-14 h-14 rounded-full border-2 border-[#00FFB3] flex items-center justify-center z-30"
-          animate={{ rotate: isSearching ? 360 : 0 }}
-          transition={{ duration: 1, ease: "linear" }}
+          animate={{ rotate: motionEnabled && isSearching ? 360 : 0 }}
+          transition={{ duration: motionEnabled ? 1 : 0, ease: "linear" }}
         >
           {newMarkerIds.size > 0 && (
             <div className="absolute -top-1 -right-1 w-5 h-5 bg-[#FF4FD8] rounded-full flex items-center justify-center z-10">
