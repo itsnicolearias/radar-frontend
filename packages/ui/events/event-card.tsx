@@ -5,6 +5,9 @@ import { MapPin, Calendar, Heart } from "lucide-react"
 import type { IEventResponse } from "@radar/types"
 import { EventMedia, EventMetadata, EventSourceBadge } from "./event-metadata"
 import { eventPresentation } from "./event-presentation"
+import { FeedbackView } from "../feedback/feedback-view"
+import { feedbackMotion as m, type FeedbackCue } from "../feedback/feedback-motion"
+import { radarMotion as r } from "../radar/radar-motion"
 import { cn } from "../lib/utils"
 import { formatEventDate, formatEventDistance } from "./event-detail-fields"
 
@@ -12,6 +15,9 @@ interface EventCardProps {
   event: IEventResponse
   status?: string
   isInterested?: boolean
+  interestPending?: boolean
+  interestCue?: FeedbackCue
+  claimInterest?: (cue: FeedbackCue) => boolean
   onInterestClick?: () => void
   onClick?: () => void
   className?: string
@@ -29,6 +35,9 @@ export const EventCard: React.FC<EventCardProps> = ({
   event,
   status,
   isInterested = false,
+  interestPending,
+  interestCue,
+  claimInterest,
   onInterestClick,
   onClick,
   className,
@@ -51,9 +60,10 @@ export const EventCard: React.FC<EventCardProps> = ({
   return (
     <div
       className={cn(
-        "bg-[#0a0e27] rounded-2xl border-2 border-[#1DE3F2]/20 overflow-hidden hover:border-[#00FFB3]/40 transition-all shadow-lg shadow-[#00FFB3]/10",
+        "bg-[#0a0e27] rounded-2xl border-2 border-[#1DE3F2]/20 overflow-hidden hover:border-[#00FFB3]/40 transition-colors shadow-lg shadow-[#00FFB3]/10",
         className,
       )}
+      style={{ "--card-press-scale": m.cardScale, "--card-press-duration": `${r.pressMs}ms` } as React.CSSProperties}
       onClick={onClick}
     >
       {(badge || category || status) && (
@@ -68,7 +78,7 @@ export const EventCard: React.FC<EventCardProps> = ({
         </div>
       )}
 
-      <div className="p-4">
+      <div className="p-4 motion-safe:transition-[opacity,scale] motion-safe:duration-[var(--card-press-duration)] motion-safe:active:scale-[var(--card-press-scale)] motion-safe:active:opacity-90">
         <EventMedia title={title} url={imageUrl} />
       </div>
 
@@ -102,23 +112,27 @@ export const EventCard: React.FC<EventCardProps> = ({
 
         <EventMetadata fields={fields} />
 
-        <button
-          type="button"
-          aria-pressed={isInterested}
-          onClick={(e) => {
-            e.stopPropagation()
-            onInterestClick?.()
-          }}
-          className={cn(
-            "w-full py-3 rounded-full font-semibold text-sm transition-all flex items-center justify-center gap-2 shadow-lg",
-            isInterested
-              ? "bg-[#00FFB3] text-black hover:opacity-90 shadow-[#00FFB3]/30"
-              : "bg-[#00FFB3]/10 text-[#00FFB3] hover:bg-[#00FFB3]/20 border border-[#00FFB3]/30",
-          )}
-        >
-          <Heart className={cn("w-4 h-4", isInterested && "fill-current")} />
-          {isInterested ? text.notInterested : text.interested}
-        </button>
+        <FeedbackView effect="confirm" cue={interestCue} claim={claimInterest}>
+          <button
+            type="button"
+            aria-pressed={isInterested}
+            aria-busy={interestPending}
+            disabled={interestPending}
+            onClick={(e) => {
+              e.stopPropagation()
+              onInterestClick?.()
+            }}
+            className={cn(
+              "w-full py-3 rounded-full font-semibold text-sm transition-all flex items-center justify-center gap-2 shadow-lg disabled:opacity-70",
+              isInterested
+                ? "bg-[#00FFB3] text-black hover:opacity-90 shadow-[#00FFB3]/30"
+                : "bg-[#00FFB3]/10 text-[#00FFB3] hover:bg-[#00FFB3]/20 border border-[#00FFB3]/30",
+            )}
+          >
+            <Heart className={cn("w-4 h-4", isInterested && "fill-current")} />
+            {isInterested ? text.notInterested : text.interested}
+          </button>
+        </FeedbackView>
       </div>
     </div>
   )

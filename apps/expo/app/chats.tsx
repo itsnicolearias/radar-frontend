@@ -1,5 +1,7 @@
 "use client"
 
+import { showFeedback } from "@radar/features/notifications/use-feedback-store"
+import { DialogPresence } from "@radar/ui/feedback/dialog.native"
 import { useEffect, useState } from "react"
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image } from "react-native"
 import { useRouter } from "expo-router"
@@ -7,17 +9,20 @@ import { MessageCircle, Users, Check, X, Crown } from "lucide-react-native"
 import { MotiView } from "moti"
 import { useChatStore, useConnectionStore, useSocketEvent, useProfileViewsStore, useAuthStore } from "@radar/features"
 import { messageService, connectionService, profileViewService } from "@radar/api"
-import type { IMessageResponse, IConnectionResponse, IRadarUser } from "@radar/types"
+import type { IConnectionResponse, IRadarUser } from "@radar/types"
 import { BottomNavNative } from "../../../packages/ui/navigation/bottom-nav.native"
 import { formatDistance } from "../../../lib/utils/format-distance"
 import { UserProfileModalNative } from "@radar/ui/profile/user-profile-modal.native"
+
+import { FeedbackView } from "@radar/ui/feedback/feedback-view.native"
+import { claimUnreadCue } from "@radar/features/chat/use-unread-messages"
 
 export default function ChatsScreen() {
   const router = useRouter()
   const [activeTab, setActiveTab] = useState<"chats" | "solicitudes" | "conectados">("chats")
 
   const { user } = useAuthStore()
-  const { chats, setChats, updateChatLastMessage, incrementUnreadCount } = useChatStore()
+  const { chats, setChats, unreadCues } = useChatStore()
   const { connections, pendingRequests, setConnections, setPendingRequests, myPendingRequests, setMyPendingRequests, removeConnection } = useConnectionStore()
   const { profileViews, setProfileViews } = useProfileViewsStore()
   const [selectedUser, setSelectedUser] = useState<IRadarUser | null>(null)
@@ -46,15 +51,6 @@ export default function ChatsScreen() {
     fetchData()
   }, [setChats, setConnections, setPendingRequests, setProfileViews])
 
-  useSocketEvent<IMessageResponse>(
-    "new-message",
-    (message) => {
-      updateChatLastMessage(message.senderId, message)
-      incrementUnreadCount(message.senderId)
-    },
-    [updateChatLastMessage, incrementUnreadCount],
-  )
-
   useSocketEvent<IConnectionResponse>(
     "new-connection-request",
     (connection) => {
@@ -75,9 +71,12 @@ export default function ChatsScreen() {
   }
 
   const handleAcceptConnection = async (connectionId: string) => {
+    const token = useAuthStore.getState().token
     try {
       await connectionService.updateConnection(connectionId, "accepted")
-      setPendingRequests(pendingRequests.filter((r) => r.connectionId !== connectionId))
+      if (token !== useAuthStore.getState().token) return
+      setPendingRequests(useConnectionStore.getState().pendingRequests.filter((r) => r.connectionId !== connectionId))
+      showFeedback("Conexión aceptada", "success")
     } catch (error) {
       console.error("[v0] Error accepting connection:", error)
     }
@@ -305,9 +304,9 @@ export default function ChatsScreen() {
                           )}
                         </View>
                         {chat.unreadCount > 0 && (
-                          <View style={styles.unreadBadge}>
+                          <FeedbackView style={styles.unreadBadge} effect="unread" cue={unreadCues[chat.conversationId]} claim={claimUnreadCue}>
                             <Text style={styles.unreadText}>{chat.unreadCount}</Text>
-                          </View>
+                          </FeedbackView>
                         )}
                       </View>
 
@@ -451,17 +450,19 @@ export default function ChatsScreen() {
         )}
       </ScrollView>
 
-      { selectedUser && (
-        <UserProfileModalNative
-          user={selectedUser}
-          onClose={() => setSelectedUser(null)}
-          onMessage={() => handleMessageUser(selectedUser.userId)}
-          isUserConnected={() => isUserConnected(selectedUser.userId)}
-          sendConnection={() => handleConnect(selectedUser.userId)}
-          deleteConnection={() => handleDeleteConnection(selectedUser.userId)}
-          isConnectionPending={() => isTheConnectionPending(selectedUser.userId)}
-        />
-      )}
+      <DialogPresence>
+        { selectedUser && (
+          <UserProfileModalNative
+            user={selectedUser}
+            onClose={() => setSelectedUser(null)}
+            onMessage={() => handleMessageUser(selectedUser.userId)}
+            isUserConnected={() => isUserConnected(selectedUser.userId)}
+            sendConnection={() => handleConnect(selectedUser.userId)}
+            deleteConnection={() => handleDeleteConnection(selectedUser.userId)}
+            isConnectionPending={() => isTheConnectionPending(selectedUser.userId)}
+          />
+        )}
+      </DialogPresence>
 
       <BottomNavNative
         activeTab="chats"

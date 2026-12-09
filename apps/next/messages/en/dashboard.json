@@ -44,6 +44,8 @@
         "confirmButton": "Got it"
       },
       "sendSignal": {
+        "sent": "Signal sent",
+        "error": "Could not send signal",
         "title": "Send signal",
         "placeholder": "Write your temporary message...",
         "send": "Send signal (1/day)",

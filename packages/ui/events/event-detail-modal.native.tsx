@@ -1,5 +1,6 @@
+import { FeedbackDialog } from "../feedback/dialog.native"
 import React from "react"
-import { View, Text, TouchableOpacity, Modal, ScrollView, StyleSheet } from "react-native"
+import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from "react-native"
 import { X } from "lucide-react-native"
 import type { IEventResponse } from "@radar/types"
 import { useEventDetails } from "../../features/events/use-event-details"
@@ -19,9 +20,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({ event: summa
   const { badge, imageUrl, fields } = eventPresentation(event)
 
   return (
-    <Modal visible transparent onRequestClose={onClose}>
-      <View style={styles.container}>
-        <View style={styles.modal}>
+    <FeedbackDialog onClose={onClose} overlayStyle={styles.container} panelStyle={styles.modal}>
           <View style={styles.header}>
             <Text style={styles.title}>{event.title}</Text>
             <TouchableOpacity accessibilityRole="button" accessibilityLabel={eventDetailLabels.close} onPress={onClose}>
@@ -42,9 +41,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({ event: summa
               </Text>
             ))}
           </ScrollView>
-        </View>
-      </View>
-    </Modal>
+    </FeedbackDialog>
   )
 }
 

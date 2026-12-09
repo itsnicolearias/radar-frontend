@@ -1,8 +1,8 @@
+import { FeedbackDialog } from "../feedback/dialog.native"
 import type React from "react"
-import { View, Text, TouchableOpacity, Modal, StyleSheet } from "react-native"
+import { View, Text, TouchableOpacity, StyleSheet } from "react-native"
 import { X, Mail, User, Sparkles } from "lucide-react-native"
 import { LinearGradient } from "expo-linear-gradient"
-import Animated, { FadeIn, FadeOut, SlideInUp, SlideOutDown } from "react-native-reanimated"
 
 interface WelcomeModalNativeProps {
   isOpen: boolean
@@ -23,11 +23,7 @@ export const WelcomeModalNative: React.FC<WelcomeModalNativeProps> = ({
   const needsEmailConfirmation = !userEmailConfirmed
 
   return (
-    <Modal visible={isOpen} transparent animationType="fade" onRequestClose={onClose}>
-      <Animated.View entering={FadeIn} exiting={FadeOut} style={styles.overlay}>
-        <TouchableOpacity style={StyleSheet.absoluteFill} onPress={onClose} />
-
-        <Animated.View entering={SlideInUp} exiting={SlideOutDown} style={styles.modal}>
+    <FeedbackDialog onClose={onClose} overlayStyle={styles.overlay} panelStyle={styles.modal} dismissOnBackdrop>
           <LinearGradient colors={["#0A0E12", "#0F2B33"]} style={styles.gradient}>
             <TouchableOpacity onPress={onClose} style={styles.closeButton}>
               <X color="#FFFFFF" size={24} />
@@ -86,9 +82,7 @@ export const WelcomeModalNative: React.FC<WelcomeModalNativeProps> = ({
               </TouchableOpacity>
             </View>
           </LinearGradient>
-        </Animated.View>
-      </Animated.View>
-    </Modal>
+    </FeedbackDialog>
   )
 }
 

@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import './prototype-styles.css';
+@import '../../../packages/ui/radar/radar-ambient.css';
 
 @source "../../../packages/ui";
 

@@ -1,5 +1,10 @@
 "use client"
 
+import { FeedbackView } from "@radar/ui/feedback/feedback-view.native"
+import { EventCardPress } from "@radar/ui/feedback/event-card-press.native"
+import { useEventInterest } from "@radar/features/events/use-event-interest"
+import { showFeedback } from "@radar/features/notifications/use-feedback-store"
+import { DialogPresence } from "@radar/ui/feedback/dialog.native"
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, ActivityIndicator } from "react-native"
 import { useCallback, useState } from "react"
 import { useFocusEffect, useRouter } from "expo-router"
@@ -29,24 +34,14 @@ export default function EventsScreen() {
     events, now, showMyEvents, setShowMyEvents, selectedCategory, setSelectedCategory,
     radius, radiusOptions, setRadius, missingLocation, radiusUnavailable, isLoading, hasError, hasMore, loadMore,
   } = useEventsList(isFocused)
-  const { toggleInterest, removeEvent } = useEventsStore()
+  const { removeEvent } = useEventsStore()
   const { user } = useAuthStore()
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null)
   const selectedEvent = events.find((event) => event.eventId === selectedEventId)
 
-  const handleInterestClick = async (eventId: string, isInterested: boolean) => {
-    if (!user?.userId) return
-    try {
-      if (isInterested) {
-        await eventService.unmarkInterest(eventId)
-      } else {
-        await eventService.markInterest(eventId)
-      }
-      toggleInterest(eventId, user.userId)
-    } catch (error) {
-      console.error("[v0] Error toggling interest:", error)
-    }
-  }
+  const { changeInterest, pending, claimInterest, interestCue } = useEventInterest(() => {
+    showFeedback("No se pudo actualizar tu interés", "error")
+  })
 
   const handleDeleteEvent = (event: IEventResponse) => {
     const { eventId } = event
@@ -66,10 +61,10 @@ export default function EventsScreen() {
             try {
               await eventService.deleteEvent(eventId)
               removeEvent(eventId)
-              Alert.alert("Éxito", "Evento eliminado correctamente")
+              showFeedback("Evento eliminado correctamente", "success")
             } catch (error) {
               console.error("[v0] Error deleting event:", error)
-              Alert.alert("Error", "Error al eliminar el evento")
+              showFeedback("Error al eliminar el evento", "error")
             }
           },
         },
@@ -156,7 +151,7 @@ export default function EventsScreen() {
           return (
             <View key={event.eventId} style={styles.eventCardWrapper}>
               <View style={styles.eventCard}>
-                <TouchableOpacity accessibilityRole="button" accessibilityLabel={event.title} onPress={() => setSelectedEventId(event.eventId)}>
+                <EventCardPress label={event.title} onPress={() => setSelectedEventId(event.eventId)}>
                   <EventMedia title={event.title} url={imageUrl} />
                   <View style={styles.eventHeading}>
                     <EventSourceBadge label={badge} />
@@ -167,7 +162,7 @@ export default function EventsScreen() {
                       </Text>
                     )}
                   </View>
-                </TouchableOpacity>
+                </EventCardPress>
 
                 <View style={styles.eventInfo}>
                   <View style={styles.eventMeta}>
@@ -184,16 +179,19 @@ export default function EventsScreen() {
                         <Text style={styles.categoryBadgeText}>{event.category}</Text>
                       </View>
                     )}
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: !!isInterested }}
-                      style={[styles.interestButton, isInterested && styles.interestButtonActive]}
-                      onPress={() => handleInterestClick(event.eventId, !!isInterested)}
-                    >
-                      <Text style={[styles.interestButtonText, isInterested && styles.interestButtonTextActive]}>
-                        {isInterested ? "No me interesa" : "Me interesa ❤️"}
-                      </Text>
-                    </TouchableOpacity>
+                    <FeedbackView effect="confirm" cue={interestCue(event.eventId)} claim={claimInterest}>
+                      <TouchableOpacity
+                        accessibilityRole="button"
+                        disabled={pending.has(event.eventId)}
+                        accessibilityState={{ selected: !!isInterested, busy: pending.has(event.eventId), disabled: pending.has(event.eventId) }}
+                        style={[styles.interestButton, isInterested && styles.interestButtonActive]}
+                        onPress={() => changeInterest(event.eventId, !!isInterested)}
+                      >
+                        <Text style={[styles.interestButtonText, isInterested && styles.interestButtonTextActive]}>
+                          {isInterested ? "No me interesa" : "Me interesa ❤️"}
+                        </Text>
+                      </TouchableOpacity>
+                    </FeedbackView>
                   </View>
                 </View>
               </View>
@@ -234,13 +232,15 @@ export default function EventsScreen() {
         )}
       </ScrollView>
 
-      {selectedEvent && (
-        <EventDetailModal
-          event={selectedEvent}
-          onClose={() => setSelectedEventId(null)}
-          inProgress={isRadarEventInProgress(selectedEvent, now)}
-        />
-      )}
+      <DialogPresence>
+        {selectedEvent && (
+          <EventDetailModal
+            event={selectedEvent}
+            onClose={() => setSelectedEventId(null)}
+            inProgress={isRadarEventInProgress(selectedEvent, now)}
+          />
+        )}
+      </DialogPresence>
 
       <BottomNavNative
         activeTab="events"

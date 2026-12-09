@@ -1,11 +1,12 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { motion, useIsPresent } from "framer-motion";
 import { MessageCircle, User, Heart, Clock } from "lucide-react";
 import type { IRadarSignal } from "@radar/types";
 import React from "react";
 import { formatDistance } from "../../../lib/utils/format-distance";
 import { useConnectionStore, useUIStore } from "@radar/features";
+import { FeedbackDialog } from "../feedback/dialog"
 
 interface SignalDetailModalProps {
   signal: IRadarSignal;
@@ -41,6 +42,7 @@ export const SignalDetailModal: React.FC<SignalDetailModalProps> = ({
 }) => {
   const [isAnimating, setIsAnimating] = React.useState(false);
   const connected = isUserConnected ? isUserConnected : false;
+  const present = useIsPresent()
   const { openModal, closeModal } = useUIStore();
   const { getLocalConnectionState, setLocalConnectionState } = useConnectionStore();
 
@@ -84,25 +86,16 @@ export const SignalDetailModal: React.FC<SignalDetailModalProps> = ({
   };
 
   React.useEffect(() => {
+    if (!present) return
     openModal();
     return () => closeModal();
-  }, [openModal, closeModal]);
+  }, [openModal, closeModal, present]);
 
   return (
-    <motion.div
-      className="fixed inset-0 bg-black/90 backdrop-blur-sm z-[9999] flex items-center justify-center p-8"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      onClick={onClose}
-      style={{ transform: "none", willChange: "auto", position: "fixed", pointerEvents: "auto" }}
+    <FeedbackDialog onClose={onClose} label={signal.Sender.displayName ?? "Radar"} dismissOnBackdrop
+      overlayClass="fixed inset-0 bg-black/90 backdrop-blur-sm z-[9999] flex items-center justify-center p-8"
+      panelClass="bg-[#0F2B33] rounded-3xl p-6 w-full max-w-sm border border-[#00FFB3]/30 shadow-2xl"
     >
-      <motion.div
-        className="bg-[#0F2B33] rounded-3xl p-6 w-full max-w-sm border border-[#00FFB3]/30 shadow-2xl"
-        initial={{ scale: 0.9, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        onClick={(e) => e.stopPropagation()}
-      >
         <div className="flex flex-col items-center mb-6">
           <div className="relative mb-3">
             <div className="w-20 h-20 rounded-full bg-white flex items-center justify-center text-black font-bold text-2xl border-2 border-[#FF005C] overflow-hidden">
@@ -166,7 +159,6 @@ export const SignalDetailModal: React.FC<SignalDetailModalProps> = ({
         <button onClick={onClose} className="w-full mt-4 text-[#C5C5C5] text-sm hover:text-white transition-colors">
           {t.close}
         </button>
-      </motion.div>
-    </motion.div>
+    </FeedbackDialog>
   );
 };

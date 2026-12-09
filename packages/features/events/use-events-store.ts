@@ -16,6 +16,7 @@ interface EventsState {
   updateEvent: (eventId: string, event: Partial<IEventResponse>) => void
   removeEvent: (eventId: string) => void
   toggleInterest: (eventId: string, userId: string) => void
+  setInterest: (eventId: string, userId: string, interested?: boolean) => void
   setSelectedCategory: (category: string | null) => void
   setLoading: (loading: boolean) => void
   setError: (error: string | null) => void
@@ -32,7 +33,7 @@ const initialState = {
 }
 
 export const useEventsStore = create<EventsState>()(
-  immer((set) => ({
+  immer((set, get) => ({
     ...initialState,
 
     setEvents: (events, page) =>
@@ -87,7 +88,9 @@ export const useEventsStore = create<EventsState>()(
         state.myEvents = state.myEvents.filter((e) => e.eventId !== eventId)
       }),
 
-    toggleInterest: (eventId, userId) =>
+    toggleInterest: (eventId, userId) => get().setInterest(eventId, userId),
+
+    setInterest: (eventId, userId, interested) =>
       set((state) => {
         for (const list of [state.events, state.myEvents]) {
           const event = list.find((e) => e.eventId === eventId)
@@ -96,6 +99,7 @@ export const useEventsStore = create<EventsState>()(
           const hadInterestList = Array.isArray(event.InterestedUsers)
           const interestedUsers = event.InterestedUsers ?? []
           const wasInterested = interestedUsers.some((user) => user.userId === userId)
+          if (interested === wasInterested) continue
           event.InterestedUsers = wasInterested
             ? interestedUsers.filter((user) => user.userId !== userId)
             : [...interestedUsers, { userId }]
