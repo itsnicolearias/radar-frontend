@@ -14,6 +14,8 @@ Las capas decorativas dejan de ejecutarse fuera del viewport o en una pestaña o
 
 ## Comprobación
 
+En Next.js, ejecutar `npm run web` y abrir `/es/radar` con una sesión que tenga usuarios y eventos cercanos. Recargar la ruta en desarrollo para comprobar el montaje de marcadores con React Strict Mode.
+
 1. Abrir el radar y observar al menos una vuelta. Confirmar el pivote, las tres ondas y los pings del avatar.
 2. Refrescar con los mismos IDs, luego incorporar un usuario y un evento. Solo las incorporaciones deben tener entrada. Cambiar el radio y volver al anterior, comprobando posiciones y ausencia de reentradas.
 3. Pulsar usuarios, eventos y señales. Comprobar los modales, el envío de señal y la navegación. Revisar que la brújula y los filtros conserven sus resultados.

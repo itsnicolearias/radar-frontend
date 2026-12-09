@@ -16,7 +16,10 @@ export function MarkerMotion({
     queueMicrotask(() => {
       if (!mounted) return
       const isNew = claimDetection(id)
-      if (!motionEnabled || !isNew) return
+      if (!motionEnabled || !isNew) {
+        controls.set({ scale: 1, opacity: 1 })
+        return
+      }
       controls.set({ scale: 0, opacity: 0 })
       void controls.start({
         scale: [0, r.detectionPeak, 1],
@@ -31,7 +34,6 @@ export function MarkerMotion({
     return () => {
       mounted = false
       controls.stop()
-      controls.set({ scale: 1, opacity: 1 })
     }
   }, [claimDetection, controls, id, motionEnabled])
 
