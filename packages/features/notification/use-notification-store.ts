@@ -2,6 +2,10 @@ import { create } from "zustand"
 import { immer } from "zustand/middleware/immer"
 import type { INotificationResponse } from "@radar/types"
 
+export function isConnectionAcceptedNotification(notification: INotificationResponse): boolean {
+  return notification.type === "connection_accept" || notification.type === "CONNECTION_ACCEPTED"
+}
+
 interface NotificationState {
   notifications: INotificationResponse[]
   unreadCount: number

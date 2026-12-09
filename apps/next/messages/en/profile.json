@@ -45,6 +45,7 @@
       "Technology"
     ],
     "userProfile": {
+      "unnamed": "User",
       "title": "Profile",
       "loading": "Loading profile...",
       "near": "Nearby",

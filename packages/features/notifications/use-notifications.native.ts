@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react"
 import { AppState } from "react-native"
 import * as Notifications from "expo-notifications"
-import { useNotificationStore } from "../notification/use-notification-store"
+import { isConnectionAcceptedNotification, useNotificationStore } from "../notification/use-notification-store"
 import { notificationService } from "@radar/api"
 import { useSocketEvent } from "../socket/use-socket"
 import type { INotificationResponse } from "@radar/types"
@@ -56,7 +56,7 @@ export const useNotifications = () => {
     async (notification) => {
       if (!addNotification(notification)) return
       if (AppState.currentState === "active") {
-        showFeedback(notification.message, notification.type === "CONNECTION_ACCEPTED" ? "success" : "info")
+        showFeedback(notification.message, isConnectionAcceptedNotification(notification) ? "success" : "info")
         return
       }
 

@@ -10,6 +10,11 @@
       "accept": "Aceptar solicitud",
       "reject": "Rechazar"
     },
+    "acceptedNotification": {
+      "markAsRead": "Marcar como vista",
+      "markAsReadLabel": "Marcar notificación como vista",
+      "saving": "Guardando…"
+    },
     "emptyChats": {
       "title": "No tienes conversaciones aun",
       "subtitle": "Conecta con personas cercanas para empezar a chatear"

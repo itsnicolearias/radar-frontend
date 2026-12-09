@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect } from "react"
-import { useNotificationStore } from "../notification/use-notification-store"
+import { isConnectionAcceptedNotification, useNotificationStore } from "../notification/use-notification-store"
 import { notificationService } from "@radar/api"
 import { useSocketEvent } from "../socket/use-socket"
 import type { INotificationResponse } from "@radar/types"
@@ -42,7 +42,7 @@ export const useNotifications = () => {
     (notification) => {
       if (!addNotification(notification)) return
       if (!document.hidden) {
-        showFeedback(notification.message, notification.type === "CONNECTION_ACCEPTED" ? "success" : "info")
+        showFeedback(notification.message, isConnectionAcceptedNotification(notification) ? "success" : "info")
         return
       }
 

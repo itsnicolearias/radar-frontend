@@ -54,8 +54,8 @@ export interface IMessageResponse {
   updatedAt?: Date
   deletedFor: string[]
   readAt?: string
-  Sender: Partial<IRadarUser>
-  Receiver: Partial<IRadarUser>
+  Sender?: Partial<IUserProfilePreview> | null
+  Receiver?: Partial<IUserProfilePreview> | null
   Signal?: IRadarSignal | null
 }
 
@@ -70,7 +70,15 @@ export interface IUnreadMessagesResponse {
 export interface INotificationResponse {
   notificationId: string
   userId: string
-  type: "MESSAGE" | "CONNECTION_REQUEST" | "CONNECTION_ACCEPTED"
+  type:
+    | "MESSAGE"
+    | "CONNECTION_REQUEST"
+    | "CONNECTION_ACCEPTED"
+    | "new_message"
+    | "connection_request"
+    | "connection_accept"
+    | "signal_reply"
+    | "profile_viewed"
   message: string
   isRead: boolean
   createdAt: Date
@@ -216,8 +224,8 @@ export interface IProfileViewResponse {
     firstName: string
     lastName: string
     displayName: string | null
-    Profile: Partial<IProfile>
-  }
+    Profile?: Partial<IProfile> | null
+  } | null
 }
 
 export interface IRadarUser {
@@ -243,6 +251,11 @@ export interface IRadarUser {
     showLocation: boolean
   }
 }
+
+export type IUserProfilePreview = Pick<IRadarUser, "userId"> &
+  Partial<Pick<IRadarUser, "displayName" | "distance">> & {
+    Profile?: Partial<IRadarUser["Profile"]> | null
+  }
 
 export interface EventPlaceMetadata {
   venueName?: string | null

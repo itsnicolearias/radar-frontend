@@ -10,6 +10,11 @@
       "accept": "Accept request",
       "reject": "Reject"
     },
+    "acceptedNotification": {
+      "markAsRead": "Mark as read",
+      "markAsReadLabel": "Mark notification as read",
+      "saving": "Saving…"
+    },
     "emptyChats": {
       "title": "You have no conversations yet",
       "subtitle": "Connect with nearby people to start chatting"
@@ -23,7 +28,7 @@
     "profileViews": {
       "title": "Profile views"
     },
-    "": {
+    "premium": {
       "title": "Premium",
       "unlockProfileViews": "Unlock all profile views with Premium.",
       "close": "Close",
