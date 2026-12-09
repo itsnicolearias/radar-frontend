@@ -4,7 +4,9 @@ import type React from "react"
 import { cn } from "../lib/utils"
 
 interface EventCategoryFilterProps {
-  categories: string[]
+  categories: readonly string[]
+  allLabel?: string
+  getCategoryLabel?: (category: string) => string
   selectedCategory: string | null
   onCategoryChange: (category: string | null) => void
   className?: string
@@ -12,6 +14,8 @@ interface EventCategoryFilterProps {
 
 export const EventCategoryFilter: React.FC<EventCategoryFilterProps> = ({
   categories,
+  allLabel = "Todos",
+  getCategoryLabel = (category) => category,
   selectedCategory,
   onCategoryChange,
   className,
@@ -27,7 +31,7 @@ export const EventCategoryFilter: React.FC<EventCategoryFilterProps> = ({
             : "bg-[#1A3A4F] text-gray-400 hover:text-white border border-[#00FFB3]/20",
         )}
       >
-        Todos
+        {allLabel}
       </button>
       {categories.map((category) => (
         <button
@@ -40,7 +44,7 @@ export const EventCategoryFilter: React.FC<EventCategoryFilterProps> = ({
               : "bg-[#1A3A4F] text-gray-400 hover:text-white border border-[#00FFB3]/20",
           )}
         >
-          {category}
+          {getCategoryLabel(category)}
         </button>
       ))}
     </div>

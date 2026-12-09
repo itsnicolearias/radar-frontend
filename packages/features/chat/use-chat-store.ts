@@ -11,6 +11,8 @@ interface ChatState {
   // Maneja conversationIds que están tecleando
   typingUsers: Set<string>
   isLoading: boolean
+  unreadCues: Record<string, string>
+  activePeerId: string | null
 
   setChats: (chats: IConversation[]) => void
   setCurrentChat: (chat: IConversation | null) => void
@@ -18,9 +20,9 @@ interface ChatState {
 
   // Acciones por conversationId
   setMessages: (conversationId: string, messages: IMessageResponse[]) => void
-  addMessage: (conversationId: string, message: IMessageResponse) => void
-  updateChatLastMessage: (conversationId: string, message: IMessageResponse) => void
-  incrementUnreadCount: (conversationId: string) => void
+  addMessage: (conversationId: string, message: IMessageResponse) => boolean
+  receiveConversationMessage: (message: IMessageResponse) => void
+  setActivePeer: (peerId: string | null) => void
   resetUnreadCount: (conversationId: string) => void
   removeMessage: (conversationId: string, messageId: string) => void
   removeConversation: (conversationId: string) => void
@@ -33,13 +35,15 @@ interface ChatState {
 }
 
 export const useChatStore = create<ChatState>()(
-  immer((set) => ({
+  immer((set, get) => ({
     chats: [],
     currentChat: null,
     replyingToSignal: null,
     messages: {},
     typingUsers: new Set(),
     isLoading: false,
+    unreadCues: {},
+    activePeerId: null,
 
     setChats: (chats) =>
       set((state) => {
@@ -61,37 +65,34 @@ export const useChatStore = create<ChatState>()(
         state.messages[conversationId] = messages
       }),
 
-    addMessage: (conversationId, message) =>
+    addMessage: (conversationId, message) => {
+      if (get().messages[conversationId]?.some((item) => item.messageId === message.messageId)) return false
       set((state) => {
-        if (!state.messages[conversationId]) {
-          state.messages[conversationId] = []
-        }
+        state.messages[conversationId] ??= []
+        state.messages[conversationId].push(message)
+      })
+      return true
+    },
 
-          state.messages[conversationId].push(message)
-
-      }),
-
-    updateChatLastMessage: (conversationId, message) =>
+    receiveConversationMessage: (message) =>
       set((state) => {
-        const chat = state.chats.find((c) => c.conversationId === conversationId)
-        if (chat) {
-          chat.lastMessage = message
-        }
-      }),
-
-    incrementUnreadCount: (conversationId) =>
-      set((state) => {
-        const chat = state.chats.find((c) => c.conversationId === conversationId)
-        if (chat) {
+        const chat = state.chats.find((item) => item.user.userId === message.senderId || item.conversationId === message.senderId)
+        if (!chat) return
+        chat.lastMessage = message
+        if (!message.isRead && state.activePeerId !== message.senderId) {
           chat.unreadCount += 1
+          state.unreadCues[chat.conversationId] = message.messageId
         }
       }),
+
+    setActivePeer: (peerId) => set({ activePeerId: peerId }),
 
     resetUnreadCount: (conversationId) =>
       set((state) => {
-        const chat = state.chats.find((c) => c.conversationId === conversationId)
+        const chat = state.chats.find((c) => c.conversationId === conversationId || c.user.userId === conversationId)
         if (chat) {
           chat.unreadCount = 0
+          delete state.unreadCues[chat.conversationId]
         }
       }),
 
@@ -106,7 +107,7 @@ export const useChatStore = create<ChatState>()(
 
     removeConversation: (conversationId) =>
       set((state) => {
-        state.chats = state.chats.filter((c) => c.conversationId !== conversationId)
+        state.chats = state.chats.filter((c) => c.conversationId !== conversationId && c.user.userId !== conversationId)
         delete state.messages[conversationId]
       }),
 
@@ -129,6 +130,8 @@ export const useChatStore = create<ChatState>()(
       set((state) => {
         state.chats = []
         state.currentChat = null
+        state.activePeerId = null
+        state.unreadCues = {}
         state.messages = {}
         state.typingUsers = new Set()
         state.isLoading = false

@@ -1,69 +1,62 @@
 "use client"
 
+import { showFeedback } from "@radar/features/notifications/use-feedback-store"
+import { DialogPresence } from "@radar/ui/feedback/dialog.native"
 import { useEffect, useState } from "react"
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image } from "react-native"
 import { useRouter } from "expo-router"
 import { MessageCircle, Users, Check, X, Crown } from "lucide-react-native"
 import { MotiView } from "moti"
-import { useChatStore, useConnectionStore, useSocketEvent, useProfileViewsStore, useAuthStore, useNotificationStore } from "@radar/features"
-import { messageService, connectionService, profileViewService, notificationService } from "@radar/api"
-import type { IMessageResponse, IConnectionResponse, INotificationResponse, IRadarUser } from "@radar/types"
+import { useChatStore, useConnectionStore, useSocketEvent, useProfileViewsStore, useAuthStore } from "@radar/features"
+import { messageService, connectionService, profileViewService } from "@radar/api"
+import type { IConnectionResponse, IRadarUser } from "@radar/types"
 import { BottomNavNative } from "../../../packages/ui/navigation/bottom-nav.native"
 import { formatDistance } from "../../../lib/utils/format-distance"
 import { UserProfileModalNative } from "@radar/ui/profile/user-profile-modal.native"
+
+import { FeedbackView } from "@radar/ui/feedback/feedback-view.native"
+import { useAcceptedConnectionNotifications } from "@radar/features/notifications/use-accepted-connection-notifications"
+import { claimUnreadCue } from "@radar/features/chat/use-unread-messages"
 
 export default function ChatsScreen() {
   const router = useRouter()
   const [activeTab, setActiveTab] = useState<"chats" | "solicitudes" | "conectados">("chats")
 
-  const { user } = useAuthStore()
-  const { chats, setChats, updateChatLastMessage, incrementUnreadCount } = useChatStore()
+  const { user, token } = useAuthStore()
+  const { chats, setChats, unreadCues } = useChatStore()
   const { connections, pendingRequests, setConnections, setPendingRequests, myPendingRequests, setMyPendingRequests, removeConnection } = useConnectionStore()
   const { profileViews, setProfileViews } = useProfileViewsStore()
-  const { notifications, setNotifications, markAsRead } = useNotificationStore()
-  const [markingNotificationId, setMarkingNotificationId] = useState<string | null>(null)
-  const unreadAcceptedNotifications = notifications.filter(
-    (notification) => notification.type === "CONNECTION_ACCEPTED" && !notification.isRead,
-  )
+  const { unreadAcceptedNotifications, markingNotificationIds, markNotificationAsRead } = useAcceptedConnectionNotifications()
   const [selectedUser, setSelectedUser] = useState<IRadarUser | null>(null)
 
   useEffect(() => {
+    if (!token) return
+    let active = true
+
     const fetchData = async () => {
       try {
-        const [chatsData, connectionsData, requestsData, viewsData, pendingData, notificationsData] = await Promise.all([
+        const [chatsData, connectionsData, requestsData, viewsData, pendingData] = await Promise.all([
           messageService.getConversations(),
           connectionService.getAcceptedConnections(),
           connectionService.getPendingConnections(),
           profileViewService.getProfileViews(),
           connectionService.getMyPendingConnections(),
-          notificationService.getNotifications().catch((error) => {
-            console.error("[v0] Error fetching notifications:", error)
-            return [] as INotificationResponse[]
-          }),
         ])
 
+        if (!active || token !== useAuthStore.getState().token) return
         setChats(chatsData)
         setConnections(connectionsData)
         setPendingRequests(requestsData)
         setProfileViews(viewsData)
         setMyPendingRequests(pendingData)
-        setNotifications(notificationsData)
       } catch (error) {
         console.error("[v0] Error fetching chats data:", error)
       }
     }
 
     fetchData()
-  }, [setChats, setConnections, setPendingRequests, setProfileViews, setMyPendingRequests, setNotifications])
-
-  useSocketEvent<IMessageResponse>(
-    "new-message",
-    (message) => {
-      updateChatLastMessage(message.senderId, message)
-      incrementUnreadCount(message.senderId)
-    },
-    [updateChatLastMessage, incrementUnreadCount],
-  )
+    return () => { active = false }
+  }, [setChats, setConnections, setPendingRequests, setProfileViews, setMyPendingRequests, token])
 
   useSocketEvent<IConnectionResponse>(
     "new-connection-request",
@@ -85,9 +78,12 @@ export default function ChatsScreen() {
   }
 
   const handleAcceptConnection = async (connectionId: string) => {
+    const token = useAuthStore.getState().token
     try {
       await connectionService.updateConnection(connectionId, "accepted")
-      setPendingRequests(pendingRequests.filter((r) => r.connectionId !== connectionId))
+      if (token !== useAuthStore.getState().token) return
+      setPendingRequests(useConnectionStore.getState().pendingRequests.filter((r) => r.connectionId !== connectionId))
+      showFeedback("Conexión aceptada", "success")
     } catch (error) {
       console.error("[v0] Error accepting connection:", error)
     }
@@ -99,18 +95,6 @@ export default function ChatsScreen() {
       setPendingRequests(pendingRequests.filter((r) => r.connectionId !== connectionId))
     } catch (error) {
       console.error("[v0] Error rejecting connection:", error)
-    }
-  }
-
-  const handleMarkNotificationAsRead = async (notification: INotificationResponse) => {
-    setMarkingNotificationId(notification.notificationId)
-    try {
-      await notificationService.markAsRead({ notificationIds: [notification.notificationId] })
-      markAsRead(notification.notificationId)
-    } catch (error) {
-      console.error("[v0] Error marking notification as read:", error)
-    } finally {
-      setMarkingNotificationId(null)
     }
   }
 
@@ -218,9 +202,9 @@ export default function ChatsScreen() {
           >
             <Users size={16} color={activeTab === "solicitudes" ? "#000" : "rgba(255,255,255,0.7)"} />
             <Text style={[styles.tabText, activeTab === "solicitudes" && styles.tabTextActive]}>Solicitudes</Text>
-            {pendingRequests.length + unreadAcceptedNotifications.length > 0 && (
+            {filteredPendingRequests.length + unreadAcceptedNotifications.length > 0 && (
               <View style={styles.badge}>
-                <Text style={styles.badgeText}>{pendingRequests.length + unreadAcceptedNotifications.length}</Text>
+                <Text style={styles.badgeText}>{filteredPendingRequests.length + unreadAcceptedNotifications.length}</Text>
               </View>
             )}
           </TouchableOpacity>
@@ -247,15 +231,15 @@ export default function ChatsScreen() {
                 <TouchableOpacity
                   accessibilityRole="button"
                   accessibilityLabel="Marcar notificación como vista"
-                  style={{ alignSelf: "flex-start", marginTop: 12, borderColor: "rgba(255,255,255,0.3)", borderWidth: 1, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8, opacity: markingNotificationId === notification.notificationId ? 0.5 : 1 }}
-                  disabled={markingNotificationId === notification.notificationId}
-                  onPress={() => handleMarkNotificationAsRead(notification)}
+                  style={{ alignSelf: "flex-start", marginTop: 12, borderColor: "rgba(255,255,255,0.3)", borderWidth: 1, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8, opacity: markingNotificationIds.includes(notification.notificationId) ? 0.5 : 1 }}
+                  disabled={markingNotificationIds.includes(notification.notificationId)}
+                  onPress={() => markNotificationAsRead(notification.notificationId)}
                 >
-                  <Text style={{ color: "#fff", fontSize: 12 }}>{markingNotificationId === notification.notificationId ? "Guardando…" : "Marcar vista"}</Text>
+                  <Text style={{ color: "#fff", fontSize: 12 }}>{markingNotificationIds.includes(notification.notificationId) ? "Guardando…" : "Marcar vista"}</Text>
                 </TouchableOpacity>
               </View>
             ))}
-            {filteredPendingRequests.length === 0 ? (
+            {filteredPendingRequests.length === 0 && unreadAcceptedNotifications.length === 0 ? (
               <View style={styles.emptyState}>
                 <Text style={styles.emptyText}>No tienes solicitudes aun</Text>
               </View>
@@ -343,9 +327,9 @@ export default function ChatsScreen() {
                           )}
                         </View>
                         {chat.unreadCount > 0 && (
-                          <View style={styles.unreadBadge}>
+                          <FeedbackView style={styles.unreadBadge} effect="unread" cue={unreadCues[chat.conversationId]} claim={claimUnreadCue}>
                             <Text style={styles.unreadText}>{chat.unreadCount}</Text>
-                          </View>
+                          </FeedbackView>
                         )}
                       </View>
 
@@ -489,17 +473,19 @@ export default function ChatsScreen() {
         )}
       </ScrollView>
 
-      { selectedUser && (
-        <UserProfileModalNative
-          user={selectedUser}
-          onClose={() => setSelectedUser(null)}
-          onMessage={() => handleMessageUser(selectedUser.userId)}
-          isUserConnected={() => isUserConnected(selectedUser.userId)}
-          sendConnection={() => handleConnect(selectedUser.userId)}
-          deleteConnection={() => handleDeleteConnection(selectedUser.userId)}
-          isConnectionPending={() => isTheConnectionPending(selectedUser.userId)}
-        />
-      )}
+      <DialogPresence>
+        { selectedUser && (
+          <UserProfileModalNative
+            user={selectedUser}
+            onClose={() => setSelectedUser(null)}
+            onMessage={() => handleMessageUser(selectedUser.userId)}
+            isUserConnected={() => isUserConnected(selectedUser.userId)}
+            sendConnection={() => handleConnect(selectedUser.userId)}
+            deleteConnection={() => handleDeleteConnection(selectedUser.userId)}
+            isConnectionPending={() => isTheConnectionPending(selectedUser.userId)}
+          />
+        )}
+      </DialogPresence>
 
       <BottomNavNative
         activeTab="chats"

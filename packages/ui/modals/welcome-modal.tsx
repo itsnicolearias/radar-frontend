@@ -3,9 +3,10 @@
 import type React from "react"
 import { useEffect, useState } from "react"
 import { createPortal } from "react-dom"
-import { motion } from "framer-motion"
 import { X, Mail, User, Sparkles } from "lucide-react"
 import { useUIStore } from "@radar/features"
+import { useIsPresent } from "framer-motion"
+import { FeedbackDialog } from "../feedback/dialog"
 
 function ModalPortal({ children }: { children: React.ReactNode }) {
   const [mounted, setMounted] = useState(false)
@@ -47,6 +48,7 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
 }) => {
   if (!isOpen) return null
 
+  const present = useIsPresent()
   const { openModal, closeModal } = useUIStore()
   const needsDisplayName = !userDisplayName || userDisplayName.trim() === ""
   const needsEmailConfirmation = !userEmailConfirmed
@@ -61,36 +63,21 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
   }
 
   useEffect(() => {
+    if (!present) return
     document.body.style.overflow = "hidden"
     openModal()
     return () => {
       document.body.style.overflow = ""
       closeModal()
     }
-  }, [openModal, closeModal])
+  }, [openModal, closeModal, present])
 
   return (
     <ModalPortal>
-      <motion.div
-        className="fixed inset-0 bg-black/90 backdrop-blur-sm z-[9999] flex items-center justify-center p-4"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        onClick={onClose}
-        style={{
-          transform: "none",
-          willChange: "auto",
-          position: "fixed",
-          pointerEvents: "auto",
-        }}
+      <FeedbackDialog onClose={onClose} label={copy.title} dismissOnBackdrop
+        overlayClass="fixed inset-0 bg-black/90 backdrop-blur-sm z-[9999] flex items-center justify-center p-4"
+        panelClass="bg-gradient-to-br from-[#0A0E12] to-[#0F2B33] rounded-3xl w-full max-w-md p-8 border border-[#00FFB3]/30"
       >
-        <motion.div
-          className="bg-gradient-to-br from-[#0A0E12] to-[#0F2B33] rounded-3xl w-full max-w-md p-8 border border-[#00FFB3]/30"
-          initial={{ y: 100, opacity: 0, scale: 0.9 }}
-          animate={{ y: 0, opacity: 1, scale: 1 }}
-          exit={{ y: 100, opacity: 0, scale: 0.9 }}
-          onClick={(e) => e.stopPropagation()}
-        >
           <button
             onClick={onClose}
             className="absolute top-4 right-4 w-10 h-10 bg-black/30 backdrop-blur-sm rounded-full flex items-center justify-center hover:bg-black/50 transition-colors"
@@ -140,8 +127,7 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
               {copy.confirmButton}
             </button>
           </div>
-        </motion.div>
-      </motion.div>
+      </FeedbackDialog>
     </ModalPortal>
   )
 }

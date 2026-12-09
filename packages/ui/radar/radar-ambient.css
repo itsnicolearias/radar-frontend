@@ -1,0 +1,30 @@
+.radar-ambient {
+  position: absolute;
+  overflow: hidden;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.radar-ambient-particle {
+  position: absolute;
+  border-radius: 50%;
+  opacity: var(--ambient-opacity);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .radar-ambient[data-animated="true"] .radar-ambient-particle {
+    animation: radar-ambient-drift var(--ambient-period) var(--ambient-easing) infinite;
+  }
+}
+
+@keyframes radar-ambient-drift {
+  0%, 100% {
+    opacity: var(--ambient-opacity);
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+
+  50% {
+    opacity: var(--ambient-peak-opacity);
+    transform: translate3d(var(--ambient-x), var(--ambient-y), 0) scale(var(--ambient-scale));
+  }
+}

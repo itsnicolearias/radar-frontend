@@ -2,7 +2,8 @@ import type React from "react"
 import { View, Text, TouchableOpacity, StyleSheet } from "react-native"
 import { MapPin, MessageCircle, Calendar, User } from "lucide-react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
-import { useNotificationStore } from "@radar/features"
+import { useUnreadMessages, claimNavCue } from "@radar/features/chat/use-unread-messages"
+import { FeedbackView } from "../feedback/feedback-view.native"
 
 interface BottomNavProps {
   activeTab: "radar" | "chats" | "events" | "profile"
@@ -11,7 +12,7 @@ interface BottomNavProps {
 
 export const BottomNavNative: React.FC<BottomNavProps> = ({ activeTab, onTabChange }) => {
   const insets = useSafeAreaInsets()
-  const { unreadCount } = useNotificationStore()
+  const { count: unreadCount, cue } = useUnreadMessages()
 
   const tabs = [
     { id: "radar" as const, label: "Radar", icon: MapPin },
@@ -30,9 +31,9 @@ export const BottomNavNative: React.FC<BottomNavProps> = ({ activeTab, onTabChan
           return (
             <TouchableOpacity key={tab.id} onPress={() => onTabChange(tab.id)} style={styles.tab}>
               {tab.id === "chats" && unreadCount > 0 && (
-                <View style={styles.badge}>
+                <FeedbackView style={styles.badge} effect="unread" cue={cue} claim={claimNavCue}>
                   <Text style={styles.badgeText}>{unreadCount > 99 ? "99+" : unreadCount}</Text>
-                </View>
+                </FeedbackView>
               )}
               <Icon color={isActive ? "#00FFB3" : "#C5C5C5"} size={24} />
               <Text style={[styles.label, isActive && styles.labelActive]}>{tab.label}</Text>

@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { motion } from "framer-motion";
 import { Textarea } from "../components/textarea";
 import { X } from "lucide-react";
 import { useUIStore } from "@radar/features";
 import React from "react";
+import { useIsPresent } from "framer-motion"
+import { FeedbackDialog } from "../feedback/dialog"
 
 interface SendSignalModalProps {
   onClose: () => void;
@@ -20,6 +21,7 @@ interface SendSignalModalProps {
 
 export const SendSignalModal: React.FC<SendSignalModalProps> = ({ onClose, onSend, labels }) => {
   const [note, setNote] = useState("");
+  const present = useIsPresent()
   const { openModal, closeModal } = useUIStore();
 
   const t = labels ?? {
@@ -35,25 +37,16 @@ export const SendSignalModal: React.FC<SendSignalModalProps> = ({ onClose, onSen
   };
 
   React.useEffect(() => {
+    if (!present) return
     openModal();
     return () => closeModal();
-  }, [openModal, closeModal]);
+  }, [openModal, closeModal, present]);
 
   return (
-    <motion.div
-      className="fixed inset-0 bg-black/90 backdrop-blur-sm z-9999 flex items-center justify-center p-8"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      onClick={onClose}
-      style={{ transform: "none", willChange: "auto", position: "fixed", pointerEvents: "auto" }}
+    <FeedbackDialog onClose={onClose} label={t.title} dismissOnBackdrop
+      overlayClass="fixed inset-0 bg-black/90 backdrop-blur-sm z-9999 flex items-center justify-center p-8"
+      panelClass="bg-[#0F2B33] rounded-3xl p-6 w-full max-w-sm border border-[#00FFB3]/30 shadow-2xl"
     >
-      <motion.div
-        onClick={(e) => e.stopPropagation()}
-        className="bg-[#0F2B33] rounded-3xl p-6 w-full max-w-sm border border-[#00FFB3]/30 shadow-2xl"
-        initial={{ scale: 0.9, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-      >
         <div className="flex justify-between items-center mb-4">
           <h2 className="text-xl font-bold text-white">{t.title}</h2>
           <button
@@ -95,8 +88,7 @@ export const SendSignalModal: React.FC<SendSignalModalProps> = ({ onClose, onSen
             {t.send}
           </button>
         </div>
-      </motion.div>
-    </motion.div>
+    </FeedbackDialog>
   );
 };
 

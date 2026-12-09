@@ -25,8 +25,13 @@
       "invisibleBadge": "Invisible mode enabled",
       "selfLabel": "You",
       "eventDetail": {
-        "location": "Location:",
-        "date": "Date:",
+        "location": "Address:",
+        "date": "Starts:",
+        "endDate": "Ends:",
+        "category": "Category:",
+        "distance": "Distance:",
+        "missing": "Not provided",
+        "inProgress": "In progress",
         "dateLocale": "en-US"
       },
       "welcome": {
@@ -39,6 +44,8 @@
         "confirmButton": "Got it"
       },
       "sendSignal": {
+        "sent": "Signal sent",
+        "error": "Could not send signal",
         "title": "Send signal",
         "placeholder": "Write your temporary message...",
         "send": "Send signal (1/day)",

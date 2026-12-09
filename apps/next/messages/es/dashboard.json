@@ -31,8 +31,13 @@
       "invisibleBadge": "Modo invisible activado",
       "selfLabel": "Tu",
       "eventDetail": {
-        "location": "Ubicacion:",
-        "date": "Fecha:",
+        "location": "Dirección:",
+        "date": "Inicio:",
+        "endDate": "Finalización:",
+        "category": "Categoría:",
+        "distance": "Distancia:",
+        "missing": "Sin informar",
+        "inProgress": "En curso",
         "dateLocale": "es-AR"
       },
       "welcome": {
@@ -45,6 +50,8 @@
         "confirmButton": "Entendido"
       },
       "sendSignal": {
+        "sent": "Señal enviada",
+        "error": "No se pudo enviar la señal",
         "title": "Enviar senal",
         "placeholder": "Escribe tu mensaje temporal...",
         "send": "Enviar senal (1/dia)",

@@ -3,10 +3,12 @@
     "title": "Eventos cercanos",
     "myEvents": "Mis eventos",
     "showingMyEvents": "Mostrando mis eventos",
-    "emptyTitle": "No hay eventos disponibles",
+    "emptyTitle": "No hay eventos cercanos con estos filtros",
     "emptySubtitle": "Crea el primer evento de tu zona",
+    "deleteEvent": "Eliminar evento",
     "confirmDelete": "Estas seguro que deseas eliminar el evento?",
     "alerts": {
+      "interestError": "No se pudo actualizar tu interés",
       "deleted": "Evento eliminado correctamente",
       "deleteError": "Error al eliminar el evento",
       "updated": "Evento actualizado correctamente",
@@ -14,8 +16,8 @@
     },
     "categories": {
       "all": "Todos",
-      "music": "Musica",
-      "food": "Gastronomia",
+      "music": "Música",
+      "food": "Gastronomía",
       "art": "Arte",
       "sports": "Deportes",
       "social": "Social"
@@ -25,7 +27,12 @@
       "tomorrow": "Manana",
       "interested": "Me interesa",
       "notInterested": "No me interesa",
-      "boosted": "BOOSTED"
+      "boosted": "BOOSTED",
+      "start": "Inicio",
+      "end": "Finalización",
+      "missing": "Sin informar",
+      "upcoming": "Próximamente",
+      "inProgress": "En curso"
     },
     "edit": {
       "title": "Editar evento",
@@ -62,6 +69,15 @@
         "startDateRequired": "Fecha de inicio requerida",
         "endDateRequired": "Fecha de fin requerida"
       }
-    }
+    },
+    "radius": "Radio de búsqueda",
+    "locationTitle": "Ubicación no disponible",
+    "locationSubtitle": "Activa los permisos de ubicación para ver eventos cercanos.",
+    "radiusUnavailable": "Tu plan no incluye búsquedas cercanas.",
+    "emptyOwnTitle": "No hay eventos propios activos con estos filtros",
+    "loading": "Cargando eventos…",
+    "loadError": "No se pudieron cargar los eventos.",
+    "retry": "Reintentar",
+    "loadMore": "Cargar más"
   }
 }

@@ -1,5 +1,6 @@
 "use client"
 
+import { showFeedback } from "@radar/features/notifications/use-feedback-store"
 import { useState, useEffect } from "react"
 import { View, Text, ScrollView, TextInput, TouchableOpacity, StyleSheet, Image, Alert } from "react-native"
 import { ArrowLeft, Settings, Eye, EyeOff, LogOut, Crown, Zap, Check, MapPin, Radio } from "lucide-react-native"
@@ -66,10 +67,10 @@ export default function ProfileScreen() {
         setProfile({ ...profile, photoUrl })
       }
 
-      Alert.alert("Éxito", "Foto actualizada correctamente")
+      showFeedback("Foto actualizada correctamente", "success")
     } catch (error) {
       console.error("[v0] Error uploading photo:", error)
-      Alert.alert("Error", "No se pudo subir la foto")
+      showFeedback("No se pudo subir la foto", "error")
     } finally {
       setUploading(false)
     }
@@ -103,10 +104,10 @@ export default function ProfileScreen() {
         setProfile({ ...profile, ...(response.data.Profile as any) })
       }
 
-      Alert.alert("Éxito", "Perfil actualizado correctamente")
+      showFeedback("Perfil actualizado correctamente", "success")
     } catch (error) {
       console.error("[v0] Error saving profile:", error)
-      Alert.alert("Error", "No se pudo guardar el perfil")
+      showFeedback("No se pudo guardar el perfil", "error")
     } finally {
       setIsSaving(false)
     }

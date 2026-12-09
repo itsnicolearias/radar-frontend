@@ -1,12 +1,13 @@
 "use client";
 
 import type { IRadarUser } from "@radar/types";
-import { motion } from "framer-motion";
+import { motion, useIsPresent } from "framer-motion";
 import { X, MapPin, MessageCircle, Heart, HeartOff, Clock } from "lucide-react";
 import type React from "react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useConnectionStore, useUIStore } from "@radar/features";
+import { FeedbackDialog } from "../feedback/dialog"
 
 export function ModalPortal({ children }: { children: React.ReactNode }) {
   const [mounted, setMounted] = useState(false);
@@ -56,6 +57,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   labels,
 }) => {
   const { getLocalConnectionState, setLocalConnectionState } = useConnectionStore();
+  const present = useIsPresent()
   const { openModal, closeModal } = useUIStore();
   const [isAnimating, setIsAnimating] = useState(false);
 
@@ -95,31 +97,21 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   };
 
   useEffect(() => {
+    if (!present) return
     document.body.style.overflow = "hidden";
     openModal();
     return () => {
       document.body.style.overflow = "";
       closeModal();
     };
-  }, [openModal, closeModal]);
+  }, [openModal, closeModal, present]);
 
   return (
     <ModalPortal>
-      <motion.div
-        className="fixed inset-0 bg-black/90 backdrop-blur-sm z-[9999] flex items-center justify-center p-4"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        onClick={onClose}
-        style={{ transform: "none", willChange: "auto", position: "fixed", pointerEvents: "auto" }}
+      <FeedbackDialog onClose={onClose} label={user.displayName ?? "Radar"} dismissOnBackdrop
+        overlayClass="fixed inset-0 bg-black/90 backdrop-blur-sm z-[9999] flex items-center justify-center p-4"
+        panelClass="bg-[#0A0E12] rounded-3xl w-full max-w-md max-h-[90vh] overflow-y-auto"
       >
-        <motion.div
-          className="bg-[#0A0E12] rounded-3xl w-full max-w-md max-h-[90vh] overflow-y-auto"
-          initial={{ y: 100, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          exit={{ y: 100, opacity: 0 }}
-          onClick={(e) => e.stopPropagation()}
-        >
           <div className="relative bg-linear-to-b from-[#197387] to-[#0F2B33] p-8 pb-16">
             <button
               onClick={onClose}
@@ -215,8 +207,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
               )}
             </div>
           </div>
-        </motion.div>
-      </motion.div>
+      </FeedbackDialog>
     </ModalPortal>
   );
 };
