@@ -9,11 +9,12 @@ import { motion, AnimatePresence } from "framer-motion"
 import { useReducedMotion } from "@radar/ui/feedback/use-reduced-motion";
 import { useChatStore, useAuthStore, useSocketEvent, useConnectionStore } from "@radar/features";
 import { messageService, emitSocketEvent, signalService, connectionService } from "@radar/api";
-import type { IMessageResponse, IRadarUser } from "@radar/types";
+import type { IMessageResponse, IUserProfilePreview } from "@radar/types";
 import { UserProfileModal } from "@radar/ui";
 
 import { FeedbackView } from "@radar/ui/feedback/feedback-view"
 import { useInteractionCues } from "@radar/features/ui/use-interaction-cues"
+import { getConversationPeer } from "@radar/features/chat/get-conversation-peer"
 import { refreshUnreadMessages } from "@radar/features/chat/use-unread-messages"
 
 function ChatConversationPage() {
@@ -27,11 +28,11 @@ function ChatConversationPage() {
   const signalId = searchParams.get("signalId");
 
   const { user } = useAuthStore();
-  const { messages, setMessages, addMessage, resetUnreadCount, setActivePeer, replyingToSignal, setReplyingToSignal, removeMessage, removeConversation } = useChatStore();
+  const { chats, messages, setMessages, addMessage, resetUnreadCount, setActivePeer, replyingToSignal, setReplyingToSignal, removeMessage, removeConversation } = useChatStore();
   const { connections, myPendingRequests } = useConnectionStore();
   const [message, setMessage] = useState("");
   const [showProfileModal, setShowProfileModal] = useState(false);
-  const [profileUser, setProfileUser] = useState<IRadarUser | null>(null);
+  const [profileUser, setProfileUser] = useState<IUserProfilePreview | null>(null);
   const [showOptionsMenu, setShowOptionsMenu] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [optimisticMessages, setOptimisticMessages] = useState<IMessageResponse[]>([]);
@@ -118,8 +119,6 @@ function ChatConversationPage() {
       isRead: false,
       deletedFor: [],
       Signal: replyingToSignal ? replyingToSignal : undefined,
-      Sender: user as any,
-      Receiver: {} as any,
     };
 
     setOptimisticMessages((prev) => [...prev, optimisticMessage]);
@@ -148,10 +147,10 @@ function ChatConversationPage() {
 
   const formatTimestamp = (date: string) => new Date(date).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
 
-  const firstMsg = userMessages[0];
-  const name = firstMsg ? (firstMsg.senderId === userId ? firstMsg?.Sender?.displayName : firstMsg?.Receiver?.displayName) : t("titleFallback");
-  const photoUrl = firstMsg ? (firstMsg.senderId === userId ? firstMsg.Sender?.Profile?.photoUrl : firstMsg.Receiver.Profile?.photoUrl) : "";
-  const distance = firstMsg ? (firstMsg.senderId === userId ? firstMsg.Sender.distance : firstMsg.Receiver.distance) : 0;
+  const peer = getConversationPeer(userId, userMessages, chats, connections);
+  const name = peer?.displayName?.trim() || t("titleFallback");
+  const photoUrl = peer?.Profile?.photoUrl;
+  const distance = peer?.distance;
 
   const formatDistanceLabel = (value?: number) => {
     if (!value) return distanceT("near");
@@ -204,11 +203,11 @@ function ChatConversationPage() {
 
         <button
           onClick={() => {
-            if (!firstMsg) return;
-            const otherUser = firstMsg.senderId === userId ? firstMsg.Sender : firstMsg.Receiver;
-            setProfileUser(otherUser as IRadarUser);
+            if (!peer) return;
+            setProfileUser(peer);
             setShowProfileModal(true);
           }}
+          disabled={!peer}
           className="flex items-center gap-3 flex-1"
         >
           <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center border-2 border-[#00FFB3]/50">
@@ -343,6 +342,7 @@ function ChatConversationPage() {
             isConnectionPending={() => isConnectionPending(profileUser.userId)}
             labels={{
               near: profileT("near"),
+              unnamed: profileT("unnamed"),
               distanceMeters: (count) => profileT("distanceMeters", { count }),
               distanceKm: (count) => profileT("distanceKm", { count }),
               distanceLabel: (distance) => formatProfileDistance(distance),

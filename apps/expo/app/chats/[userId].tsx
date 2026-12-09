@@ -21,12 +21,13 @@ import { useIsFocused } from "@react-navigation/native"
 import { useRadarMotionEnabled } from "@radar/ui/radar/radar-effects.native"
 import { useChatStore, useAuthStore, useSocketEvent, useConnectionStore } from "@radar/features"
 import { messageService, emitSocketEvent, connectionService } from "@radar/api"
-import type { IMessageResponse, IRadarUser } from "@radar/types"
+import type { IMessageResponse, IUserProfilePreview } from "@radar/types"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { UserProfileModalNative } from "../../../../packages/ui/profile/user-profile-modal.native"
 
 import { FeedbackView } from "@radar/ui/feedback/feedback-view.native"
 import { useInteractionCues } from "@radar/features/ui/use-interaction-cues"
+import { getConversationPeer } from "@radar/features/chat/get-conversation-peer"
 import { refreshUnreadMessages } from "@radar/features/chat/use-unread-messages"
 
 function ChatConversationPage() {
@@ -36,13 +37,13 @@ function ChatConversationPage() {
   const insets = useSafeAreaInsets()
 
   const { user } = useAuthStore()
-  const { messages, setMessages, addMessage, resetUnreadCount, setActivePeer, replyingToSignal, setReplyingToSignal, removeMessage, removeConversation } = useChatStore()
+  const { chats, messages, setMessages, addMessage, resetUnreadCount, setActivePeer, replyingToSignal, setReplyingToSignal, removeMessage, removeConversation } = useChatStore()
   const { connections, pendingRequests, removeConnection, myPendingRequests } = useConnectionStore()
   const [isTyping, setIsTyping] = useState(false)
   const [message, setMessage] = useState("")
   const [optimisticMessages, setOptimisticMessages] = useState<IMessageResponse[]>([])
   const [showProfileModal, setShowProfileModal] = useState(false)
-  const [profileUser, setProfileUser] = useState<IRadarUser | null>(null)
+  const [profileUser, setProfileUser] = useState<IUserProfilePreview | null>(null)
   const [showOptionsMenu, setShowOptionsMenu] = useState(false)
   const scrollViewRef = useRef<ScrollView>(null)
 
@@ -123,8 +124,6 @@ function ChatConversationPage() {
       isRead: false,
       deletedFor: [],
       Signal: replyingToSignal ? replyingToSignal : undefined,
-      Sender: user as any,
-      Receiver: {} as any,
     }
 
     setOptimisticMessages((prev) => [...prev, optimisticMessage])
@@ -159,24 +158,10 @@ function ChatConversationPage() {
     })
   }
 
-  const firstMsg = userMessages[0]
-  const name = firstMsg
-    ? firstMsg.Sender.userId === userId
-      ? firstMsg.Sender.displayName
-      : firstMsg.Receiver.displayName
-    : "Chat"
-
-  const photoUrl = firstMsg
-    ? firstMsg.senderId === userId
-      ? firstMsg.Sender?.Profile?.photoUrl
-      : firstMsg.Receiver?.Profile?.photoUrl
-    : ""
-
-  const distance = firstMsg
-    ? firstMsg.Sender?.userId === userId
-      ? firstMsg.Sender?.distance
-      : firstMsg.Receiver?.distance
-    : 0
+  const peer = getConversationPeer(userId, userMessages, chats, connections)
+  const name = peer?.displayName?.trim() || "Chat"
+  const photoUrl = peer?.Profile?.photoUrl
+  const distance = peer?.distance
 
   const formatDistance = (distance?: number) => {
     if (!distance) return "Cerca"
@@ -186,9 +171,8 @@ function ChatConversationPage() {
   }
 
   const handleOpenProfile = () => {
-    if (!firstMsg) return
-    const otherUser = firstMsg.senderId === userId ? firstMsg.Sender : firstMsg.Receiver
-    setProfileUser(otherUser as IRadarUser)
+    if (!peer) return
+    setProfileUser(peer)
     setShowProfileModal(true)
   }
 
@@ -282,7 +266,7 @@ function ChatConversationPage() {
             <ArrowLeft color="#00FFB3" size={20} />
           </TouchableOpacity>
 
-          <TouchableOpacity onPress={handleOpenProfile} style={styles.headerInfo}>
+          <TouchableOpacity onPress={handleOpenProfile} disabled={!peer} style={styles.headerInfo}>
             <View style={styles.headerAvatar}>
               {photoUrl && photoUrl !== "" ? (
                 <Image source={{ uri: photoUrl }} style={styles.avatarImage} />

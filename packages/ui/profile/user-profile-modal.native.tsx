@@ -4,12 +4,12 @@ import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Image } from "rea
 import { X, MessageCircle, MapPin, Heart, HeartOff, Clock } from "lucide-react-native"
 import { LinearGradient } from "expo-linear-gradient"
 import Animated, { useAnimatedStyle, withSpring, useSharedValue } from "react-native-reanimated"
-import type { IRadarUser } from "@radar/types"
+import type { IUserProfilePreview } from "@radar/types"
 import { useConnectionStore } from "@radar/features"
 import { formatDistance } from "../../../lib/utils/format-distance"
 
 interface UserProfileModalNativeProps {
-  user: IRadarUser
+  user: IUserProfilePreview
   onClose: () => void
   onMessage: () => void
   isUserConnected: () => boolean
@@ -30,6 +30,8 @@ export const UserProfileModalNative: React.FC<UserProfileModalNativeProps> = ({
   const scale = useSharedValue(1)
   const { getLocalConnectionState, setLocalConnectionState, removeConnection } = useConnectionStore()
 
+  const profile = user.Profile
+  const name = user.displayName?.trim() || "Usuario"
   const localState = getLocalConnectionState(user.userId)
   const connectionMade = localState === "connected" || isUserConnected()
   const isPending = localState === "pending" || isConnectionPending()
@@ -66,10 +68,10 @@ export const UserProfileModalNative: React.FC<UserProfileModalNativeProps> = ({
 
           <View style={styles.avatarContainer}>
             <View style={styles.avatarLarge}>
-              {user.Profile?.photoUrl ? (
-                <Image source={{ uri: user.Profile.photoUrl }} style={styles.avatarImage} />
+              {profile?.photoUrl ? (
+                <Image source={{ uri: profile.photoUrl }} style={styles.avatarImage} />
               ) : (
-                <Text style={styles.avatarLargeText}>{user.displayName?.[0]?.toUpperCase() || "?"}</Text>
+                <Text style={styles.avatarLargeText}>{name[0].toUpperCase()}</Text>
               )}
             </View>
           </View>
@@ -82,22 +84,22 @@ export const UserProfileModalNative: React.FC<UserProfileModalNativeProps> = ({
               </View>
 
               <Text style={styles.profileName}>
-                {user.Profile.showAge ? `${user.displayName}, ${user.Profile.age}` : user.displayName}
+                {profile?.showAge && profile.age != null ? `${name}, ${profile.age}` : name}
               </Text>
 
-              {user.Profile.showLocation && (
+              {profile?.showLocation && (
                 <View style={styles.locationContainer}>
                   <MapPin color="#8B8B8B" size={16} />
-                  <Text style={styles.locationText}>{user.Profile.province || "Cerca"}</Text>
+                  <Text style={styles.locationText}>{profile.province || "Cerca"}</Text>
                 </View>
               )}
             </View>
 
-            {user.Profile.interests && user.Profile.interests.length > 0 && (
+            {profile?.interests && profile.interests.length > 0 && (
               <View style={styles.section}>
                 <Text style={styles.sectionTitle}>Intereses</Text>
                 <View style={styles.interestsGrid}>
-                  {user.Profile.interests.map((interest, index) => (
+                  {profile.interests.map((interest, index) => (
                     <View key={index} style={styles.interestChip}>
                       <Text style={styles.interestText}>{interest}</Text>
                     </View>
@@ -106,10 +108,10 @@ export const UserProfileModalNative: React.FC<UserProfileModalNativeProps> = ({
               </View>
             )}
 
-            {user.Profile.bio && (
+            {profile?.bio && (
               <View style={styles.section}>
                 <Text style={styles.sectionTitle}>Sobre mí</Text>
-                <Text style={styles.aboutText}>{user.Profile.bio}</Text>
+                <Text style={styles.aboutText}>{profile.bio}</Text>
               </View>
             )}
 

@@ -9,7 +9,7 @@ import { MessageCircle, Users, Check, X, Crown } from "lucide-react-native"
 import { MotiView } from "moti"
 import { useChatStore, useConnectionStore, useSocketEvent, useProfileViewsStore, useAuthStore } from "@radar/features"
 import { messageService, connectionService, profileViewService } from "@radar/api"
-import type { IConnectionResponse, IRadarUser } from "@radar/types"
+import type { IConnectionResponse, IUserProfilePreview } from "@radar/types"
 import { BottomNavNative } from "../../../packages/ui/navigation/bottom-nav.native"
 import { formatDistance } from "../../../lib/utils/format-distance"
 import { UserProfileModalNative } from "@radar/ui/profile/user-profile-modal.native"
@@ -27,7 +27,7 @@ export default function ChatsScreen() {
   const { connections, pendingRequests, setConnections, setPendingRequests, myPendingRequests, setMyPendingRequests, removeConnection } = useConnectionStore()
   const { profileViews, setProfileViews } = useProfileViewsStore()
   const { unreadAcceptedNotifications, markingNotificationIds, markNotificationAsRead } = useAcceptedConnectionNotifications()
-  const [selectedUser, setSelectedUser] = useState<IRadarUser | null>(null)
+  const [selectedUser, setSelectedUser] = useState<IUserProfilePreview | null>(null)
 
   useEffect(() => {
     if (!token) return
@@ -118,26 +118,18 @@ export default function ChatsScreen() {
   const handleViewProfile = (userId: string) => {
     // Find user in pendingRequests or connections
     const request = pendingRequests.find((r) => r.Sender.userId === userId)
-    if (request) {
-      setSelectedUser(request.Sender as IRadarUser)
+    if (request?.Sender.userId) {
+      setSelectedUser({ ...request.Sender, userId: request.Sender.userId })
     }
   }
 
-    const handleViewThisProfile = (userId: string) => {
-      // Find user in profile views
-      const request = profileViews.find((p) => p.viewerId === userId)
-      if (request) {
-        setSelectedUser(request.Viewer as IRadarUser)
-      }
-    }
-  
     const handleViewFriendProfile = (userId: string) => {
       // Find user in friends
       const request = connections.find((c) => c.receiverId === userId || c.senderId === userId)
   
       const user = request?.receiverId === userId ? request?.Receiver : request?.Sender
-      if (user) {
-        setSelectedUser(user as IRadarUser)
+      if (user?.userId) {
+        setSelectedUser({ ...user, userId: user.userId })
       }
     }
 
@@ -260,7 +252,7 @@ export default function ChatsScreen() {
                         {request.Sender?.Profile?.photoUrl ? (
                           <Image source={{ uri: request.Sender.Profile.photoUrl }} style={styles.requestAvatarImage} />
                         ) : (
-                          <Text style={styles.requestAvatarText}>{request.Sender.displayName?.[0] || "U"}</Text>
+                          <Text style={styles.requestAvatarText}>{request.Sender.displayName?.trim()[0] || "U"}</Text>
                         )}
                       </View>
 
@@ -370,41 +362,47 @@ export default function ChatsScreen() {
               </View>
 
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.profileViewsScroll}>
-                {profileViews.map((view, index) => (
-                  <MotiView
-                    key={view.profileViewId}
-                    from={{ opacity: 0, scale: 0.8 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    transition={{ delay: index * 100 }}
-                    style={{ opacity: index > 2 ? 0.3 : 1 }}
-                  >
-                    <TouchableOpacity
-                      style={[styles.profileView, index > 2 && styles.profileViewBlurred]}
-                      onPress={() => handleViewThisProfile(view.viewerId)}
-                      disabled={index > 2}
+                {profileViews.map((view, index) => {
+                  const viewer = view.Viewer
+                  const name = viewer?.displayName?.trim() || "Usuario"
+                  const photoUrl = viewer?.Profile?.photoUrl
+
+                  return (
+                    <MotiView
+                      key={view.profileViewId}
+                      from={{ opacity: 0, scale: 0.8 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={{ delay: index * 100 }}
+                      style={{ opacity: index > 2 ? 0.3 : 1 }}
                     >
-                      <View style={styles.profileViewAvatarContainer}>
-                        <View style={[styles.profileViewAvatar, index > 2 && { opacity: 0.3 }]}>
-                          {view.Viewer?.Profile?.photoUrl ? (
-                            <Image
-                              source={{ uri: view.Viewer.Profile.photoUrl }}
-                              style={[styles.profileViewAvatarImage, index > 2 && { opacity: 0.3 }]}
-                            />
-                          ) : (
-                            <Text style={styles.profileViewAvatarText}>{view.Viewer.displayName?.[0] || "U"}</Text>
-                          )}
+                      <TouchableOpacity
+                        style={[styles.profileView, index > 2 && styles.profileViewBlurred]}
+                        onPress={() => viewer && setSelectedUser(viewer)}
+                        disabled={index > 2 || !viewer}
+                      >
+                        <View style={styles.profileViewAvatarContainer}>
+                          <View style={[styles.profileViewAvatar, index > 2 && { opacity: 0.3 }]}>
+                            {photoUrl ? (
+                              <Image
+                                source={{ uri: photoUrl }}
+                                style={[styles.profileViewAvatarImage, index > 2 && { opacity: 0.3 }]}
+                              />
+                            ) : (
+                              <Text style={styles.profileViewAvatarText}>{name[0].toUpperCase()}</Text>
+                            )}
+                          </View>
+                          <View style={styles.onlineIndicator} />
                         </View>
-                        <View style={styles.onlineIndicator} />
-                      </View>
-                      <Text style={[styles.profileViewName, index > 2 && { opacity: 0.1 }]}>
-                        {view.Viewer.displayName || "Usuario"}
-                      </Text>
-                      <Text style={[styles.profileViewTime, index > 2 && { opacity: 0.4 }]}>
-                        {formatRelativeTime(view.createdAt)}
-                      </Text>
-                    </TouchableOpacity>
-                  </MotiView>
-                ))}
+                        <Text style={[styles.profileViewName, index > 2 && { opacity: 0.1 }]}>
+                          {name}
+                        </Text>
+                        <Text style={[styles.profileViewTime, index > 2 && { opacity: 0.4 }]}>
+                          {formatRelativeTime(view.createdAt)}
+                        </Text>
+                      </TouchableOpacity>
+                    </MotiView>
+                  )
+                })}
               </ScrollView>
             </View>
 

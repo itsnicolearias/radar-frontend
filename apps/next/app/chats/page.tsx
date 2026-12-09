@@ -9,7 +9,7 @@ import { MessageCircle, Users, Check, X, Crown } from "lucide-react";
 import { motion } from "framer-motion";
 import { useChatStore, useConnectionStore, useSocketEvent, useProfileViewsStore, useAuthStore } from "@radar/features";
 import { messageService, connectionService, profileViewService } from "@radar/api";
-import type { IConnectionResponse, IRadarUser } from "@radar/types";
+import type { IConnectionResponse, IUserProfilePreview } from "@radar/types";
 import { BottomNav, UserProfileModal } from "@radar/ui";
 import { formatDistance } from "../../../../lib/utils/format-distance";
 
@@ -23,7 +23,7 @@ export default function ChatsPage() {
   const profileT = useTranslations("profilePage.userProfile");
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<"chats" | "solicitudes" | "conectados">("chats");
-  const [selectedUser, setSelectedUser] = useState<IRadarUser | null>(null);
+  const [selectedUser, setSelectedUser] = useState<IUserProfilePreview | null>(null);
   const [showPremiumModal, setShowPremiumModal] = useState(false);
 
   const { user, token } = useAuthStore();
@@ -250,14 +250,14 @@ export default function ChatsPage() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: index * 0.1 }}
                   className="rounded-2xl p-5 bg-gradient-to-br from-[#00FFB3]/10 to-[#1DE3F2]/5 border border-[#00FFB3]/30 cursor-pointer"
-                  onClick={() => setSelectedUser(request.Sender as IRadarUser)}
+                  onClick={() => request.Sender?.userId && setSelectedUser({ ...request.Sender, userId: request.Sender.userId })}
                 >
                   <div className="flex items-start gap-4">
                     <div className="w-14 h-14 rounded-full bg-white flex items-center justify-center border-2 border-[#00FFB3] overflow-hidden">
                       {request.Sender?.Profile?.photoUrl ? (
-                        <img src={request.Sender.Profile.photoUrl || "/placeholder.svg"} alt={request.Sender.displayName} className="w-full h-full object-cover" />
+                        <img src={request.Sender.Profile.photoUrl || "/placeholder.svg"} alt={request.Sender.displayName?.trim() || profileT("unnamed")} className="w-full h-full object-cover" />
                       ) : (
-                        <span className="text-[#1A1A1A] font-bold text-lg">{request?.Sender?.displayName[0]}</span>
+                        <span className="text-[#1A1A1A] font-bold text-lg">{request.Sender?.displayName?.trim()[0] || "U"}</span>
                       )}
                     </div>
 
@@ -265,7 +265,9 @@ export default function ChatsPage() {
                       <div className="flex items-center justify-between mb-2">
                         <div>
                           <h3 className="font-semibold text-white text-base">
-                            {request.Sender.Profile.showAge ? `${request.Sender.displayName}, ${request.Sender.Profile.age}` : request.Sender.displayName}
+                            {request.Sender?.Profile?.showAge && request.Sender.Profile.age != null
+                              ? `${request.Sender.displayName?.trim() || profileT("unnamed")}, ${request.Sender.Profile.age}`
+                              : request.Sender?.displayName?.trim() || profileT("unnamed")}
                           </h3>
                           <div className="flex items-center gap-1 mt-1">
                             <div className="w-2 h-2 bg-[#1DE3F2] rounded-full" />
@@ -314,30 +316,36 @@ export default function ChatsPage() {
               </div>
 
               <div className="flex gap-4 overflow-x-auto pb-4 scrollbar-hide">
-                {profileViews.map((view, index) => (
-                  <motion.div
-                    key={view.profileViewId}
-                    initial={{ opacity: 0, scale: 0.8 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    transition={{ delay: index * 0.1 }}
-                    className={`shrink-0 text-center cursor-pointer ${index > 2 ? "blur-sm opacity-30" : ""}`}
-                    onClick={() => setSelectedUser(view.Viewer as IRadarUser)}
-                    inert={index > 2}
-                  >
-                    <div className="relative">
-                      <div className="w-16 h-16 rounded-full bg-white flex items-center justify-center border-2 border-[#1DE3F2] shadow-lg shadow-[#1DE3F2]/30 overflow-hidden">
-                        {view.Viewer?.Profile?.photoUrl ? (
-                          <img src={view.Viewer.Profile.photoUrl || "/placeholder.svg"} alt={view.Viewer.displayName} className="w-full h-full object-cover" />
-                        ) : (
-                          <span className="text-[#1A1A1A] font-semibold text-lg">{view?.Viewer?.displayName[0]}</span>
-                        )}
+                {profileViews.map((view, index) => {
+                  const viewer = view.Viewer;
+                  const name = viewer?.displayName?.trim() || profileT("unnamed");
+                  const photoUrl = viewer?.Profile?.photoUrl;
+
+                  return (
+                    <motion.div
+                      key={view.profileViewId}
+                      initial={{ opacity: 0, scale: 0.8 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={{ delay: index * 0.1 }}
+                      className={`shrink-0 text-center cursor-pointer ${index > 2 ? "blur-sm opacity-30" : ""}`}
+                      onClick={() => viewer && setSelectedUser(viewer)}
+                      inert={index > 2}
+                    >
+                      <div className="relative">
+                        <div className="w-16 h-16 rounded-full bg-white flex items-center justify-center border-2 border-[#1DE3F2] shadow-lg shadow-[#1DE3F2]/30 overflow-hidden">
+                          {photoUrl ? (
+                            <img src={photoUrl} alt={name} className="w-full h-full object-cover" />
+                          ) : (
+                            <span className="text-[#1A1A1A] font-semibold text-lg">{name[0].toUpperCase()}</span>
+                          )}
+                        </div>
+                        <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-[#1DE3F2] border-2 border-black rounded-full" />
                       </div>
-                      <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-[#1DE3F2] border-2 border-black rounded-full" />
-                    </div>
-                    <p className="text-white text-xs font-medium mt-2">{view?.Viewer?.displayName}</p>
-                    <p className="text-[#1DE3F2] text-xs">{formatRelativeTime(view.createdAt)}</p>
-                  </motion.div>
-                ))}
+                      <p className="text-white text-xs font-medium mt-2">{name}</p>
+                      <p className="text-[#1DE3F2] text-xs">{formatRelativeTime(view.createdAt)}</p>
+                    </motion.div>
+                  );
+                })}
               </div>
             </div>
 
@@ -367,7 +375,7 @@ export default function ChatsPage() {
                       initial={{ opacity: 0, x: -20 }}
                       animate={{ opacity: 1, x: 0 }}
                       transition={{ delay: index * 0.05 }}
-                      onClick={() => setSelectedUser(connectedUser as IRadarUser)}
+                      onClick={() => connectedUser?.userId && setSelectedUser({ ...connectedUser, userId: connectedUser.userId })}
                       className="bg-[#1A1A1A] border border-[#00FFB3]/20 rounded-2xl p-4 flex items-center justify-between"
                     >
                       <div className="flex items-center gap-3">
@@ -431,6 +439,7 @@ export default function ChatsPage() {
             isConnectionPending={() => isConnectionPending(selectedUser.userId)}
             labels={{
               near: profileT("near"),
+              unnamed: profileT("unnamed"),
               distanceMeters: (count) => profileT("distanceMeters", { count }),
               distanceKm: (count) => profileT("distanceKm", { count }),
               distanceLabel: (distance) => formatProfileDistance(distance),

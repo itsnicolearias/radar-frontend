@@ -45,6 +45,7 @@
       "Tecnologia"
     ],
     "userProfile": {
+      "unnamed": "Usuario",
       "title": "Perfil",
       "loading": "Cargando perfil...",
       "near": "Cerca",

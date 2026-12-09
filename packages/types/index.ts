@@ -54,8 +54,8 @@ export interface IMessageResponse {
   updatedAt?: Date
   deletedFor: string[]
   readAt?: string
-  Sender: Partial<IRadarUser>
-  Receiver: Partial<IRadarUser>
+  Sender?: Partial<IUserProfilePreview> | null
+  Receiver?: Partial<IUserProfilePreview> | null
   Signal?: IRadarSignal | null
 }
 
@@ -224,8 +224,8 @@ export interface IProfileViewResponse {
     firstName: string
     lastName: string
     displayName: string | null
-    Profile: Partial<IProfile>
-  }
+    Profile?: Partial<IProfile> | null
+  } | null
 }
 
 export interface IRadarUser {
@@ -251,6 +251,11 @@ export interface IRadarUser {
     showLocation: boolean
   }
 }
+
+export type IUserProfilePreview = Pick<IRadarUser, "userId"> &
+  Partial<Pick<IRadarUser, "displayName" | "distance">> & {
+    Profile?: Partial<IRadarUser["Profile"]> | null
+  }
 
 export interface EventPlaceMetadata {
   venueName?: string | null
