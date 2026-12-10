@@ -30,9 +30,16 @@ interface Listing {
   updatedAt?: number
 }
 
-const useListing = create<{ listing: Listing | null }>(() => ({ listing: null }))
+const useListing = create<{ listing: Listing | null; resultsKey: string | null }>(() => ({
+  listing: null,
+  resultsKey: null,
+}))
 const pending = new Map<string, Promise<IEventsListResponse>>()
 const listingKey = (scope: Scope) => JSON.stringify(scope)
+// GPS changes require a new request, but the last results can stay visible while it runs.
+const resultsKey = (scope: Scope) => JSON.stringify([
+  scope.token, scope.userId, scope.revision, scope.mode, scope.mode === "nearby" ? scope.radius : null,
+])
 
 async function loadPage(scope: Scope, refresh = false) {
   const key = listingKey(scope)
@@ -73,6 +80,7 @@ async function loadPage(scope: Scope, refresh = false) {
     if (scope.mode === "owned") setMyEvents(latest)
     else setEvents(latest)
     useListing.setState({
+      resultsKey: resultsKey(scope),
       listing: {
         key, page, status: "ready", updatedAt: Date.now(),
         hasMore: scope.mode === "nearby" && rows.length > 0 && page * PAGE_SIZE < count,
@@ -92,7 +100,7 @@ async function loadPage(scope: Scope, refresh = false) {
 
 useAuthStore.subscribe(({ token }, previous) => {
   if (token !== previous.token) {
-    useListing.setState({ listing: null })
+    useListing.setState({ listing: null, resultsKey: null })
     useEventsStore.getState().reset()
   }
 })
@@ -115,7 +123,7 @@ export function useEventsList(enabled = true) {
     }
     return null
   }, [token, userId, revision, showMyEvents, location, radiusReady, radius])
-  const stored = useListing((state) => state.listing)
+  const { listing: stored, resultsKey: storedResultsKey } = useListing()
   const listing = scope && stored?.key === listingKey(scope) ? stored : null
 
   useEffect(() => {
@@ -124,7 +132,9 @@ export function useEventsList(enabled = true) {
     else if (listing.updatedAt && Date.now() - listing.updatedAt > REVISIT_CACHE_MS) void loadPage(scope, true)
   }, [enabled, scope, listing])
 
-  const results = listing?.page ? (showMyEvents ? myEvents : events) : EMPTY_EVENTS
+  const results = scope && storedResultsKey === resultsKey(scope)
+    ? (showMyEvents ? myEvents : events)
+    : EMPTY_EVENTS
   const now = useEventClock(results)
   const filteredEvents = results.filter((event) =>
     !isRadarEventExpired(event, now) &&
