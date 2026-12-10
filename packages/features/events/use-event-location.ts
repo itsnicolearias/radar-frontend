@@ -11,7 +11,8 @@ export function useEventLocation(event?: IEventResponse) {
   const [address, setAddress] = useState(event?.location ?? "")
   const [city, setCity] = useState(event?.city ?? "")
   const [province, setProvince] = useState(event?.province ?? "")
-  const [venueName, setVenueName] = useState(event?.venueName ?? "")
+  const [venue, setVenue] = useState<{ entered: string; suggested?: string }>({ entered: event?.venueName ?? "" })
+  const venueName = venue.suggested ?? venue.entered
   const [changed, setChanged] = useState(false)
   const [candidate, setCandidate] = useState<EventPlace | null>(null)
   const [originalPlace] = useState<EventPlace | null>(() => {
@@ -37,9 +38,12 @@ export function useEventLocation(event?: IEventResponse) {
   function change(field: "address" | "city" | "province" | "venueName", value: string) {
     const values = { address, city, province, venueName }
     if (value === values[field]) return
-    const setters = { address: setAddress, city: setCity, province: setProvince, venueName: setVenueName }
+    if (field === "venueName") {
+      setVenue({ entered: value })
+      return
+    }
+    const setters = { address: setAddress, city: setCity, province: setProvince }
     setters[field](value)
-    if (field === "venueName") return
 
     cancelLookup()
     setError(undefined)
@@ -57,7 +61,9 @@ export function useEventLocation(event?: IEventResponse) {
     setAddress(place.location)
     setCity(place.city)
     setProvince(place.province)
-    if (message !== "pinChanged") setVenueName(place.venueName ?? "")
+    if (message !== "pinChanged") {
+      setVenue((current) => ({ ...current, suggested: place.venueName ?? "" }))
+    }
     setChanged(true)
     setConfirmed(null)
     setCandidate({ ...place, locationSource: "geocoded" })
@@ -150,6 +156,7 @@ export function useEventLocation(event?: IEventResponse) {
     setAddress(event.location ?? "")
     setCity(event.city ?? "")
     setProvince(event.province ?? "")
+    setVenue(({ entered }) => ({ entered }))
     setConfirmed(originalPlace)
     setCandidate(null)
     setChanged(false)
@@ -176,7 +183,10 @@ export function useEventLocation(event?: IEventResponse) {
       setAddress(suggestion.location)
       setCity(suggestion.city)
       setProvince(suggestion.province)
-      if (!venueName.trim() && suggestion.venueName) setVenueName(suggestion.venueName)
+      setVenue((current) => {
+        if ((current.suggested ?? current.entered).trim() || !suggestion.venueName) return current
+        return { ...current, suggested: suggestion.venueName }
+      })
       setMatches([])
       setChanged(true)
       setConfirmed(null)
