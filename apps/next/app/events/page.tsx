@@ -141,41 +141,41 @@ function EventsList() {
                 const canEdit = canEditOwnEvent(event, user?.userId);
                 const canDelete = canManageEvent(event, user?.userId, "canDelete");
                 return (
-                  <div key={event.eventId} className="relative group">
-                    <EventCard
-                      className={canEdit || canDelete ? "[&>div:first-child]:pr-24" : undefined}
-                      event={event}
-                      status={Number.isFinite(Date.parse(event.startDate))
-                        ? t(isRadarEventInProgress(event, now) ? "card.inProgress" : "card.upcoming")
-                        : undefined}
-                      isInterested={isInterested}
-                      interestPending={pending.has(event.eventId)}
-                      interestCue={interestCue(event.eventId)}
-                      claimInterest={claimInterest}
-                      locale={numberLocale}
-                      labels={{
-                        start: t("card.start"),
-                        end: t("card.end"),
-                        missing: t("card.missing"),
-                        interested: t("card.interested"),
-                        notInterested: t("card.notInterested"),
-                      }}
-                      onInterestClick={() => changeInterest(event.eventId, isInterested || false)}
-                      onClick={() => setSelection(event.eventId)}
-                    />
-                    {(canEdit || canDelete) && (
-                      <div className="absolute top-2 right-2 flex gap-2 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
+                  <EventCard
+                    key={event.eventId}
+                    event={event}
+                    status={Number.isFinite(Date.parse(event.startDate))
+                      ? t(isRadarEventInProgress(event, now) ? "card.inProgress" : "card.upcoming")
+                      : undefined}
+                    isInterested={isInterested}
+                    interestPending={pending.has(event.eventId)}
+                    interestCue={interestCue(event.eventId)}
+                    claimInterest={claimInterest}
+                    locale={numberLocale}
+                    labels={{
+                      start: t("card.start"),
+                      end: t("card.end"),
+                      missing: t("card.missing"),
+                      interested: t("card.interested"),
+                      notInterested: t("card.notInterested"),
+                    }}
+                    onInterestClick={() => changeInterest(event.eventId, isInterested || false)}
+                    onClick={() => setSelection(event.eventId)}
+                    actions={(canEdit || canDelete) && (
+                      <div className="flex flex-wrap justify-end gap-2 border-t border-white/10 pt-3">
                         {canEdit && <button
+                          type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             router.push(`/${locale}/events/create?eventId=${encodeURIComponent(event.eventId)}`);
                           }}
-                          aria-label={t("edit.title")}
-                          className="p-2 bg-[#00FFB3] rounded-full hover:scale-110 transition-transform shadow-lg"
+                          className="inline-flex items-center gap-2 rounded-full border border-[#00FFB3]/40 px-3 py-2 text-sm font-semibold text-[#00FFB3] hover:bg-[#00FFB3]/10"
                         >
-                          <Edit className="w-4 h-4 text-black" />
+                          <Edit className="size-4" aria-hidden="true" />
+                          {t("edit.title")}
                         </button>}
                         {canDelete && <button
+                          type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             handleDeleteEvent(event);
@@ -187,7 +187,7 @@ function EventsList() {
                         </button>}
                       </div>
                     )}
-                  </div>
+                  />
                 );
               })}
             </div>

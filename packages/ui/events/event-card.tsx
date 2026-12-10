@@ -20,6 +20,7 @@ interface EventCardProps {
   claimInterest?: (cue: FeedbackCue) => boolean
   onInterestClick?: () => void
   onClick?: () => void
+  actions?: React.ReactNode
   className?: string
   locale?: string
   labels?: {
@@ -40,6 +41,7 @@ export const EventCard: React.FC<EventCardProps> = ({
   claimInterest,
   onInterestClick,
   onClick,
+  actions,
   className,
   locale = "es-AR",
   labels,
@@ -133,6 +135,7 @@ export const EventCard: React.FC<EventCardProps> = ({
             {isInterested ? text.notInterested : text.interested}
           </button>
         </FeedbackView>
+        {actions}
       </div>
     </div>
   )
