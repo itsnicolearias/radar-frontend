@@ -36,12 +36,16 @@
       },
       "welcome": {
         "title": "Welcome to RADAR",
-        "description": "To appear on the radar and connect with nearby people, complete these steps:",
+        "pending": "Email verification pending",
         "emailTitle": "Confirm your email",
-        "emailDescription": "Check your inbox and click the confirmation link",
+        "emailRequired": "Confirm your email to appear on the radar. You'll find the verification link in your inbox.",
+        "emailOptional": "You can use the radar while your email is pending. To confirm it, open the verification link in your inbox.",
+        "resendEmail": "Resend verification email",
+        "resendSuccess": "We sent a new verification link to your email.",
+        "resendError": "We couldn't resend the email. Try again in a few minutes.",
         "nicknameTitle": "Choose your nickname",
         "nicknameDescription": "Go to your profile and set the display name others will see",
-        "confirmButton": "Got it"
+        "confirmButton": "Continue to radar"
       },
       "sendSignal": {
         "sent": "Signal sent",

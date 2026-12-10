@@ -8,19 +8,22 @@ interface WelcomeModalNativeProps {
   isOpen: boolean
   onClose: () => void
   userDisplayName?: string | null
-  userEmailConfirmed?: boolean
+  emailVerificationRequired: boolean
+  onResend: () => void
+  isResending: boolean
 }
 
 export const WelcomeModalNative: React.FC<WelcomeModalNativeProps> = ({
   isOpen,
   onClose,
   userDisplayName,
-  userEmailConfirmed,
+  emailVerificationRequired,
+  onResend,
+  isResending,
 }) => {
   if (!isOpen) return null
 
   const needsDisplayName = !userDisplayName || userDisplayName.trim() === ""
-  const needsEmailConfirmation = !userEmailConfirmed
 
   return (
     <FeedbackDialog onClose={onClose} overlayStyle={styles.overlay} panelStyle={styles.modal} dismissOnBackdrop>
@@ -36,12 +39,7 @@ export const WelcomeModalNative: React.FC<WelcomeModalNativeProps> = ({
 
               <Text style={styles.title}>¡Bienvenido a RADAR!</Text>
 
-              <Text style={styles.subtitle}>
-                Para ser visible en el radar y conectar con personas cercanas, necesitas completar estos pasos:
-              </Text>
-
               <View style={styles.stepsContainer}>
-                {needsEmailConfirmation && (
                   <View style={styles.stepCard}>
                     <View style={styles.stepIcon}>
                       <Mail color="#00FFB3" size={20} />
@@ -49,11 +47,17 @@ export const WelcomeModalNative: React.FC<WelcomeModalNativeProps> = ({
                     <View style={styles.stepText}>
                       <Text style={styles.stepTitle}>Confirma tu email</Text>
                       <Text style={styles.stepDescription}>
-                        Revisa tu bandeja de entrada y haz clic en el enlace de confirmación
+                        {emailVerificationRequired
+                          ? "Confirma tu correo para aparecer en el radar. Encontrarás el enlace en tu bandeja de entrada."
+                          : "Puedes usar el radar mientras tu correo está pendiente. Para confirmarlo, abre el enlace de tu bandeja de entrada."}
                       </Text>
+                      <TouchableOpacity accessibilityRole="button" disabled={isResending} onPress={onResend}>
+                        <Text style={[styles.resendText, isResending && styles.resendDisabled]}>
+                          Reenviar correo de verificación
+                        </Text>
+                      </TouchableOpacity>
                     </View>
                   </View>
-                )}
 
                 {needsDisplayName && (
                   <View style={styles.stepCard}>
@@ -77,7 +81,7 @@ export const WelcomeModalNative: React.FC<WelcomeModalNativeProps> = ({
                   end={{ x: 1, y: 0 }}
                   style={styles.buttonGradient}
                 >
-                  <Text style={styles.buttonText}>Entendido</Text>
+                  <Text style={styles.buttonText}>Continuar al radar</Text>
                 </LinearGradient>
               </TouchableOpacity>
             </View>
@@ -135,13 +139,6 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     textAlign: "center",
   },
-  subtitle: {
-    fontSize: 16,
-    color: "#C5C5C5",
-    textAlign: "center",
-    lineHeight: 24,
-    marginBottom: 32,
-  },
   stepsContainer: {
     width: "100%",
     gap: 16,
@@ -177,6 +174,14 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: "#C5C5C5",
     lineHeight: 20,
+  },
+  resendText: {
+    marginTop: 12,
+    color: "#00FFB3",
+    textDecorationLine: "underline",
+  },
+  resendDisabled: {
+    opacity: 0.5,
   },
   button: {
     width: "100%",

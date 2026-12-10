@@ -27,12 +27,13 @@ interface WelcomeModalProps {
   isOpen: boolean
   onClose: () => void
   userDisplayName?: string | null
-  userEmailConfirmed?: boolean
+  onResend: () => void
+  isResending: boolean
   labels?: {
     title: string
-    description: string
     emailTitle: string
     emailDescription: string
+    resendEmail: string
     nicknameTitle: string
     nicknameDescription: string
     confirmButton: string
@@ -43,34 +44,34 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
   isOpen,
   onClose,
   userDisplayName,
-  userEmailConfirmed,
+  onResend,
+  isResending,
   labels,
 }) => {
-  if (!isOpen) return null
-
   const present = useIsPresent()
   const { openModal, closeModal } = useUIStore()
   const needsDisplayName = !userDisplayName || userDisplayName.trim() === ""
-  const needsEmailConfirmation = !userEmailConfirmed
   const copy = {
     title: labels?.title ?? "",
-    description: labels?.description ?? "",
     emailTitle: labels?.emailTitle ?? "",
     emailDescription: labels?.emailDescription ?? "",
+    resendEmail: labels?.resendEmail ?? "",
     nicknameTitle: labels?.nicknameTitle ?? "",
     nicknameDescription: labels?.nicknameDescription ?? "",
     confirmButton: labels?.confirmButton ?? "",
   }
 
   useEffect(() => {
-    if (!present) return
+    if (!present || !isOpen) return
     document.body.style.overflow = "hidden"
     openModal()
     return () => {
       document.body.style.overflow = ""
       closeModal()
     }
-  }, [openModal, closeModal, present])
+  }, [openModal, closeModal, present, isOpen])
+
+  if (!isOpen) return null
 
   return (
     <ModalPortal>
@@ -92,20 +93,20 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
 
             <h2 className="text-2xl font-bold text-white mb-4">{copy.title}</h2>
 
-            <p className="text-[#C5C5C5] mb-8 leading-relaxed">{copy.description}</p>
-
             <div className="w-full space-y-4 mb-8">
-              {needsEmailConfirmation && (
-                <div className="flex items-start gap-4 p-4 bg-[#1A1A1A]/50 rounded-xl border border-[#00FFB3]/20">
+              <div className="flex items-start gap-4 p-4 bg-[#1A1A1A]/50 rounded-xl border border-[#00FFB3]/20">
                   <div className="w-10 h-10 rounded-full bg-[#00FFB3]/20 flex items-center justify-center shrink-0">
                     <Mail className="w-5 h-5 text-[#00FFB3]" />
                   </div>
                   <div className="flex-1 text-left">
                     <h3 className="text-white font-semibold mb-1">{copy.emailTitle}</h3>
                     <p className="text-sm text-[#C5C5C5]">{copy.emailDescription}</p>
+                    <button type="button" onClick={onResend} disabled={isResending}
+                      className="mt-3 text-sm font-semibold text-[#00FFB3] underline disabled:opacity-50">
+                      {copy.resendEmail}
+                    </button>
                   </div>
-                </div>
-              )}
+              </div>
 
               {needsDisplayName && (
                 <div className="flex items-start gap-4 p-4 bg-[#1A1A1A]/50 rounded-xl border border-[#00FFB3]/20">
