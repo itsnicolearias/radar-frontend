@@ -14,14 +14,14 @@ interface CentralUserMarkerProps {
 export const CentralUserMarkerNative: React.FC<CentralUserMarkerProps> = ({ initial, motionEnabled, signal }) => {
   return (
     <View pointerEvents="box-none" style={styles.container}>
-      <View pointerEvents="box-none">
+      <View pointerEvents="none">
         {motionEnabled && <CentralUserEffectsNative />}
         <LinearGradient colors={[r.green, r.cyan]} style={styles.gradient}>
           <Text style={styles.initial}>{initial}</Text>
         </LinearGradient>
       </View>
       {signal && <SignalPulse {...signal} animated={motionEnabled} markerInset={17} />}
-      <Text style={styles.label}>Tú</Text>
+      <Text pointerEvents="none" style={styles.label}>Tú</Text>
     </View>
   )
 }

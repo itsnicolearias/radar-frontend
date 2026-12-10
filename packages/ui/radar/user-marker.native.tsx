@@ -11,12 +11,13 @@ interface UserMarkerProps extends MarkerMotionProps {
   position: { x: number; y: number }
   hasSignal: boolean
   signalLabel: string
+  signalPosition: { left: boolean; bottom: boolean }
   onPress: () => void
   onSelectSignal: () =>  void
 }
 
 export const UserMarkerNative: React.FC<UserMarkerProps> = ({
-  user, position, hasSignal, signalLabel, onPress, onSelectSignal, ...feedback
+  user, position, hasSignal, signalLabel, signalPosition, onPress, onSelectSignal, ...feedback
 }) => {
   const { style, pressStyle, onPressIn, onPressOut } = useMarkerMotion({ id: `user:${user.userId}`, ...feedback })
 
@@ -36,7 +37,7 @@ export const UserMarkerNative: React.FC<UserMarkerProps> = ({
         </Pressable>
         {feedback.selected && feedback.motionEnabled && <MarkerGlow color={r.green} radius={24} />}
       </Animated.View>
-      {hasSignal && <SignalPulse label={signalLabel} onPress={onSelectSignal} animated={feedback.motionEnabled} markerInset={17} />}
+      {hasSignal && <SignalPulse label={signalLabel} onPress={onSelectSignal} animated={feedback.motionEnabled} markerInset={17} {...signalPosition} />}
     </View>
   )
 }

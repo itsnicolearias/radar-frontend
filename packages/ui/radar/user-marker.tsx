@@ -43,7 +43,7 @@ export function UserMarker({ user, position, hasSignal, signalLabel, onClick, on
           {user.displayName?.[0]?.toUpperCase()}
         </motion.button>
       </MarkerMotion>
-      {hasSignal && <SignalPulse label={signalLabel} onPress={onSelectSignal} animated={feedback.motionEnabled} />}
+      {hasSignal && !isModalOpen && <SignalPulse label={signalLabel} onPress={onSelectSignal} animated={feedback.motionEnabled} left={position.x < 50} bottom={position.y > 50} />}
     </div>
   )
 }

@@ -571,7 +571,7 @@ export default function RadarPage() {
                       <motion.div
                         initial={motionEnabled ? { opacity: 0, scale: 0.5 } : false}
                         animate={{ opacity: 1, scale: 1 }}
-                        className="absolute bg-[#00FFB3] px-3 py-1 rounded-full z-30"
+                        className="pointer-events-none absolute bg-[#00FFB3] px-3 py-1 rounded-full z-30"
                         style={{
                           left: `${finalPosition.x}%`,
                           top: `${finalPosition.y - 8}%`,

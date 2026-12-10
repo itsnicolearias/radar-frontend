@@ -607,6 +607,7 @@ export default function RadarScreen() {
                 selected={selectedUser?.userId === item.user.userId}
                 onSelectSignal={() => openRadarSignal(findSignal)}
                 signalLabel={signalCopy.open}
+                signalPosition={{ left: finalPosition.x < center, bottom: finalPosition.y > center }}
               />
             </View>
           )
