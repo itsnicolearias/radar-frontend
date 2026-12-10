@@ -8,13 +8,14 @@ import { ArrowLeft, X, Send, Trash2, MoreVertical } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion"
 import { useReducedMotion } from "@radar/ui/feedback/use-reduced-motion";
 import { useChatStore, useAuthStore, useConnectionStore, useRadarStore } from "@radar/features";
-import { messageService, emitSocketEvent, signalService, connectionService } from "@radar/api";
+import { messageService, signalService, connectionService } from "@radar/api";
 import type { IMessageResponse, IUserProfilePreview } from "@radar/types";
 import { UserProfileModal } from "@radar/ui";
 
 import { FeedbackView } from "@radar/ui/feedback/feedback-view"
 import { useInteractionCues } from "@radar/features/ui/use-interaction-cues"
 import { useConversationHistory } from "@radar/features/chat/use-conversation-history"
+import { usePeerContext } from "@radar/features/chat/use-peer-context"
 import { getConversationPeer } from "@radar/features/chat/get-conversation-peer"
 import { refreshUnreadMessages } from "@radar/features/chat/use-unread-messages"
 
@@ -24,7 +25,7 @@ function ChatConversationPage() {
   const profileT = useTranslations("profilePage.userProfile");
   const router = useRouter();
   const params = useParams();
-  const userId = params.userId as string;
+  const userId = typeof params.userId === "string" ? params.userId : "";
   const searchParams = useSearchParams();
   const signalId = searchParams.get("signalId");
 
@@ -87,7 +88,6 @@ function ChatConversationPage() {
         signalId: replyingToSignal ? replyingToSignal.signalId : undefined,
       };
       const sent = await messageService.sendMessage(messageData);
-      if (token === useAuthStore.getState().token) emitSocketEvent("send-message", messageData);
       setOptimisticMessages((prev) => prev.filter((m) => m.messageId !== optimisticMessage.messageId));
       if (token !== useAuthStore.getState().token) return;
       addMessage(userId, sent);
@@ -104,8 +104,9 @@ function ChatConversationPage() {
   const formatTimestamp = (date: string) => new Date(date).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
 
   const nearbyPeer = useRadarStore((state) => state.nearbyUsers.find((item) => item.userId === userId))
-  const peer = getConversationPeer(userId, userMessages, chats, connections) ?? nearbyPeer;
-  const name = peer?.displayName?.trim() || t("titleFallback");
+  const cachedPeer = getConversationPeer(userId, userMessages, chats, connections) ?? nearbyPeer
+  const { peer, loading: peerLoading, error: peerError, retry: retryPeer } = usePeerContext(userId, cachedPeer)
+  const name = peer?.displayName?.trim() || (peer?.username ? `@${peer.username}` : t("titleFallback"));
   const photoUrl = peer?.Profile?.photoUrl;
   const distance = peer?.distance;
 
@@ -175,12 +176,20 @@ function ChatConversationPage() {
           </div>
           <div>
             <h2 className="font-semibold text-white text-left">{name}</h2>
-            <div className="flex items-center gap-1">
+            {distance != null && <div className="flex items-center gap-1">
               <div className="w-2 h-2 bg-[#1DE3F2] rounded-full" />
               <span className="text-xs text-[#1DE3F2]">{formatDistanceLabel(distance)}</span>
-            </div>
+            </div>}
+            {peerLoading && <p role="status" className="text-xs text-white/65">{t("peerContext.loading")}</p>}
           </div>
         </button>
+
+        {peerError && (
+          <div className="text-xs">
+            <p role="alert" className="text-white/70">{t("peerContext.error")}</p>
+            <button type="button" onClick={retryPeer} className="text-[#1DE3F2]">{t("peerContext.retry")}</button>
+          </div>
+        )}
 
         <div className="relative">
           <button

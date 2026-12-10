@@ -1,3 +1,4 @@
+import type { SignalViewFeedback } from "./signal-view-feedback"
 import { FeedbackDialog } from "../feedback/dialog.native"
 import type React from "react"
 import { View, Text, TouchableOpacity, StyleSheet, Image } from "react-native"
@@ -8,6 +9,8 @@ import type { IRadarSignal } from "@radar/types"
 import { useConnectionStore } from "@radar/features"
 
 interface SignalDetailModalNativeProps {
+  viewFeedback?: SignalViewFeedback
+  isAuthor?: boolean
   signal: IRadarSignal
   onClose: () => void
   onRespond: (signal: IRadarSignal) => void
@@ -19,6 +22,8 @@ interface SignalDetailModalNativeProps {
 
 export const SignalDetailModalNative: React.FC<SignalDetailModalNativeProps> = ({
   signal,
+  isAuthor,
+  viewFeedback,
   onClose,
   onRespond,
   onViewProfile,
@@ -30,7 +35,7 @@ export const SignalDetailModalNative: React.FC<SignalDetailModalNativeProps> = (
   const connected = isUserConnected || false
   const { getLocalConnectionState, setLocalConnectionState, removeConnection } = useConnectionStore()
   
-  const localState = getLocalConnectionState(signal.Sender.userId)
+  const localState = getLocalConnectionState(signal.senderId)
   const isPending = localState === "pending" || isConnectionPending()
 
   const animatedStyle = useAnimatedStyle(() => ({
@@ -43,7 +48,7 @@ export const SignalDetailModalNative: React.FC<SignalDetailModalNativeProps> = (
         scale.value = withSpring(1)
       })
       sendConnection()
-      setLocalConnectionState(signal.Sender.userId, "pending")
+      setLocalConnectionState(signal.senderId, "pending")
     }
   }
 
@@ -71,7 +76,7 @@ export const SignalDetailModalNative: React.FC<SignalDetailModalNativeProps> = (
               {signal?.Sender?.Profile?.photoUrl ? (
                 <Image source={{ uri: signal?.Sender?.Profile?.photoUrl }} style={styles.avatarImage} />
               ) : (
-                <Text style={styles.avatarText}>{signal.Sender.displayName?.[0]?.toUpperCase() || "U"}</Text>
+                <Text style={styles.avatarText}>{signal.Sender?.displayName?.[0]?.toUpperCase() || "U"}</Text>
               )}
               <View style={styles.onlineIndicator} />
             </View>
@@ -91,9 +96,15 @@ export const SignalDetailModalNative: React.FC<SignalDetailModalNativeProps> = (
               <Text style={styles.statusText}>{signal.note}</Text>
             </View>
             <Text style={styles.timeAgo}>{getTimeAgo()}</Text>
+            {viewFeedback?.text && <Text accessibilityLiveRegion="polite" style={styles.timeAgo}>{viewFeedback.text}</Text>}
+            {viewFeedback?.retry && (
+              <TouchableOpacity accessibilityRole="button" onPress={viewFeedback.retry}>
+                <Text style={styles.timeAgo}>{viewFeedback.retryLabel}</Text>
+              </TouchableOpacity>
+            )}
           </View>
 
-          <View style={styles.actions}>
+          {!isAuthor && !viewFeedback?.unavailable && <View style={styles.actions}>
             {connected ? (
               <TouchableOpacity style={styles.respondButton} onPress={() => onRespond(signal)}>
                 <LinearGradient
@@ -124,7 +135,7 @@ export const SignalDetailModalNative: React.FC<SignalDetailModalNativeProps> = (
               <User color="#C5C5C5" size={20} />
               <Text style={styles.profileButtonText}>Ver perfil</Text>
             </TouchableOpacity>
-          </View>
+          </View>}
 
           <TouchableOpacity onPress={onClose}>
             <Text style={styles.cancelText}>Cerrar</Text>

@@ -63,6 +63,7 @@ interface AuthState {
   token: string | null
   isAuthenticated: boolean
   isVisible: boolean
+  visibilityUpdating: boolean
   rehydrate: () => Promise<void>
   setAuth: (user: Partial<IUser>, profile: IProfile | null, token: string) => void
   setProfile: (profile: IProfile) => void
@@ -77,11 +78,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   token: null,
   isAuthenticated: false,
   isVisible: true,
+  visibilityUpdating: false,
   rehydrate: async () => {
     try {
       const token = await getToken()
       if (!token) {
-        set({ user: null, profile: null, token: null, isAuthenticated: false })
+        set({ user: null, profile: null, token: null, isAuthenticated: false, visibilityUpdating: false })
         return
       }
 
@@ -101,7 +103,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       } catch (e) {
         // ignore
       }
-      set({ user: null, profile: null, token: null, isAuthenticated: false })
+      set({ user: null, profile: null, token: null, isAuthenticated: false, visibilityUpdating: false })
     }
   },
   setAuth: (user, profile, token) => {
@@ -109,24 +111,34 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     saveToken(token).catch(() => {
       /* noop */
     })
-    set({ user, profile, token, isAuthenticated: true, isVisible: user.isVisible ?? true })
+    set({ user, profile, token, isAuthenticated: true, visibilityUpdating: false, isVisible: user.isVisible ?? true })
   },
   setProfile: (profile) => set({ profile }),
   setUser: (user) => set({ user }),
   toggleVisibility: async () => {
-    const currentVisibility = get().isVisible
-    const newVisibility = !currentVisibility
+    const { isVisible: previous, token, visibilityUpdating } = get()
+    if (!token || visibilityUpdating) return
+    set({ isVisible: !previous, visibilityUpdating: true })
 
-    set({ isVisible: newVisibility })
+    function synchronize(isVisible: boolean) {
+      set((state) => state.token === token ? {
+        isVisible,
+        visibilityUpdating: false,
+        user: state.user ? { ...state.user, isVisible } : null,
+      } : state)
+    }
 
     try {
-      await userService.toggleVisibility({ isVisible: newVisibility })
-      set((state) => ({
-        user: state.user ? { ...state.user, isVisible: newVisibility } : null,
-      }))
+      const { isVisible } = await userService.toggleVisibility({ isVisible: !previous })
+      synchronize(isVisible)
     } catch (error) {
       console.error("Error toggling visibility:", error)
-      set({ isVisible: currentVisibility })
+      try {
+        const user = await userService.getSelf()
+        synchronize(user.isVisible ?? previous)
+      } catch {
+        synchronize(previous)
+      }
     }
   },
   logout: () => {
@@ -134,7 +146,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     removeToken().catch(() => {
       /* noop */
     })
-    set({ user: null, profile: null, token: null, isAuthenticated: false })
+    set({ user: null, profile: null, token: null, isAuthenticated: false, visibilityUpdating: false })
   },
 }))
 

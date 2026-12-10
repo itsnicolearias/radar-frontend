@@ -7,6 +7,24 @@
       "profile": "Profile"
     },
     "radar": {
+      "invite": {
+        "title": "No connections nearby",
+        "body": "Radar found no connections nearby. Invite your friends to start using Radar together.",
+        "invite": "Invite friends",
+        "cancel": "Cancel",
+        "error": "Could not complete the action. Please try again.",
+        "shareTitle": "Try Radar",
+        "shareMessage": "Find people near you with Radar.",
+        "copied": "Invitation link copied"
+      },
+      "signalViews": {
+        "open": "Open signal",
+        "count": "{count, plural, one {# view} other {# views}}",
+        "loading": "Loading views…",
+        "unavailable": "This signal is no longer available.",
+        "error": "Could not update the view count.",
+        "retry": "Try again"
+      },
       "title": "RADAR",
       "newBadge": "New",
       "searchMessages": {

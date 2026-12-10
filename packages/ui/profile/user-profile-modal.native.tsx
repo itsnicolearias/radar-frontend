@@ -72,16 +72,17 @@ export const UserProfileModalNative: React.FC<UserProfileModalNativeProps> = ({
 
           <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
             <View style={styles.profileSection}>
-              <View style={styles.distanceBadge}>
+              {user.distance != null && <View style={styles.distanceBadge}>
                 <MapPin color="#00FFB3" size={16} />
                 <Text style={styles.distanceText}>{formatDistance(user.distance)}</Text>
-              </View>
+              </View>}
 
               <Text style={styles.profileName}>
-                {profile?.showAge && profile.age != null ? `${name}, ${profile.age}` : name}
+                {profile?.showAge === true && profile.age != null ? `${name}, ${profile.age}` : name}
               </Text>
 
-              {profile?.showLocation && (
+              {user.username && <Text style={styles.distanceText}>@{user.username}</Text>}
+              {profile?.showLocation && profile.province && (
                 <View style={styles.locationContainer}>
                   <MapPin color="#8B8B8B" size={16} />
                   <Text style={styles.locationText}>{profile.province || "Cerca"}</Text>

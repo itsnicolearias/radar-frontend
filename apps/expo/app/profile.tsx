@@ -1,5 +1,6 @@
 "use client"
 
+import { useShowAge } from "@radar/features/auth/use-show-age"
 import { showFeedback } from "@radar/features/notifications/use-feedback-store"
 import { useState, useEffect } from "react"
 import { View, Text, ScrollView, TextInput, TouchableOpacity, StyleSheet, Image, Alert } from "react-native"
@@ -23,7 +24,7 @@ export default function ProfileScreen() {
   const [province, setProvince] = useState(profile?.province || "")
   const [interests, setInterests] = useState<string[]>(profile?.interests || [])
 
-  const [showAge, setShowAge] = useState(profile?.showAge ?? true)
+  const { showAge, toggleShowAge } = useShowAge(profile?.showAge)
   const [showLocation, setShowLocation] = useState(profile?.showLocation ?? true)
 
   const [isSaving, setIsSaving] = useState(false)
@@ -83,7 +84,7 @@ export default function ProfileScreen() {
       const response = await profileService.updateMyProfile({
         Profile: {
           bio,
-          age: Number(age),
+          ...(age.trim() ? { age: Number(age) } : {}),
           country,
           province,
           interests,
@@ -183,6 +184,7 @@ export default function ProfileScreen() {
           </TouchableOpacity>
         </View>
 
+        {user?.username && <Text style={{ color: "#1DE3F2", marginBottom: 12 }}>@{user.username}</Text>}
         <ProfileField label="Nombre visible *" value={displayName} onChange={setDisplayName} />
         <ProfileField label="Nombre *" value={firstName} onChange={setFirstName} />
         <ProfileField label="Apellido *" value={lastName} onChange={setLastName} />
@@ -194,7 +196,7 @@ export default function ProfileScreen() {
           type="numeric"
           privacy={{
             visible: showAge,
-            onToggle: () => setShowAge(!showAge),
+            onToggle: toggleShowAge,
           }}
         />
 

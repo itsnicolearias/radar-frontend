@@ -6,15 +6,22 @@ export function getConversationPeer(
   chats: readonly IConversation[],
   connections: readonly IConnectionResponse[],
 ): IUserProfilePreview | undefined {
-  for (const message of messages) {
-    const peer = message.senderId === userId ? message.Sender : message.Receiver
-    if (peer?.userId === userId) return { ...peer, userId }
-  }
-
   const connection = connections.find((item) => item.senderId === userId || item.receiverId === userId)
   const connectionPeer = connection?.senderId === userId ? connection.Sender : connection?.Receiver
-  if (connectionPeer?.userId === userId) return { ...connectionPeer, userId }
+  const chatPeer = chats.find((chat) => chat.user?.userId === userId)?.user
+  const message = messages.find((item) => {
+    const participant = item.senderId === userId ? item.Sender : item.Receiver
+    return participant?.userId === userId && (participant.displayName || participant.Profile || participant.username)
+  })
+  const messagePeer = message?.senderId === userId ? message.Sender : message?.Receiver
+  const acceptedPeer = connectionPeer?.userId === userId ? connectionPeer : undefined
 
-  const chatPeer = chats.find((chat) => chat.user.userId === userId)?.user
-  if (chatPeer) return { ...chatPeer, userId }
+  if (!messagePeer && !chatPeer && !acceptedPeer) return undefined
+  return {
+    userId,
+    displayName: acceptedPeer?.displayName ?? chatPeer?.displayName ?? messagePeer?.displayName,
+    username: acceptedPeer?.username ?? chatPeer?.username ?? messagePeer?.username,
+    distance: acceptedPeer?.distance ?? chatPeer?.distance ?? messagePeer?.distance,
+    Profile: acceptedPeer?.Profile ?? chatPeer?.Profile ?? messagePeer?.Profile,
+  }
 }

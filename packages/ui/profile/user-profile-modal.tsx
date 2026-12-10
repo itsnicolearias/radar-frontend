@@ -127,19 +127,20 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   <span>{name[0].toUpperCase()}</span>
                 )}
               </div>
-              <div className="flex items-center gap-2 text-white/90">
+              {user.distance != null && <div className="flex items-center gap-2 text-white/90">
                 <MapPin className="w-4 h-4 text-[#1DE3F2]" />
                 <span>{distanceText}</span>
-              </div>
+              </div>}
             </div>
           </div>
 
           <div className="p-6 space-y-6">
             <div>
               <h2 className="text-white font-bold text-2xl">
-                {profile?.showAge && profile.age ? `${name}, ${profile.age}` : name}
+                {profile?.showAge === true && profile.age != null ? `${name}, ${profile.age}` : name}
               </h2>
-              {profile?.showLocation && (
+              {user.username && <p className="mt-1 text-sm text-[#1DE3F2]">@{user.username}</p>}
+              {profile?.showLocation && profile.province && (
                 <p className="text-[#1DE3F2] flex items-center gap-1 mt-1">
                   <MapPin className="w-4 h-4" />
                   {profile.province || t.near}
