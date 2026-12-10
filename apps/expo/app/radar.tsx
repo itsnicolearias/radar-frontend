@@ -120,7 +120,7 @@ export default function RadarScreen() {
   const motionEnabled = useRadarMotionEnabled(focused)
   const claimDetection = useRadarDetections()
   const { user, token, isVisible, toggleVisibility } = useAuthStore()
-  const { pending: emailPending, required: emailRequired, refresh: refreshEmail, resend, isResending } = useEmailVerification()
+  const { pending: emailPending, required: emailRequired, refresh: refreshEmail, resend, resendStatus } = useEmailVerification()
   const { setReplyingToSignal } = useChatStore()
   const {
     nearbyUsers,
@@ -686,11 +686,10 @@ export default function RadarScreen() {
             onClose={() => setShowWelcomeModal(false)}
             userDisplayName={user?.displayName}
             emailVerificationRequired={emailRequired}
-            onResend={() => void resend({
-              success: "Enviamos un nuevo enlace de verificación a tu correo.",
-              error: "No pudimos reenviar el correo. Vuelve a intentarlo en unos minutos.",
-            })}
-            isResending={isResending}
+            onResend={() => void resend()}
+            isResending={resendStatus === "sending"}
+            resendMessage={resendStatus === "success" ? "Enviamos un nuevo enlace de verificación a tu correo."
+              : resendStatus === "error" ? "No pudimos reenviar el correo. Vuelve a intentarlo en unos minutos." : undefined}
           />
         )}
       </DialogPresence>

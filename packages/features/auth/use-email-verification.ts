@@ -1,13 +1,12 @@
 import { useCallback, useRef, useState } from "react"
 import { authService, profileService } from "@radar/api"
-import { showFeedback } from "../notifications/use-feedback-store"
 import { useAuthStore } from "./use-auth-store"
 
 export function useEmailVerification() {
   const user = useAuthStore((state) => state.user)
   const token = useAuthStore((state) => state.token)
   const pending = Boolean(user?.email && user.isVerified === false)
-  const [resendingToken, setResendingToken] = useState<string | null>(null)
+  const [delivery, setDelivery] = useState<{ token: string; status: "sending" | "success" | "error" } | null>(null)
   const refreshToken = useRef<string | null>(null)
   const resendToken = useRef<string | null>(null)
 
@@ -40,22 +39,19 @@ export function useEmailVerification() {
     }
   }, [pending, token])
 
-  const resend = async (messages: { success: string; error: string }) => {
+  const resend = async () => {
     if (!pending || !user?.email || !token || resendToken.current === token) return
 
     resendToken.current = token
-    setResendingToken(token)
+    setDelivery({ token, status: "sending" })
     try {
       await authService.resendVerificationEmail(user.email)
-      if (useAuthStore.getState().token === token) showFeedback(messages.success, "success")
+      if (useAuthStore.getState().token === token) setDelivery({ token, status: "success" })
     } catch {
-      if (useAuthStore.getState().token === token) showFeedback(messages.error, "error")
+      if (useAuthStore.getState().token === token) setDelivery({ token, status: "error" })
       void refresh()
     } finally {
-      if (resendToken.current === token) {
-        resendToken.current = null
-        setResendingToken(null)
-      }
+      if (resendToken.current === token) resendToken.current = null
     }
   }
 
@@ -64,6 +60,6 @@ export function useEmailVerification() {
     required: user?.emailVerificationRequired !== false,
     refresh,
     resend,
-    isResending: token !== null && resendingToken === token,
+    resendStatus: delivery?.token === token ? delivery.status : null,
   }
 }

@@ -11,6 +11,7 @@ interface WelcomeModalNativeProps {
   emailVerificationRequired: boolean
   onResend: () => void
   isResending: boolean
+  resendMessage?: string
 }
 
 export const WelcomeModalNative: React.FC<WelcomeModalNativeProps> = ({
@@ -20,6 +21,7 @@ export const WelcomeModalNative: React.FC<WelcomeModalNativeProps> = ({
   emailVerificationRequired,
   onResend,
   isResending,
+  resendMessage,
 }) => {
   if (!isOpen) return null
 
@@ -56,6 +58,11 @@ export const WelcomeModalNative: React.FC<WelcomeModalNativeProps> = ({
                           Reenviar correo de verificación
                         </Text>
                       </TouchableOpacity>
+                      {resendMessage && (
+                        <Text accessibilityLiveRegion="polite" accessibilityRole="alert" style={styles.resendMessage}>
+                          {resendMessage}
+                        </Text>
+                      )}
                     </View>
                   </View>
 
@@ -182,6 +189,10 @@ const styles = StyleSheet.create({
   },
   resendDisabled: {
     opacity: 0.5,
+  },
+  resendMessage: {
+    marginTop: 8,
+    color: "#C5C5C5",
   },
   button: {
     width: "100%",

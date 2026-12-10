@@ -115,7 +115,7 @@ export default function RadarPage() {
   const router = useRouter()
   const locale = useLocale()
   const { user, token, isVisible, toggleVisibility } = useAuthStore()
-  const { pending: emailPending, required: emailRequired, refresh: refreshEmail, resend, isResending } = useEmailVerification()
+  const { pending: emailPending, required: emailRequired, refresh: refreshEmail, resend, resendStatus } = useEmailVerification()
   const {
     nearbyUsers,
     nearbyEvents,
@@ -740,8 +740,10 @@ export default function RadarPage() {
             isOpen={showWelcomeModal}
             onClose={() => setShowWelcomeModal(false)}
             userDisplayName={user?.displayName}
-            onResend={() => void resend({ success: t("welcome.resendSuccess"), error: t("welcome.resendError") })}
-            isResending={isResending}
+            onResend={() => void resend()}
+            isResending={resendStatus === "sending"}
+            resendMessage={resendStatus === "success" ? t("welcome.resendSuccess")
+              : resendStatus === "error" ? t("welcome.resendError") : undefined}
             labels={{
               title: t("welcome.title"),
               emailTitle: t("welcome.emailTitle"),

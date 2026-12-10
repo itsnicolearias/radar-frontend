@@ -29,6 +29,7 @@ interface WelcomeModalProps {
   userDisplayName?: string | null
   onResend: () => void
   isResending: boolean
+  resendMessage?: string
   labels?: {
     title: string
     emailTitle: string
@@ -46,6 +47,7 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
   userDisplayName,
   onResend,
   isResending,
+  resendMessage,
   labels,
 }) => {
   const present = useIsPresent()
@@ -105,6 +107,7 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
                       className="mt-3 text-sm font-semibold text-[#00FFB3] underline disabled:opacity-50">
                       {copy.resendEmail}
                     </button>
+                    {resendMessage && <p role="status" className="mt-2 text-sm text-[#C5C5C5]">{resendMessage}</p>}
                   </div>
               </div>
 
