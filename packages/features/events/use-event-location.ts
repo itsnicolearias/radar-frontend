@@ -4,22 +4,22 @@ import type { EventLocationWrite, EventPlace, GeocodedPlace, IEventResponse } fr
 import type { Coordinates } from "./event-location"
 
 type LookupError = "noMatches" | "ambiguousPlaces" | "searchFailed" | "currentFailed" | "invalidSearch"
-  | "invalidCoordinates" | "manualFieldsRequired" | "invalidTimezone" | "reverseFailed" | "pinChanged"
+  | "reverseFailed" | "pinChanged"
   | "placeUnavailable" | "placeRateLimited"
 
 export function useEventLocation(event?: IEventResponse) {
   const [address, setAddress] = useState(event?.location ?? "")
   const [city, setCity] = useState(event?.city ?? "")
   const [province, setProvince] = useState(event?.province ?? "")
-  const [countryCode, setCountryCode] = useState(event?.countryCode ?? "AR")
-  const [timezone, setTimezone] = useState(event?.timezone ?? "")
-  const [venueName, setVenueName] = useState(event?.venueName ?? "")
+  const [venue, setVenue] = useState<{ entered: string; suggested?: string }>({ entered: event?.venueName ?? "" })
+  const venueName = venue.suggested ?? venue.entered
   const [changed, setChanged] = useState(false)
   const [candidate, setCandidate] = useState<EventPlace | null>(null)
-  const [confirmed, setConfirmed] = useState<EventPlace | null>(() => {
+  const [originalPlace] = useState<EventPlace | null>(() => {
     const pin = eventCoordinates.safeParse(event)
     return event?.location && pin.success ? { ...event, ...pin.data, location: event.location } : null
   })
+  const [confirmed, setConfirmed] = useState(originalPlace)
   const [matches, setMatches] = useState<GeocodedPlace[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<LookupError>()
@@ -35,28 +35,21 @@ export function useEventLocation(event?: IEventResponse) {
     setBusy(false)
   }
 
-  function change(field: "address" | "city" | "province" | "countryCode" | "timezone" | "venueName", value: string) {
-    const values = { address, city, province, countryCode, timezone, venueName }
+  function change(field: "address" | "city" | "province" | "venueName", value: string) {
+    const values = { address, city, province, venueName }
     if (value === values[field]) return
-    const setters = { address: setAddress, city: setCity, province: setProvince, countryCode: setCountryCode, timezone: setTimezone, venueName: setVenueName }
+    if (field === "venueName") {
+      setVenue({ entered: value })
+      return
+    }
+    const setters = { address: setAddress, city: setCity, province: setProvince }
     setters[field](value)
-    if (field === "venueName") return
 
     cancelLookup()
     setError(undefined)
-    if (field === "timezone") {
-      if (confirmed && confirmed.locationSource !== "geocoded") {
-        setCandidate({ ...confirmed, locationSource: "manual" })
-        setConfirmed(null)
-        setChanged(true)
-      }
-      return
-    }
-
     setMatches([])
     setConfirmed(null)
     setChanged(true)
-    if (candidate?.locationSource === "manual") return
     setCandidate(null)
     setSuggest(true)
   }
@@ -68,39 +61,18 @@ export function useEventLocation(event?: IEventResponse) {
     setAddress(place.location)
     setCity(place.city)
     setProvince(place.province)
-    setCountryCode(place.countryCode)
-    setTimezone(place.timezone)
-    if (message !== "pinChanged") setVenueName(place.venueName ?? "")
+    if (message !== "pinChanged") {
+      setVenue((current) => ({ ...current, suggested: place.venueName ?? "" }))
+    }
     setChanged(true)
     setConfirmed(null)
     setCandidate({ ...place, locationSource: "geocoded" })
     setError(message)
   }
 
-  function showManualPin(pin: Coordinates) {
-    cancelLookup()
-    setSuggest(false)
-    setMatches([])
-    setChanged(true)
-    setConfirmed(null)
-    setCandidate({ ...pin, location: address.trim(), locationSource: "manual" })
-    setError(undefined)
-  }
-
   function confirm() {
     if (!candidate || busy) return
-    if (candidate.locationSource === "manual") {
-      const result = manualLocationSchema.safeParse({
-        ...candidate, location: address, city, province, countryCode: countryCode.trim().toUpperCase(), timezone, locationConfirmed: true,
-      })
-      if (!result.success) {
-        setError(result.error.issues.some(({ path }) => path[0] === "timezone") ? "invalidTimezone" : "manualFieldsRequired")
-        return
-      }
-      setConfirmed(result.data)
-    } else {
-      setConfirmed(candidate)
-    }
+    setConfirmed(candidate)
     setCandidate(null)
     setError(undefined)
   }
@@ -148,7 +120,7 @@ export function useEventLocation(event?: IEventResponse) {
 
   useEffect(() => {
     if (!suggest || address.trim().length < 3) return
-    const params = placeSearchSchema.safeParse({ address, city, province, countryCode: countryCode.trim().toUpperCase() || undefined })
+    const params = placeSearchSchema.safeParse({ address, city, province })
     if (!params.success) return
     const key = JSON.stringify(params.data)
     const timer = setTimeout(() => {
@@ -163,11 +135,11 @@ export function useEventLocation(event?: IEventResponse) {
       }, "searchFailed")
     }, 450)
     return () => clearTimeout(timer)
-  }, [suggest, address, city, province, countryCode])
+  }, [suggest, address, city, province])
 
   function search() {
     setSuggest(false)
-    const params = placeSearchSchema.safeParse({ address, city, province, countryCode: countryCode.trim().toUpperCase() || undefined })
+    const params = placeSearchSchema.safeParse({ address, city, province })
     if (!params.success) {
       setError("invalidSearch")
       return
@@ -176,37 +148,59 @@ export function useEventLocation(event?: IEventResponse) {
     void lookup((signal) => placeService.search(params.data, signal), showMatches, "searchFailed")
   }
 
-  function previewManual(latitude: string, longitude: string) {
-    const parse = (value: string) => /^-?\d*(?:[.,]\d+)?$/.test(value.trim()) && value.trim()
-      ? Number(value.replace(",", ".")) : NaN
-    const pin = eventCoordinates.safeParse({ latitude: parse(latitude), longitude: parse(longitude) })
-    if (!pin.success) {
-      setError("invalidCoordinates")
-      return
-    }
-    showManualPin(pin.data)
+  function keepOriginalLocation() {
+    if (!event) return
+    cancelLookup()
+    setSuggest(false)
+    setMatches([])
+    setAddress(event.location ?? "")
+    setCity(event.city ?? "")
+    setProvince(event.province ?? "")
+    setVenue(({ entered }) => ({ entered }))
+    setConfirmed(originalPlace)
+    setCandidate(null)
+    setChanged(false)
+    setError(undefined)
   }
 
   function useCurrentLocation(readCoordinates: () => Promise<Coordinates>) {
     setSuggest(false)
-    void lookup(async () => eventCoordinates.parse(await readCoordinates()), showManualPin, "currentFailed", false)
-  }
-
-  function reverse() {
-    if (!candidate || candidate.locationSource !== "manual") return
-    void lookup((signal) => placeService.reverse(candidate, signal), ({ latitude, longitude, suggestion }) => {
-      if (!suggestion) {
+    void lookup(async (signal) => {
+      const pin = eventCoordinates.parse(await readCoordinates())
+      if (signal.aborted) return
+      try {
+        return await placeService.reverse(pin, signal)
+      } catch (error) {
+        if (placeErrorStatus(error) === 429) throw error
+        return { ...pin, suggestion: null }
+      }
+    }, (result) => {
+      if (!result?.suggestion) {
         setError("reverseFailed")
         return
       }
+      const { suggestion, latitude, longitude } = result
       setAddress(suggestion.location)
       setCity(suggestion.city)
       setProvince(suggestion.province)
-      setCountryCode(suggestion.countryCode)
-      setTimezone(suggestion.timezone)
-      if (!venueName.trim() && suggestion.venueName) setVenueName(suggestion.venueName)
-      setCandidate({ ...candidate, latitude, longitude })
-    }, "reverseFailed")
+      setVenue((current) => {
+        if ((current.suggested ?? current.entered).trim() || !suggestion.venueName) return current
+        return { ...current, suggested: suggestion.venueName }
+      })
+      setMatches([])
+      setChanged(true)
+      setConfirmed(null)
+      setCandidate({
+        locationSource: "manual",
+        location: suggestion.location,
+        city: suggestion.city,
+        province: suggestion.province,
+        countryCode: suggestion.countryCode,
+        timezone: suggestion.timezone,
+        latitude,
+        longitude,
+      })
+    }, "currentFailed")
   }
 
   function recoverPlace(status: number) {
@@ -225,12 +219,12 @@ export function useEventLocation(event?: IEventResponse) {
 
   function locationPayload(): EventLocationWrite | undefined {
     if (!confirmed) return
-    const { latitude, longitude, placeId, location: locationText } = confirmed
+    const { latitude, longitude, placeId } = confirmed
     if (confirmed.locationSource === "geocoded" && placeId) {
       return { locationSource: "geocoded", locationConfirmed: true, placeId, confirmedCoordinates: { latitude, longitude } }
     }
     const result = manualLocationSchema.safeParse({
-      latitude, longitude, location: locationText, city, province, countryCode: countryCode.trim().toUpperCase(), timezone,
+      ...confirmed,
       locationSource: "manual", locationConfirmed: true,
     })
     return result.success ? result.data : undefined
@@ -246,8 +240,9 @@ export function useEventLocation(event?: IEventResponse) {
   }
 
   return {
-    registerRateLimit, canWriteLocation, address, city, province, countryCode, timezone, venueName, changed, change, candidate, confirmed,
-    matches, busy, error, search, select, confirm, previewManual, useCurrentLocation, reverse, recoverPlace, locationPayload,
+    registerRateLimit, canWriteLocation, address, city, province, venueName, changed, change, candidate, confirmed,
+    matches, busy, error, search, select, confirm, useCurrentLocation, recoverPlace, locationPayload,
+    keepOriginalLocation: event && changed ? keepOriginalLocation : undefined,
   }
 }
 

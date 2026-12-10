@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { registerHooks } from "node:module"
 import { test } from "node:test"
-import { canManageEvent } from "../../features/events/event-source.ts"
+import { canEditOwnEvent, canManageEvent } from "../../features/events/event-source.ts"
 
 const hooks = registerHooks({
   resolve(specifier, context, next) {
@@ -61,6 +61,14 @@ test("source and ticket URLs require absolute HTTPS with no credentials", () => 
   assert.equal(result.imageUrl, "https://example.com/cartel.png")
 })
 
+test("events returned by the API with sourceType user are editable by their owner", () => {
+  const event = { userId: "owner", sourceType: "user" }
+  assert.equal(canEditOwnEvent(event, "owner"), true)
+  assert.equal(canEditOwnEvent(event, "other"), false)
+  assert.equal(canEditOwnEvent({ ...event, canEdit: false }, "owner"), false)
+  assert.equal(eventPresentation(event).badge, "Comunitario")
+})
+
 test("legacy owners retain permissions and imports require an explicit permission for each action", () => {
   const community = { userId: "owner" }
   const imported = { ...community, sourceType: "external", canEdit: true }
@@ -69,6 +77,8 @@ test("legacy owners retain permissions and imports require an explicit permissio
   assert.equal(canManageEvent({ ...community, canDelete: false }, "owner", "canDelete"), false)
   assert.equal(canManageEvent({ ...community, sourceName: "Cartelera" }, "owner", "canDelete"), false)
   assert.equal(canManageEvent(imported, "moderator", "canEdit"), true)
+  assert.equal(canEditOwnEvent(imported, "moderator"), false)
+  assert.equal(canEditOwnEvent(imported, "owner"), true)
   assert.equal(canManageEvent(imported, "owner", "canDelete"), false)
   assert.equal(canManageEvent(imported, undefined, "canEdit"), false)
 })

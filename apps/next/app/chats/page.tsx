@@ -420,20 +420,11 @@ export default function ChatsPage() {
               setSelectedUser(null);
               router.push(`/chats/${selectedUser.userId}`);
             }}
-            isUserConnected={() => connections.some((c) => c.receiverId === selectedUser.userId || c.senderId === selectedUser.userId)}
             sendConnection={async () => {
               try {
                 await connectionService.createConnection(selectedUser.userId);
               } catch (error) {
                 console.error("[chats] Error sending connection:", error);
-              }
-            }}
-            deleteConnection={async () => {
-              try {
-                const connection = connections.find((c) => c.senderId === selectedUser.userId || c.receiverId === selectedUser.userId);
-                if (connection) await connectionService.deleteConnection(connection.connectionId);
-              } catch (error) {
-                console.error("[chats] Error deleting connection:", error);
               }
             }}
             isConnectionPending={() => isConnectionPending(selectedUser.userId)}
@@ -447,6 +438,7 @@ export default function ChatsPage() {
               about: profileT("about"),
               message: profileT("message"),
               removeFriend: profileT("removeFriend"),
+              removeFriendError: profileT("removeFriendError"),
               pending: profileT("pending"),
               sendRequest: profileT("sendRequest"),
             }}

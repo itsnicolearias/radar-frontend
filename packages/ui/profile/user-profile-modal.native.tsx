@@ -4,6 +4,8 @@ import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Image } from "rea
 import { X, MessageCircle, MapPin, Heart, HeartOff, Clock } from "lucide-react-native"
 import { LinearGradient } from "expo-linear-gradient"
 import Animated, { useAnimatedStyle, withSpring, useSharedValue } from "react-native-reanimated"
+import { useFriendRemoval } from "@radar/features/connection/use-friend-removal"
+import { useAuthStore } from "@radar/features/auth/use-auth-store"
 import type { IUserProfilePreview } from "@radar/types"
 import { useConnectionStore } from "@radar/features"
 import { formatDistance } from "../../../lib/utils/format-distance"
@@ -12,9 +14,7 @@ interface UserProfileModalNativeProps {
   user: IUserProfilePreview
   onClose: () => void
   onMessage: () => void
-  isUserConnected: () => boolean
   sendConnection: () => void
-  deleteConnection: () => void
   isConnectionPending: () => boolean
 }
 
@@ -22,18 +22,17 @@ export const UserProfileModalNative: React.FC<UserProfileModalNativeProps> = ({
   user,
   onClose,
   onMessage,
-  isUserConnected,
   sendConnection,
-  deleteConnection,
   isConnectionPending,
 }) => {
   const scale = useSharedValue(1)
-  const { getLocalConnectionState, setLocalConnectionState, removeConnection } = useConnectionStore()
+  const { getLocalConnectionState, setLocalConnectionState } = useConnectionStore()
 
   const profile = user.Profile
   const name = user.displayName?.trim() || "Usuario"
   const localState = getLocalConnectionState(user.userId)
-  const connectionMade = localState === "connected" || isUserConnected()
+  const viewerId = useAuthStore((state) => state.user?.userId)
+  const { connected, removing, removalFailed, removeFriend } = useFriendRemoval(user.userId)
   const isPending = localState === "pending" || isConnectionPending()
 
   const animatedStyle = useAnimatedStyle(() => ({
@@ -48,11 +47,6 @@ export const UserProfileModalNative: React.FC<UserProfileModalNativeProps> = ({
     sendConnection()
   }
 
-  const handleDeleteConnection = () => {
-    setLocalConnectionState(user.userId, null)
-    deleteConnection()
-    //removeConnection(user.userId)
-  }
   return (
     <FeedbackDialog onClose={onClose} overlayStyle={styles.overlay} panelStyle={styles.modal}>
           <LinearGradient
@@ -115,25 +109,24 @@ export const UserProfileModalNative: React.FC<UserProfileModalNativeProps> = ({
               </View>
             )}
 
-            {connectionMade ? (
-              <>
-                <TouchableOpacity style={styles.messageButton} onPress={onMessage}>
-                  <LinearGradient
-                    colors={["#00FFB3", "#1DE3F2"]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
-                    style={styles.messageButtonGradient}
-                  >
-                    <MessageCircle color="#000000" size={20} />
-                    <Text style={styles.messageButtonText}>Enviar mensaje</Text>
-                  </LinearGradient>
-                </TouchableOpacity>
-
-                <TouchableOpacity style={styles.deleteButton} onPress={handleDeleteConnection}>
-                  <HeartOff color="#FF005C" size={20} />
-                  <Text style={styles.deleteButtonText}>Eliminar amigo</Text>
-                </TouchableOpacity>
-              </>
+            {viewerId && viewerId !== user.userId && (
+              <TouchableOpacity accessibilityRole="button" style={styles.messageButton} onPress={onMessage}>
+                <LinearGradient
+                  colors={["#00FFB3", "#1DE3F2"]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={styles.messageButtonGradient}
+                >
+                  <MessageCircle color="#000000" size={20} />
+                  <Text style={styles.messageButtonText}>Enviar mensaje</Text>
+                </LinearGradient>
+              </TouchableOpacity>
+            )}
+            {connected ? (
+              <TouchableOpacity accessibilityRole="button" style={styles.deleteButton} onPress={removeFriend} disabled={removing}>
+                <HeartOff color="#FF005C" size={20} />
+                <Text style={styles.deleteButtonText}>Eliminar amigo</Text>
+              </TouchableOpacity>
             ) : isPending ? (
               <View style={styles.pendingButton}>
                 <Clock color="#EAB308" size={20} />
@@ -146,6 +139,9 @@ export const UserProfileModalNative: React.FC<UserProfileModalNativeProps> = ({
                   <Text style={styles.sendRequestText}>Enviar solicitud</Text>
                 </TouchableOpacity>
               </Animated.View>
+            )}
+            {removalFailed && (
+              <Text accessibilityRole="alert" style={styles.deleteButtonText}>No se pudo eliminar al amigo. Volvé a intentarlo.</Text>
             )}
           </ScrollView>
     </FeedbackDialog>

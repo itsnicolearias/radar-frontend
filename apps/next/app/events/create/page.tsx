@@ -84,14 +84,17 @@ function EventForm({ event, labels, onSaved }: {
 
 function EventEditorScreen({ labels, eventsPath }: { labels: EventEditorMessages; eventsPath: string }) {
   const router = useRouter()
-  const eventId = useSearchParams().get("eventId") ?? undefined
+  const params = useSearchParams()
+  const eventId = params.get("eventId") ?? undefined
+  const returnPath = eventId && params.get("fromDetail") === "1"
+    ? `${eventsPath}?detail=${encodeURIComponent(eventId)}` : eventsPath
   const { event, loading } = useEventForEdit(eventId)
 
   return (
     <main className="min-h-screen bg-[#0E2A3E] pb-8 text-white">
       <header className="border-b border-[#00FFB3]/20 px-4 pb-4 pt-10 sm:px-6">
         <div className="mx-auto flex max-w-3xl items-center gap-3">
-          <button type="button" aria-label={labels.back} onClick={() => router.replace(eventsPath)} className="rounded-full p-2 hover:bg-white/10">
+          <button type="button" aria-label={labels.back} onClick={() => router.replace(returnPath)} className="rounded-full p-2 hover:bg-white/10">
             <ArrowLeft className="h-6 w-6" />
           </button>
           <h1 className="text-2xl font-bold">{eventId ? labels.edit : labels.create}</h1>
@@ -99,7 +102,7 @@ function EventEditorScreen({ labels, eventsPath }: { labels: EventEditorMessages
       </header>
       {loading ? <p role="status" className="mx-auto max-w-3xl p-6">{labels.loading}</p>
         : eventId && !event ? <p role="alert" className="mx-auto max-w-3xl p-6">{labels.unavailable}</p>
-        : <EventForm key={eventId ?? "create"} event={event} labels={labels} onSaved={() => router.replace(eventsPath)} />}
+        : <EventForm key={eventId ?? "create"} event={event} labels={labels} onSaved={() => router.replace(returnPath)} />}
     </main>
   )
 }

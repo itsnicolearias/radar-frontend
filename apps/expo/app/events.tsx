@@ -7,14 +7,14 @@ import { showFeedback } from "@radar/features/notifications/use-feedback-store"
 import { DialogPresence } from "@radar/ui/feedback/dialog.native"
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, ActivityIndicator } from "react-native"
 import { useCallback, useState } from "react"
-import { useFocusEffect, useRouter } from "expo-router"
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router"
 import { eventListCategories, useEventsList, useEventsStore, useAuthStore } from "@radar/features"
 import { eventService } from "@radar/api"
 import { PlaceAttribution } from "../components/events/location-picker"
 import { BottomNavNative } from "../../../packages/ui/navigation/bottom-nav.native"
 import { Edit, Trash2 } from "lucide-react-native"
 import type { IEventResponse } from "@radar/types"
-import { canManageEvent } from "../../../packages/features/events/event-source"
+import { canEditOwnEvent, canManageEvent } from "../../../packages/features/events/event-source"
 import { EventDetailModal } from "../../../packages/ui/events/event-detail-modal.native"
 import { EventMedia, EventMetadata, EventSourceBadge } from "../../../packages/ui/events/event-metadata.native"
 import { eventPresentation } from "../../../packages/ui/events/event-presentation"
@@ -36,8 +36,15 @@ export default function EventsScreen() {
   } = useEventsList(isFocused)
   const { removeEvent } = useEventsStore()
   const { user } = useAuthStore()
-  const [selectedEventId, setSelectedEventId] = useState<string | null>(null)
-  const selectedEvent = events.find((event) => event.eventId === selectedEventId)
+  const detailId = useLocalSearchParams<{ detail?: string }>().detail
+  const [selection, setSelection] = useState<string | null | undefined>(undefined)
+  const selectedEventId = detailId ?? selection
+  const ownedEvent = useEventsStore((state) => state.myEvents.find((event) => event.eventId === selectedEventId))
+  const selectedEvent = events.find((event) => event.eventId === selectedEventId) ?? ownedEvent
+  const closeDetails = () => {
+    setSelection(null)
+    if (detailId) router.setParams({ detail: undefined })
+  }
 
   const { changeInterest, pending, claimInterest, interestCue } = useEventInterest(() => {
     showFeedback("No se pudo actualizar tu interés", "error")
@@ -141,7 +148,7 @@ export default function EventsScreen() {
         )}
         {events.map((event) => {
           const isInterested = event.InterestedUsers?.some((u) => u.userId === user?.userId)
-          const canEdit = canManageEvent(event, user?.userId, "canEdit")
+          const canEdit = canEditOwnEvent(event, user?.userId)
           const canDelete = canManageEvent(event, user?.userId, "canDelete")
           const { badge, fields, imageUrl } = eventPresentation(event)
           const distance = formatEventDistance(event.distance, "es-AR")
@@ -151,7 +158,7 @@ export default function EventsScreen() {
           return (
             <View key={event.eventId} style={styles.eventCardWrapper}>
               <View style={styles.eventCard}>
-                <EventCardPress label={event.title} onPress={() => setSelectedEventId(event.eventId)}>
+                <EventCardPress label={event.title} onPress={() => setSelection(event.eventId)}>
                   <EventMedia title={event.title} url={imageUrl} />
                   <View style={styles.eventHeading}>
                     <EventSourceBadge label={badge} />
@@ -236,7 +243,11 @@ export default function EventsScreen() {
         {selectedEvent && (
           <EventDetailModal
             event={selectedEvent}
-            onClose={() => setSelectedEventId(null)}
+            onEdit={(eventId) => {
+              closeDetails()
+              router.push({ pathname: "/events/create", params: { eventId, fromDetail: "1" } })
+            }}
+            onClose={closeDetails}
             inProgress={isRadarEventInProgress(selectedEvent, now)}
           />
         )}

@@ -1,5 +1,7 @@
 "use client";
 
+import { useFriendRemoval } from "@radar/features/connection/use-friend-removal"
+import { useAuthStore } from "@radar/features/auth/use-auth-store"
 import type { IUserProfilePreview } from "@radar/types";
 import { motion, useIsPresent } from "framer-motion";
 import { X, MapPin, MessageCircle, Heart, HeartOff, Clock } from "lucide-react";
@@ -28,9 +30,7 @@ interface UserProfileModalProps {
   user: IUserProfilePreview;
   onClose: () => void;
   onMessage: () => void;
-  isUserConnected: () => boolean;
   sendConnection: () => void;
-  deleteConnection: () => void;
   isConnectionPending: () => boolean;
   labels?: {
     near: string;
@@ -42,6 +42,7 @@ interface UserProfileModalProps {
     about: string;
     message: string;
     removeFriend: string;
+    removeFriendError?: string;
     pending: string;
     sendRequest: string;
   };
@@ -51,9 +52,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   user,
   onClose,
   onMessage,
-  isUserConnected,
   sendConnection,
-  deleteConnection,
   isConnectionPending,
   labels,
 }) => {
@@ -84,7 +83,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const profile = user.Profile;
   const name = user.displayName?.trim() || (labels?.unnamed ?? "Usuario");
   const localState = getLocalConnectionState(user.userId);
-  const connectionMade = localState === "connected" || isUserConnected();
+  const viewerId = useAuthStore((state) => state.user?.userId)
+  const { connected, removing, removalFailed, removeFriend } = useFriendRemoval(user.userId);
   const isPending = localState === "pending" || isConnectionPending();
 
   const handleSendConnection = () => {
@@ -94,10 +94,6 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     setTimeout(() => setIsAnimating(false), 600);
   };
 
-  const handleDeleteConnection = () => {
-    setLocalConnectionState(user.userId, null);
-    deleteConnection();
-  };
 
   useEffect(() => {
     if (!present) return
@@ -171,24 +167,25 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
               </div>
             )}
 
-            <div className="flex gap-3 pt-4">
-              {connectionMade ? (
-                <>
-                  <button
-                    onClick={onMessage}
-                    className="flex-1 h-14 rounded-full bg-gradient-to-r from-[#00FFB3] to-[#1DE3F2] text-black font-semibold hover:shadow-lg transition-all duration-300 shadow-[#00FFB3]/30 flex items-center justify-center gap-2"
-                  >
-                    <MessageCircle className="w-5 h-5" />
-                    {t.message}
-                  </button>
-                  <button
-                    className="h-14 px-6 rounded-full border border-[#FF005C]/30 flex items-center justify-center gap-2 hover:bg-[#FF005C]/10 transition-colors bg-[#1A1A1A] text-[#FF005C] font-medium"
-                    onClick={handleDeleteConnection}
-                  >
-                    <HeartOff className="w-5 h-5" />
-                    {t.removeFriend}
-                  </button>
-                </>
+            <div className="flex flex-wrap gap-3 pt-4">
+              {viewerId && viewerId !== user.userId && (
+                <button
+                  onClick={onMessage}
+                  className="flex-1 h-14 rounded-full bg-gradient-to-r from-[#00FFB3] to-[#1DE3F2] text-black font-semibold hover:shadow-lg transition-all duration-300 shadow-[#00FFB3]/30 flex items-center justify-center gap-2"
+                >
+                  <MessageCircle className="w-5 h-5" />
+                  {t.message}
+                </button>
+              )}
+              {connected ? (
+                <button
+                  className="h-14 px-6 rounded-full border border-[#FF005C]/30 flex items-center justify-center gap-2 hover:bg-[#FF005C]/10 transition-colors bg-[#1A1A1A] text-[#FF005C] font-medium"
+                  onClick={removeFriend}
+                  disabled={removing}
+                >
+                  <HeartOff className="w-5 h-5" />
+                  {t.removeFriend}
+                </button>
               ) : isPending ? (
                 <button
                   className="flex-1 h-14 rounded-full border border-yellow-500/30 flex items-center justify-center gap-2 bg-yellow-500/10 text-yellow-500 font-medium cursor-not-allowed"
@@ -209,6 +206,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 </motion.button>
               )}
             </div>
+            {removalFailed && <p role="alert" className="mt-2 text-sm text-red-300">{labels?.removeFriendError ?? "No se pudo eliminar al amigo. Volvé a intentarlo."}</p>}
           </div>
       </FeedbackDialog>
     </ModalPortal>

@@ -73,11 +73,11 @@ function EventForm({ event, labels, locale, onSaved }: {
 
 export default function CreateEventScreen() {
   const router = useRouter()
-  const { eventId } = useLocalSearchParams<{ eventId?: string }>()
+  const { eventId, fromDetail } = useLocalSearchParams<{ eventId?: string; fromDetail?: string }>()
   const { event, loading } = useEventForEdit(eventId)
   const locale = Intl.DateTimeFormat().resolvedOptions().locale
   const labels = eventEditorMessages(locale)
-  const goToEvents = () => router.replace("/events")
+  const goToEvents = () => router.dismissTo({ pathname: "/events", params: eventId && fromDetail === "1" ? { detail: eventId } : {} })
 
   return (
     <View style={styles.container}>

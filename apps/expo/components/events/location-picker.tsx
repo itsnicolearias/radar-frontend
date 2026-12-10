@@ -34,9 +34,6 @@ function LocationMap({ point, labels, disabled, onConfirm }: {
           <View style={styles.pin}><View style={styles.pinDot} /></View>
         </View>
       </View>
-      <View style={styles.actions}>
-        <Text style={styles.caption}>{point.latitude.toFixed(5)}, {point.longitude.toFixed(5)}</Text>
-      </View>
       {status === "loading" && <ActivityIndicator color="#00FFB3" />}
       {status === "failed" && (
         <View style={styles.actions}>
@@ -83,14 +80,11 @@ export function LocationPicker({ location, labels, disabled, error }: {
   disabled: boolean
   error?: string
 }) {
-  const [manual, setManual] = useState(false)
-  const [latitude, setLatitude] = useState("")
-  const [longitude, setLongitude] = useState("")
   const point = location.candidate ?? location.confirmed
 
   return (
     <View style={styles.group}>
-      {(["address", "city", "province", "countryCode", "venueName"] as const).map((field) => (
+      {(["address", "city", "province", "venueName"] as const).map((field) => (
         <View key={field} style={styles.group}>
           <Text style={styles.label}>{labels[field]}</Text>
           <TextInput
@@ -109,6 +103,9 @@ export function LocationPicker({ location, labels, disabled, error }: {
       <View style={styles.actions}>
         <Action text={labels.search} disabled={disabled || location.busy} onPress={location.search} />
         <Action text={labels.currentLocation} disabled={disabled || location.busy} onPress={() => location.useCurrentLocation(readDeviceCoordinates)} />
+        {location.keepOriginalLocation && (
+          <Action text={labels.keepOriginalLocation} disabled={disabled} onPress={location.keepOriginalLocation} />
+        )}
       </View>
       {location.busy && <Text accessibilityLiveRegion="polite" style={styles.label}>{labels.lookingUp}</Text>}
       {location.error && <Text accessibilityRole="alert" style={styles.error}>{labels[location.error]}</Text>}
@@ -125,26 +122,6 @@ export function LocationPicker({ location, labels, disabled, error }: {
       ))}
       <PlaceAttribution />
       {point?.precision === "approximate" && <Text style={styles.caption}>{labels.approximate}</Text>}
-      {(location.candidate?.locationSource === "manual" || location.confirmed?.locationSource === "manual") && (
-        <View style={styles.group}>
-          <Text style={styles.label}>{labels.timezone}</Text>
-          <TextInput accessibilityLabel={labels.timezone} value={location.timezone} editable={!disabled}
-            onChangeText={(value) => location.change("timezone", value)} placeholder="America/Argentina/Buenos_Aires"
-            placeholderTextColor="#99A9B6" style={styles.input} />
-        </View>
-      )}
-      {location.candidate?.locationSource === "manual" &&
-        <Action text={labels.reverse} disabled={disabled || location.busy} onPress={location.reverse} />}
-      <Action text={labels.manual} disabled={disabled} onPress={() => setManual(!manual)} />
-      {manual && (
-        <View style={styles.group}>
-          <TextInput accessibilityLabel={labels.latitude} placeholder={labels.latitude} placeholderTextColor="#99A9B6"
-            keyboardType="default" style={styles.input} editable={!disabled} value={latitude} onChangeText={setLatitude} />
-          <TextInput accessibilityLabel={labels.longitude} placeholder={labels.longitude} placeholderTextColor="#99A9B6"
-            keyboardType="default" style={styles.input} editable={!disabled} value={longitude} onChangeText={setLongitude} />
-          <Action text={labels.preview} disabled={disabled} onPress={() => location.previewManual(latitude, longitude)} />
-        </View>
-      )}
       {point && <LocationMap key={`${point.latitude}:${point.longitude}`} point={point} labels={labels}
         disabled={disabled || location.busy} onConfirm={location.candidate ? location.confirm : undefined} />}
       {location.confirmed && <Text accessibilityLiveRegion="polite" style={styles.link}>{labels.confirmed}</Text>}

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 import { eventService } from "@radar/api"
 import type { IEventResponse } from "@radar/types"
 import { useAuthStore } from "../auth/use-auth-store"
-import { canManageEvent } from "./event-source"
+import { canEditOwnEvent } from "./event-source"
 import { useEventsStore } from "./use-events-store"
 
 export function useEventForEdit(id?: string) {
@@ -25,7 +25,7 @@ export function useEventForEdit(id?: string) {
 
   const event = cached ?? (remote?.id === id ? remote?.event : undefined)
   return {
-    event: canManageEvent(event, userId, "canEdit") ? event : undefined,
+    event: canEditOwnEvent(event, userId) ? event : undefined,
     loading: !!id && !cached && remote?.id !== id,
   }
 }

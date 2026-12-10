@@ -1,6 +1,7 @@
 import type { IEventResponse } from "@radar/types"
 
 export function eventSourceType(event: IEventResponse) {
+  if (event.sourceType === "user") return "community"
   // Older community events have neither a source type nor import metadata.
   return event.sourceType ?? (event.sourceName || event.sourceUrl ? undefined : "community")
 }
@@ -15,4 +16,8 @@ export function canManageEvent(
   if (typeof permission === "boolean") return permission
 
   return eventSourceType(event) === "community" && event.userId === userId
+}
+
+export function canEditOwnEvent(event: IEventResponse | undefined, userId: string | undefined) {
+  return event?.userId === userId && canManageEvent(event, userId, "canEdit")
 }

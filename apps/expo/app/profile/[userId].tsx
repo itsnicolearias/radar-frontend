@@ -5,6 +5,7 @@ import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from "react-nati
 import { useRouter, useLocalSearchParams } from "expo-router"
 import { useAuthStore, useConnectionStore, useRadarStore } from "@radar/features"
 import { connectionService, profileViewService } from "@radar/api"
+import { useFriendRemoval } from "@radar/features/connection/use-friend-removal"
 import { IRadarUser } from "@radar/types"
 import { Clock, Heart, HeartOff } from "lucide-react-native"
 import { formatDistance } from "../../../../lib/utils/format-distance"
@@ -13,22 +14,14 @@ export default function UserProfileScreen() {
   const router = useRouter()
   const { userId } = useLocalSearchParams<{ userId: string }>()
 
-  const { connections, getLocalConnectionState, removeConnection, setLocalConnectionState, myPendingRequests } = useConnectionStore()
+  const { getLocalConnectionState, setLocalConnectionState, myPendingRequests } = useConnectionStore()
   const [ profileData, setProfileData ] = useState<IRadarUser | null>(null)
-  const [ isConnected, setIsConnected ] = useState(false)
-  const [ isPending, setIsPending ] = useState(false)
+  const { connected: isConnected, removing, removalFailed, removeFriend } = useFriendRemoval(userId)
   const { user } = useAuthStore()
   const { nearbyUsers } = useRadarStore()
   const localState = getLocalConnectionState(userId)
   
-  useEffect(() => {
-    const connected = connections.some((c) => c.receiverId === userId || c.senderId === userId)
-    setIsConnected(connected)
-
-    const isPending = localState === "pending" || myPendingRequests.some((c) => c.receiverId === userId)
-    setIsPending(isPending)
-  }, [connections, userId])
-
+  const isPending = localState === "pending" || myPendingRequests.some((c) => c.receiverId === userId)
 
   useEffect(() => {
     const registerView = async () => {
@@ -56,18 +49,6 @@ export default function UserProfileScreen() {
     try {
       await connectionService.createConnection(userId!)
       setLocalConnectionState(userId!, "pending")
-    } catch (error) {
-      console.error("[v0] Error:", error)
-    }
-  }
-
-  const handleDeleteConnection = async () => {
-    try {
-      const conecc = connections.find((c => (c.receiverId === userId || c.senderId === userId)))
-      if (!conecc) return
-      const { connectionId } = conecc
-      await connectionService.deleteConnection(connectionId)
-      removeConnection(connectionId)
     } catch (error) {
       console.error("[v0] Error:", error)
     }
@@ -125,17 +106,15 @@ export default function UserProfileScreen() {
                <Heart color="#FF005C" size={20} />
             </TouchableOpacity>
           )}
-          {isConnected && (
-            <>
+          {user && userId !== user.userId && (
             <TouchableOpacity style={styles.messageButton} onPress={() => router.push(`/chats/${userId}`)}>
               <Text style={styles.messageText}>💬 Enviar mensaje</Text>
             </TouchableOpacity>
-
-            <TouchableOpacity style={styles.connectButton} onPress={handleDeleteConnection}>
-               <HeartOff color="#FF005C" size={20} />
+          )}
+          {isConnected && (
+            <TouchableOpacity style={styles.connectButton} onPress={removeFriend} disabled={removing} accessibilityLabel="Eliminar amigo">
+              <HeartOff color="#FF005C" size={20} />
             </TouchableOpacity>
-            </>
-            
           )}
           { isPending && !isConnected && (
             <View style={styles.pendingButton}>
@@ -144,6 +123,7 @@ export default function UserProfileScreen() {
             </View>
           )}
         </View>
+        {removalFailed && <Text accessibilityRole="alert" style={{ color: "#FF90BB" }}>No se pudo eliminar al amigo. Volvé a intentarlo.</Text>}
       </View>
     </ScrollView>
   )
