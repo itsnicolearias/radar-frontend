@@ -6,6 +6,7 @@ export interface IUser {
   displayName: string | null
   birthDate: Date | null
   isVerified: boolean
+  emailVerificationRequired?: boolean
   invisibleMode?: boolean
   isVisible?: boolean
   lastLatitude?: number | string | null
