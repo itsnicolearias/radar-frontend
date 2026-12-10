@@ -9,6 +9,7 @@ import type {
 export interface SendMessageInput {
   receiverId: string
   content: string
+  signalId?: string
 }
 
 export interface MarkAsReadInput {
@@ -21,7 +22,7 @@ export const messageService = {
     limit?: number,
     all?: boolean,
   ) {
-    const response = await axiosRequestor.get("/messages", {
+    const response = await axiosRequestor.get<{ data: IConversationsResponse }>("/messages", {
       params: { page, limit, all },
     })
 
@@ -29,7 +30,7 @@ export const messageService = {
   },
 
   async getMessages(userId: string): Promise<IMessageResponse[]> {
-    const response = await axiosRequestor.get(`/messages/${userId}`)
+    const response = await axiosRequestor.get<{ data: IMessageResponse[] }>(`/messages/${encodeURIComponent(userId)}`)
     return response.data.data;
   },
 

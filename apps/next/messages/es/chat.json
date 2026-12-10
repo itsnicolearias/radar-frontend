@@ -6,12 +6,18 @@
       "connected": "Conectados"
     },
     "request": {
+      "accepted": "Conexión aceptada",
       "accept": "Aceptar solicitud",
       "reject": "Rechazar"
     },
+    "acceptedNotification": {
+      "markAsRead": "Marcar como vista",
+      "markAsReadLabel": "Marcar notificación como vista",
+      "saving": "Guardando…"
+    },
     "emptyChats": {
       "title": "No tienes conversaciones aun",
-      "subtitle": "Conecta con personas cercanas para empezar a chatear"
+      "subtitle": "Abrí un perfil en Radar para enviar un mensaje."
     },
     "emptyRequests": {
       "title": "No tienes solicitudes pendientes"
@@ -42,6 +48,8 @@
       "deleteMessage": "Eliminar mensaje",
       "replyingSignal": "Respondiendo a la senal:",
       "signalReply": "Respuesta a senal:",
+      "send": "Enviar mensaje",
+      "sending": "Enviando…",
       "messagePlaceholder": "Escribi un mensaje...",
       "loading": "Cargando...",
       "errors": {

@@ -1,168 +1,118 @@
-"use client";
+"use client"
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
-import { ArrowLeft } from "lucide-react";
-import { useForm } from "react-hook-form";
-import { useEventsStore, useGeolocation } from "@radar/features";
-import { eventService } from "@radar/api";
-import type { EventInput } from "@radar/api/validations";
+import { Suspense } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
+import { useLocale } from "next-intl"
+import { ArrowLeft } from "lucide-react"
+import { eventCategoryOptions, eventEditorMessages, useEventEditor, useEventForEdit, type EventEditorMessages } from "@radar/features"
+import type { IEventResponse } from "@radar/types"
+import { LocationPicker } from "./location-picker"
 
-export default function CreateEventPage() {
-  const t = useTranslations("eventsPage.create");
-  const router = useRouter();
-  const { addEvent } = useEventsStore();
-  const { latitude, longitude } = useGeolocation();
-  const [isSubmitting, setIsSubmitting] = useState(false);
+const inputClass = "w-full min-w-0 rounded-xl border border-[#00FFB3]/20 bg-[#1A3A4F] px-4 py-3 text-white outline-none focus:border-[#00FFB3]"
 
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-    watch,
-  } = useForm<EventInput>({
-    defaultValues: {
-      latitude: latitude || 0,
-      longitude: longitude || 0,
-      isPublic: true,
-      maxAttendees: 50,
-      price: 0,
-    },
-  });
-
-  const startDate = watch("startDate");
-
-  const onSubmit = async (data: EventInput) => {
-    if (new Date(data.endDate) <= new Date(data.startDate)) {
-      alert(t("validationEndDate"));
-      return;
-    }
-
-    setIsSubmitting(true);
-    try {
-      const newEvent = await eventService.createEvent({
-        ...data,
-        latitude: latitude || data.latitude,
-        longitude: longitude || data.longitude,
-        startDate: new Date(data.startDate).toISOString(),
-        endDate: new Date(data.endDate).toISOString(),
-      });
-      addEvent(newEvent);
-      router.push("/events");
-    } catch (error) {
-      console.error("[events-create] Error creating event:", error);
-      alert(t("errorCreate"));
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+function EventForm({ event, labels, onSaved }: {
+  event?: IEventResponse
+  labels: EventEditorMessages
+  onSaved: () => void
+}) {
+  const locale = useLocale()
+  const { fields, change, location, timezone, errors, saving, save } = useEventEditor(event, onSaved)
+  const message = (field: string) => labels[errors[field] as keyof EventEditorMessages]
+  const fieldError = (field: string) => message(field) && <span role="alert" className="text-sm text-red-300">{message(field)}</span>
 
   return (
-    <div className="min-h-screen bg-[#0E2A3E] pb-8">
-      <header className="bg-[#0E2A3E] px-6 py-4 pt-12 border-b border-[#00FFB3]/20">
-        <div className="flex items-center gap-3">
-          <button onClick={() => router.back()} className="p-2 hover:bg-white/10 rounded-full transition-colors">
-            <ArrowLeft className="w-6 h-6 text-white" />
+    <form noValidate onSubmit={(event) => { event.preventDefault(); void save() }} className="mx-auto max-w-3xl px-4 py-6 sm:px-6">
+      <fieldset disabled={saving} className="space-y-4 disabled:opacity-70">
+        <label className="block space-y-2 text-sm">
+          <span>{labels.title}</span>
+          <input aria-label={labels.title} className={inputClass} value={fields.title} onChange={(event) => change("title", event.target.value)} />
+          {fieldError("title")}
+        </label>
+        <label className="block space-y-2 text-sm">
+          <span>{labels.description}</span>
+          <textarea aria-label={labels.description} className={inputClass} rows={4} value={fields.description} onChange={(event) => change("description", event.target.value)} />
+          {fieldError("description")}
+        </label>
+        <LocationPicker location={location} labels={labels} error={message("location") || message("venueName")} />
+        <label className="block space-y-2 text-sm">
+          <span>{labels.category}</span>
+          <input aria-label={labels.category} list="event-categories" className={inputClass} value={fields.category}
+            onChange={(event) => change("category", event.target.value)} />
+          <datalist id="event-categories">
+            {eventCategoryOptions(locale).map(({ value, label }) => <option key={value} value={value} label={label} />)}
+          </datalist>
+          {fieldError("category")}
+        </label>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {(["startDate", "endDate"] as const).map((field) => (
+            <label key={field} className="min-w-0 space-y-2 text-sm">
+              <span>{labels[field]}</span>
+              <input aria-label={labels[field]} type="datetime-local" className={inputClass} value={fields[field]} onChange={(event) => change(field, event.target.value)} />
+              {fieldError(field)}
+            </label>
+          ))}
+        </div>
+        <p className="text-sm text-white/70">{timezone ? `${labels.venueTime} (${timezone})` : labels.localTime}</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {(["maxAttendees", "price"] as const).map((field) => (
+            <label key={field} className="min-w-0 space-y-2 text-sm">
+              <span>{labels[field]}</span>
+              <input
+                aria-label={labels[field]}
+                type="text"
+                inputMode={field === "price" ? "decimal" : "numeric"}
+                className={inputClass}
+                value={fields[field]}
+                onChange={(event) => change(field, event.target.value)}
+              />
+              {fieldError(field)}
+            </label>
+          ))}
+        </div>
+        <label className="flex items-center gap-3 text-sm">
+          <input type="checkbox" checked={fields.isPublic} onChange={(event) => change("isPublic", event.target.checked)} />
+          {labels.isPublic}
+        </label>
+        {fieldError("save")}
+        <button type="submit" disabled={location.busy} className="w-full rounded-full bg-[#00FFB3] py-4 font-semibold text-[#0E2A3E] disabled:opacity-50">
+          {saving ? labels.saving : event ? labels.save : labels.create}
+        </button>
+      </fieldset>
+    </form>
+  )
+}
+
+function EventEditorScreen({ labels, eventsPath }: { labels: EventEditorMessages; eventsPath: string }) {
+  const router = useRouter()
+  const params = useSearchParams()
+  const eventId = params.get("eventId") ?? undefined
+  const returnPath = eventId && params.get("fromDetail") === "1"
+    ? `${eventsPath}?detail=${encodeURIComponent(eventId)}` : eventsPath
+  const { event, loading } = useEventForEdit(eventId)
+
+  return (
+    <main className="min-h-screen bg-[#0E2A3E] pb-8 text-white">
+      <header className="border-b border-[#00FFB3]/20 px-4 pb-4 pt-10 sm:px-6">
+        <div className="mx-auto flex max-w-3xl items-center gap-3">
+          <button type="button" aria-label={labels.back} onClick={() => router.replace(returnPath)} className="rounded-full p-2 hover:bg-white/10">
+            <ArrowLeft className="h-6 w-6" />
           </button>
-          <h1 className="text-2xl font-bold text-white">{t("title")}</h1>
+          <h1 className="text-2xl font-bold">{eventId ? labels.edit : labels.create}</h1>
         </div>
       </header>
+      {loading ? <p role="status" className="mx-auto max-w-3xl p-6">{labels.loading}</p>
+        : eventId && !event ? <p role="alert" className="mx-auto max-w-3xl p-6">{labels.unavailable}</p>
+        : <EventForm key={eventId ?? "create"} event={event} labels={labels} onSaved={() => router.replace(returnPath)} />}
+    </main>
+  )
+}
 
-      <form onSubmit={handleSubmit(onSubmit)} className="px-6 py-6 space-y-4">
-        <div>
-          <label className="block text-white text-sm font-medium mb-2">{t("fields.title")}</label>
-          <input
-            {...register("title")}
-            className="w-full px-4 py-3 bg-[#1A3A4F] text-white rounded-xl border border-[#00FFB3]/20 focus:border-[#00FFB3] outline-none"
-            placeholder={t("placeholders.title")}
-          />
-          {errors.title && <p className="text-red-400 text-sm mt-1">{errors.title.message}</p>}
-        </div>
-
-        <div>
-          <label className="block text-white text-sm font-medium mb-2">{t("fields.description")}</label>
-          <textarea
-            {...register("description")}
-            rows={4}
-            className="w-full px-4 py-3 bg-[#1A3A4F] text-white rounded-xl border border-[#00FFB3]/20 focus:border-[#00FFB3] outline-none resize-none"
-            placeholder={t("placeholders.description")}
-          />
-          {errors.description && <p className="text-red-400 text-sm mt-1">{errors.description.message}</p>}
-        </div>
-
-        <div>
-          <label className="block text-white text-sm font-medium mb-2">{t("fields.location")}</label>
-          <input
-            {...register("location")}
-            className="w-full px-4 py-3 bg-[#1A3A4F] text-white rounded-xl border border-[#00FFB3]/20 focus:border-[#00FFB3] outline-none"
-            placeholder={t("placeholders.location")}
-          />
-          {errors.location && <p className="text-red-400 text-sm mt-1">{errors.location.message}</p>}
-        </div>
-
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <label className="block text-white text-sm font-medium mb-2">{t("fields.startDate")}</label>
-            <input
-              {...register("startDate", { required: t("errors.startDateRequired") })}
-              type="datetime-local"
-              className="w-full px-4 py-3 bg-[#1A3A4F] text-white rounded-xl border border-[#00FFB3]/20 focus:border-[#00FFB3] outline-none"
-            />
-            {errors.startDate && <p className="text-red-400 text-sm mt-1">{errors.startDate.message}</p>}
-          </div>
-
-          <div>
-            <label className="block text-white text-sm font-medium mb-2">{t("fields.endDate")}</label>
-            <input
-              {...register("endDate", { required: t("errors.endDateRequired") })}
-              type="datetime-local"
-              min={startDate}
-              className="w-full px-4 py-3 bg-[#1A3A4F] text-white rounded-xl border border-[#00FFB3]/20 focus:border-[#00FFB3] outline-none"
-            />
-            {errors.endDate && <p className="text-red-400 text-sm mt-1">{errors.endDate.message}</p>}
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <label className="block text-white text-sm font-medium mb-2">{t("fields.maxAttendees")}</label>
-            <input
-              {...register("maxAttendees", { valueAsNumber: true })}
-              type="number"
-              className="w-full px-4 py-3 bg-[#1A3A4F] text-white rounded-xl border border-[#00FFB3]/20 focus:border-[#00FFB3] outline-none"
-              placeholder="50"
-            />
-            {errors.maxAttendees && <p className="text-red-400 text-sm mt-1">{errors.maxAttendees.message}</p>}
-          </div>
-
-          <div>
-            <label className="block text-white text-sm font-medium mb-2">{t("fields.price")}</label>
-            <input
-              {...register("price", { valueAsNumber: true })}
-              type="number"
-              className="w-full px-4 py-3 bg-[#1A3A4F] text-white rounded-xl border border-[#00FFB3]/20 focus:border-[#00FFB3] outline-none"
-              placeholder="0"
-            />
-            {errors.price && <p className="text-red-400 text-sm mt-1">{errors.price.message}</p>}
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <input {...register("isPublic")} type="checkbox" id="isPublic" className="w-5 h-5" />
-          <label htmlFor="isPublic" className="text-white text-sm">
-            {t("fields.isPublic")}
-          </label>
-        </div>
-
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="w-full py-4 bg-[#00FFB3] text-[#0E2A3E] rounded-full font-semibold hover:bg-[#00FFB3]/90 transition-colors disabled:opacity-50"
-        >
-          {isSubmitting ? t("submitting") : t("submit")}
-        </button>
-      </form>
-    </div>
-  );
+export default function CreateEventPage() {
+  const locale = useLocale()
+  const labels = eventEditorMessages(locale)
+  return (
+    <Suspense fallback={<p role="status">{labels.loading}</p>}>
+      <EventEditorScreen labels={labels} eventsPath={`/${locale}/events`} />
+    </Suspense>
+  )
 }

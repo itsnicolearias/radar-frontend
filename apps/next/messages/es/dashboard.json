@@ -31,20 +31,31 @@
       "invisibleBadge": "Modo invisible activado",
       "selfLabel": "Tu",
       "eventDetail": {
-        "location": "Ubicacion:",
-        "date": "Fecha:",
+        "location": "Dirección:",
+        "date": "Inicio:",
+        "endDate": "Finalización:",
+        "category": "Categoría:",
+        "distance": "Distancia:",
+        "missing": "Sin informar",
+        "inProgress": "En curso",
         "dateLocale": "es-AR"
       },
       "welcome": {
         "title": "Bienvenido a RADAR",
-        "description": "Para ser visible en el radar y conectar con personas cercanas, necesitas completar estos pasos:",
+        "pending": "Correo pendiente de verificación",
         "emailTitle": "Confirma tu email",
-        "emailDescription": "Revisa tu bandeja de entrada y haz clic en el enlace de confirmacion",
+        "emailRequired": "Confirma tu correo para aparecer en el radar. Encontrarás el enlace en tu bandeja de entrada.",
+        "emailOptional": "Puedes usar el radar mientras tu correo está pendiente. Para confirmarlo, abre el enlace de tu bandeja de entrada.",
+        "resendEmail": "Reenviar correo de verificación",
+        "resendSuccess": "Enviamos un nuevo enlace de verificación a tu correo.",
+        "resendError": "No pudimos reenviar el correo. Vuelve a intentarlo en unos minutos.",
         "nicknameTitle": "Elige tu apodo",
         "nicknameDescription": "Ve a tu perfil y configura el nombre visible que veran otros usuarios",
-        "confirmButton": "Entendido"
+        "confirmButton": "Continuar al radar"
       },
       "sendSignal": {
+        "sent": "Señal enviada",
+        "error": "No se pudo enviar la señal",
         "title": "Enviar senal",
         "placeholder": "Escribe tu mensaje temporal...",
         "send": "Enviar senal (1/dia)",

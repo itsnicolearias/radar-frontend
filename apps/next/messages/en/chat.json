@@ -6,12 +6,18 @@
       "connected": "Connected"
     },
     "request": {
+      "accepted": "Connection accepted",
       "accept": "Accept request",
       "reject": "Reject"
     },
+    "acceptedNotification": {
+      "markAsRead": "Mark as read",
+      "markAsReadLabel": "Mark notification as read",
+      "saving": "Saving…"
+    },
     "emptyChats": {
       "title": "You have no conversations yet",
-      "subtitle": "Connect with nearby people to start chatting"
+      "subtitle": "Open a profile on Radar to send a message."
     },
     "emptyRequests": {
       "title": "You have no pending requests"
@@ -22,7 +28,7 @@
     "profileViews": {
       "title": "Profile views"
     },
-    "": {
+    "premium": {
       "title": "Premium",
       "unlockProfileViews": "Unlock all profile views with Premium.",
       "close": "Close",
@@ -42,6 +48,8 @@
       "deleteMessage": "Delete message",
       "replyingSignal": "Replying to signal:",
       "signalReply": "Reply to signal:",
+      "send": "Send message",
+      "sending": "Sending…",
       "messagePlaceholder": "Write a message...",
       "loading": "Loading...",
       "errors": {

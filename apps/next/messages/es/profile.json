@@ -45,6 +45,7 @@
       "Tecnologia"
     ],
     "userProfile": {
+      "unnamed": "Usuario",
       "title": "Perfil",
       "loading": "Cargando perfil...",
       "near": "Cerca",
@@ -54,6 +55,7 @@
       "about": "Sobre mi",
       "message": "Enviar mensaje",
       "removeFriend": "Eliminar amigo",
+      "removeFriendError": "No se pudo eliminar al amigo. Volvé a intentarlo.",
       "sendRequest": "Enviar solicitud",
       "pending": "Pendiente",
       "close": "Cerrar",

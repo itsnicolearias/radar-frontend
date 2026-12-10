@@ -1,14 +1,19 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { showFeedback } from "@radar/features/notifications/use-feedback-store"
+import { useEmailVerification } from "@radar/features/auth/use-email-verification"
+import { DialogPresence } from "@radar/ui/feedback/dialog"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import {
   useRadarStore,
+  useSearchRadius,
+  useSearchRadiusStore,
+  useEventsStore,
   useAuthStore,
   useSocketEvent,
   useConnectionStore,
-  useSocket,
   useChatStore,
 } from "@radar/features"
 import {
@@ -18,7 +23,6 @@ import {
   signalService,
 } from "@radar/api"
 import type {
-  IEventResponse,
   IRadarUser,
   IRadarSignal,
   IConnectionResponse,
@@ -36,7 +40,14 @@ import { UserProfileModal } from "../../../../packages/ui/profile/user-profile-m
 import { EventDetailModal } from "../../../../packages/ui/events/event-detail-modal"
 import { UserMarker } from "../../../../packages/ui/radar/user-marker"
 import { EventMarker } from "../../../../packages/ui/radar/event-marker"
+import { projectRadarEvents } from "../../../../packages/features/radar/event-projection"
+import { useRadarEventClock } from "../../../../packages/features/radar/use-radar-event-clock"
+import { isCurrentSearchLocation } from "../../../../packages/features/radar/use-search-location"
+import { isRadarEventInProgress } from "../../../../packages/features/events/radar-event-status"
 import { CentralUserMarker } from "../../../../packages/ui/radar/central-user-marker"
+import { RadarAmbient } from "@radar/ui/radar/radar-ambient"
+import { RadarEffects, useRadarMotionEnabled } from "../../../../packages/ui/radar/radar-effects"
+import { useRadarDetections } from "../../../../packages/ui/radar/radar-motion"
 import { AnimatePresence, motion } from "framer-motion"
 import { Radio, MapPin, RefreshCcw } from "lucide-react"
 import { useUIStore } from "@radar/features"
@@ -51,7 +62,6 @@ import type { MarkerPosition } from "../../../../lib/utils/collision-detection"
 
 const CENTER = 50
 const USER_RADII = [12.5, 20, 27.5, 35]
-const EVENT_RADII = [30, 38, 46]
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5))
 const RADIAL_JITTER = 1.2
 const ANGLE_JITTER = Math.PI / 36
@@ -63,25 +73,6 @@ function hashToUnit(value: string, salt = ""): number {
     hash = (hash * 31 + input.charCodeAt(i)) | 0
   }
   return Math.abs(hash % 1000) / 1000
-}
-
-/* =========================
-   MARKER POSITION (NO DISTANCE)
-========================= */
-
-function getMarkerPosition(
-  index: number,
-  total: number,
-  type: "user" | "event",
-) {
-  const angle = (index / Math.max(total, 1)) * Math.PI * 2
-  const radii = type === "event" ? EVENT_RADII : USER_RADII
-  const radius = radii[index % radii.length]
-
-  return {
-    x: CENTER + radius * Math.cos(angle),
-    y: CENTER + radius * Math.sin(angle),
-  }
 }
 
 function getMarkerPositionFromBearing(
@@ -122,31 +113,38 @@ export default function RadarPage() {
   const chatDistanceT = useTranslations("chatPage.distance")
   const profileT = useTranslations("profilePage.userProfile")
   const router = useRouter()
-  const { user, isVisible, toggleVisibility } = useAuthStore()
+  const locale = useLocale()
+  const { user, token, isVisible, toggleVisibility } = useAuthStore()
+  const { pending: emailPending, required: emailRequired, refresh: refreshEmail, resend, resendStatus } = useEmailVerification()
   const {
     nearbyUsers,
     nearbyEvents,
     nearbySignals,
-    currentLocation,
     setNearbyUsers,
     setNearbyEvents,
+    pruneExpiredEvents,
     setNearbySignals,
-    setCurrentLocation,
     addNearbySignal,
     updateUserLocation,
   } = useRadarStore()
 
-  const { connections, setConnections, removeConnection } =
+  const { connections, setConnections } =
     useConnectionStore()
 
-  const [radius, setRadius] = useState(10000)
+  const { location: currentLocation, radius, radiusOptions, setRadius, radiusReady } = useSearchRadius(isVisible)
+  const eventsRevision = useEventsStore((state) => state.revision)
   const [selectedUser, setSelectedUser] = useState<IRadarUser | null>(null)
-  const [selectedEvent, setSelectedEvent] = useState<IEventResponse | null>(null)
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(null)
+  const radarRef = useRef<HTMLDivElement>(null)
+  const motionEnabled = useRadarMotionEnabled(radarRef)
+  const claimDetection = useRadarDetections()
+  const [radarSize, setRadarSize] = useState(0)
+  const requestId = useRef(0)
+  const pendingId = useRef<number | null>(null)
+  const eventNow = useRadarEventClock()
   const [selectedSignal, setSelectedSignal] = useState<IRadarSignal | null>(null)
   const [pendingsConnections, setPendingsConnections] = useState<IConnectionResponse[]>([])
   const [isSendSignalModalOpen, setIsSendSignalModalOpen] = useState(false)
-  const [isAnimatingSignal, setIsAnimatingSignal] = useState(false)
-  const socket = useSocket()
   const [showWelcomeModal, setShowWelcomeModal] = useState(false)
   const { setReplyingToSignal } = useChatStore()
   const [isSearching, setIsSearching] = useState(false)
@@ -154,14 +152,14 @@ export default function RadarPage() {
   const [newMarkersCount, setNewMarkersCount] = useState(0)
   const [newMarkerIds, setNewMarkerIds] = useState<Set<string>>(new Set())
   
-  const searchMessages = [
+  const searchMessages = useMemo(() => [
     t("searchMessages.one"),
     t("searchMessages.two"),
     t("searchMessages.three"),
     t("searchMessages.four"),
     t("searchMessages.five"),
     t("searchMessages.six"),
-  ]
+  ], [t])
   /* =========================
      SOCKET
   ========================= */
@@ -178,13 +176,25 @@ export default function RadarPage() {
      FETCH
   ========================= */
 
-  const fetchNearbyData = async () => {
-    if (!currentLocation || !isVisible) return
+  const fetchNearbyData = useCallback(async () => {
+    if (!token || !currentLocation || !isVisible || !radiusReady || radius <= 0 || pendingId.current === requestId.current) return
 
+    const id = ++requestId.current
+    pendingId.current = id
+    const isCurrent = () => requestId.current === id && useAuthStore.getState().isVisible &&
+      useAuthStore.getState().token === token &&
+      isCurrentSearchLocation(currentLocation) &&
+      useSearchRadiusStore.getState().radius === radius &&
+      useEventsStore.getState().revision === eventsRevision
+    pruneExpiredEvents(Date.now())
     setIsSearching(true)
     let msgIndex = 0
 
     const msgTimer = setInterval(() => {
+      if (!isCurrent()) {
+        clearInterval(msgTimer)
+        return
+      }
       setSearchMessage(searchMessages[msgIndex % searchMessages.length])
       msgIndex++
     }, 1500)
@@ -194,9 +204,13 @@ export default function RadarPage() {
         currentLocation.latitude,
         currentLocation.longitude,
         radius,
+        token,
+        eventsRevision,
       )
 
-      const prevIds = new Set(nearbyUsers.map((u) => u.userId))
+      if (!isCurrent()) return
+
+      const prevIds = new Set(useRadarStore.getState().nearbyUsers.map((u) => u.userId))
       setNewMarkerIds(
         new Set(users.filter((u) => !prevIds.has(u.userId)).map((u) => u.userId)),
       )
@@ -205,34 +219,83 @@ export default function RadarPage() {
       setNearbyEvents(events)
       setNearbySignals(signals)
 
-      setConnections(await connectionService.getAcceptedConnections())
-      setPendingsConnections(await connectionService.getMyPendingConnections())
+      setTimeout(() => {
+        if (isCurrent()) setNewMarkerIds(new Set())
+      }, 3000)
 
-      setTimeout(() => setNewMarkerIds(new Set()), 3000)
+      const connections = await connectionService.getAcceptedConnections()
+      if (!isCurrent()) return
+      setConnections(connections)
+      const pending = await connectionService.getMyPendingConnections()
+      if (isCurrent()) setPendingsConnections(pending)
+    } catch (error) {
+      if (isCurrent()) {
+        useSearchRadiusStore.getState().applyLimitError(error, token)
+        console.error("Error fetching nearby data:", error)
+      }
     } finally {
+      if (pendingId.current === id) pendingId.current = null
       clearInterval(msgTimer)
-      setTimeout(() => setIsSearching(false), 800)
+      if (isCurrent()) setTimeout(() => {
+        if (isCurrent()) setIsSearching(false)
+      }, 800)
     }
-  }
+  }, [currentLocation, isVisible, radius, radiusReady, token, eventsRevision, searchMessages, pruneExpiredEvents,
+    setNearbyUsers, setNearbyEvents, setNearbySignals, setConnections])
 
   useEffect(() => {
-    if (isVisible) fetchNearbyData()
-    else {
+    if (!isVisible) {
       setNearbyUsers([])
       setNearbyEvents([])
       setNearbySignals([])
+      setIsSearching(false)
+      return
     }
-  }, [isVisible, radius, setNearbyUsers, setNearbyEvents, setNearbySignals])
+
+    let refreshFrame: number
+    function refreshWhenVisible() {
+      if (document.visibilityState !== "visible") return
+      cancelAnimationFrame(refreshFrame)
+      refreshFrame = requestAnimationFrame(() => void fetchNearbyData())
+    }
+    function refreshOnPageRestore(event: PageTransitionEvent) {
+      if (event.persisted) refreshWhenVisible()
+    }
+
+    void fetchNearbyData()
+    document.addEventListener("visibilitychange", refreshWhenVisible)
+    window.addEventListener("focus", refreshWhenVisible)
+    window.addEventListener("pageshow", refreshOnPageRestore)
+    return () => {
+      requestId.current++
+      cancelAnimationFrame(refreshFrame)
+      document.removeEventListener("visibilitychange", refreshWhenVisible)
+      window.removeEventListener("focus", refreshWhenVisible)
+      window.removeEventListener("pageshow", refreshOnPageRestore)
+    }
+  }, [fetchNearbyData, isVisible, setNearbyUsers, setNearbyEvents, setNearbySignals])
+
+  useEffect(() => {
+    const radar = radarRef.current
+    if (!radar) return
+
+    const observer = new ResizeObserver(([entry]) => setRadarSize(entry.contentRect.width))
+    observer.observe(radar)
+    return () => observer.disconnect()
+  }, [])
 
   const handleSendSignal = async (note?: string) => {
+    const token = useAuthStore.getState().token
     try {
-      setIsAnimatingSignal(true)
       const newSignal = await signalService.sendSignal(note)
+      if (token !== useAuthStore.getState().token) return
       addNearbySignal(newSignal)
-      setTimeout(() => setIsAnimatingSignal(false), 2000)
+      showFeedback(t("sendSignal.sent"), "success")
     } catch (error) {
-      console.error("[v0] Error sending signal:", error)
-      setIsAnimatingSignal(false)
+      console.error("[radar] Error sending signal:", error)
+      if (token === useAuthStore.getState().token) {
+        showFeedback(t("sendSignal.error"), "error")
+      }
     }
   }
 
@@ -250,20 +313,23 @@ export default function RadarPage() {
   )
 
   useEffect(() => {
-    if (!currentLocation && user) {
-      setCurrentLocation({
-        latitude: user.lastLatitude!,
-        longitude: user.lastLongitude!,
-      })
-    }
-  }, [currentLocation, setCurrentLocation, user])
+    setShowWelcomeModal(emailPending && !user?.displayName)
+  }, [emailPending, token, user?.displayName])
 
   useEffect(() => {
-
-    if (user && user.isVerified === false && !user.displayName && !showWelcomeModal) {
-      setShowWelcomeModal(true)
+    const refresh = () => {
+      if (document.visibilityState === "visible") void refreshEmail()
     }
-  }, [])
+    refresh()
+    document.addEventListener("visibilitychange", refresh)
+    window.addEventListener("focus", refresh)
+    window.addEventListener("pageshow", refresh)
+    return () => {
+      document.removeEventListener("visibilitychange", refresh)
+      window.removeEventListener("focus", refresh)
+      window.removeEventListener("pageshow", refresh)
+    }
+  }, [refreshEmail])
 
   const handleUserClick = async (nearbyUser: IRadarUser) => {
     setSelectedUser(nearbyUser)
@@ -273,10 +339,6 @@ export default function RadarPage() {
     } catch (error) {
       console.error("Error registering profile view:", error)
     }
-  }
-
-  const handleEventClick = (event: IEventResponse) => {
-    setSelectedEvent(event)
   }
 
   const handleSignalClick = async (senderId: string) => {
@@ -305,17 +367,6 @@ export default function RadarPage() {
   const handleConnect = async (receiverId: string) => {
     try {
       await connectionService.createConnection(receiverId!)
-    } catch (error) {
-      console.error("[v0] Error:", error)
-    }
-  }
-
-  const handleDeleteConnection = async (userId: string) => {
-    try {
-      const conecc = connections.find((c) => c.receiverId === userId || c.senderId === userId)
-      if (!conecc) return
-      const { connectionId } = conecc
-      await connectionService.deleteConnection(connectionId)
     } catch (error) {
       console.error("[v0] Error:", error)
     }
@@ -352,6 +403,11 @@ export default function RadarPage() {
   })
 
   const { isModalOpen } = useUIStore()
+  const eventMarkers = useMemo(
+    () => isVisible ? projectRadarEvents(nearbyEvents, currentLocation, radius, radarSize) : [],
+    [isVisible, nearbyEvents, currentLocation, radius, radarSize],
+  )
+  const selectedEvent = eventMarkers.find(({ event }) => event.eventId === selectedEventId)?.event
 
   return (
     <div className="relative w-full h-screen bg-black  flex flex-col">
@@ -368,10 +424,16 @@ export default function RadarPage() {
         </div>
 
         <div className="flex gap-2">
-          {[2000, 5000, 10000].map((r) => (
+          {radiusOptions.map((r) => (
             <button
               key={r}
-              onClick={() => setRadius(r)}
+              aria-pressed={radius === r}
+              onClick={() => {
+                if (radius === r) return
+                requestId.current++
+                setSelectedEventId(null)
+                setRadius(r)
+              }}
               className={`flex-1 py-2 rounded-full text-sm ${
                 radius === r
                   ? "bg-gradient-to-r from-[#00FFB3] to-[#1DE3F2] text-black"
@@ -382,6 +444,12 @@ export default function RadarPage() {
             </button>
           ))}
         </div>
+        {emailPending && (
+          <button type="button" onClick={() => setShowWelcomeModal(true)}
+            className="mt-3 text-sm text-[#00FFB3] underline">
+            {t("welcome.pending")}
+          </button>
+        )}
       </header>
 
       <AnimatePresence>
@@ -405,50 +473,14 @@ export default function RadarPage() {
       {/* RADAR */}
       <div className={cn("flex-1 flex items-center justify-center relative", selectedUser && "pointer-events-none")}>
         <motion.div
+          ref={radarRef}
           className="relative w-full max-w-[420px] aspect-square"
           style={{ pointerEvents: isModalOpen ? 'none' : 'auto', filter: isModalOpen ? 'blur(2px)' : 'none' }}
         >
-          {/* COMPASS */}
+          <RadarAmbient animated={motionEnabled === true} />
           <RadarCompass />
 
-          {/* PARTICLES */}
-          {[...Array(8)].map((_, i) => (
-            <motion.div
-              key={`particle-${i}`}
-              className="absolute w-1 h-1 rounded-full bg-[#00FFB3]"
-              style={{ left: "50%", top: "50%" }}
-              initial={{ opacity: 0.2, x: Math.random() * 200 - 100, y: Math.random() * 200 - 100 }}
-              animate={{
-                opacity: [0.2, 0.5, 0.2],
-                x: [Math.random() * 200 - 100, Math.random() * 200 - 100, Math.random() * 200 - 100],
-                y: [Math.random() * 200 - 100, Math.random() * 200 - 100, Math.random() * 200 - 100],
-              }}
-              transition={{ duration: 10 + Math.random() * 5, repeat: Infinity }}
-            />
-          ))}
-
-          {/* WAVES */}
-          {[0, 1, 2].map((i) => (
-            <motion.div
-              key={i}
-              className="absolute rounded-full"
-              style={{
-                width: "35%",
-                height: "35%",
-                left: "32.5%",
-                top: "32.5%",
-                borderWidth: 3,
-                borderColor: "rgba(0, 255, 179, 0.4)",
-              }}
-              animate={{ scale: [0.7, 2], opacity: [0.8, 0] }}
-              transition={{
-                duration: 3.5,
-                repeat: Infinity,
-                delay: i * 1,
-                ease: "easeOut",
-              }}
-            />
-          ))}
+          {motionEnabled && <RadarEffects />}
 
           {/* RINGS */}
           {[35, 60, 85].map((s, i) => (
@@ -468,16 +500,16 @@ export default function RadarPage() {
           <CentralUserMarker
             initial={user?.displayName?.[0]?.toUpperCase() || "U"}
             label={t("selfLabel")}
+            motionEnabled={motionEnabled}
           />
 
           {/* USERS */}
             {isVisible && (() => {
               // Calcular posiciones iniciales de todos los usuarios
-              const initialPositions: Array<MarkerPosition & { user: IRadarUser; bucketIndex: number; indexInRing: number }> = []
+              const initialPositions: Array<MarkerPosition & { user: IRadarUser }> = []
               
               ringBuckets.forEach((bucket, ringIndex) => {
                 const offset = ringIndex * (Math.PI / 6)
-                const baseRadius = USER_RADII[ringIndex]
                 
                 bucket.forEach((nearbyUser, idxInRing) => {
                   const jitterAngle = (hashToUnit(nearbyUser.userId, "a") - 0.5) * ANGLE_JITTER
@@ -510,8 +542,6 @@ export default function RadarPage() {
                     x: position.x,
                     y: position.y,
                     user: nearbyUser,
-                    bucketIndex: ringIndex,
-                    indexInRing: idxInRing,
                   })
                 })
               })
@@ -534,7 +564,7 @@ export default function RadarPage() {
                   <div key={item.user.userId}>
                     {isNew && (
                       <motion.div
-                        initial={{ opacity: 0, scale: 0.5 }}
+                        initial={motionEnabled ? { opacity: 0, scale: 0.5 } : false}
                         animate={{ opacity: 1, scale: 1 }}
                         className="absolute bg-[#00FFB3] px-3 py-1 rounded-full z-30"
                         style={{
@@ -551,7 +581,9 @@ export default function RadarPage() {
                       position={finalPosition}
                       hasSignal={hasSignal}
                       onClick={() => handleUserClick(item.user)}
-                      index={item.indexInRing}
+                      motionEnabled={motionEnabled}
+                      claimDetection={claimDetection}
+                      selected={selectedUser?.userId === item.user.userId}
                       onSelectSignal={() => setSelectedSignal(findSignal)}
                     />
                   </div>
@@ -559,27 +591,23 @@ export default function RadarPage() {
               })
             })()}
 
-          {/* EVENTS 
-          {isVisible &&
-            nearbyEvents.map((e, i) => (
-              <EventMarker
-                    key={e.eventId}
-                    event={e}
-                    position={position}
-                    onClick={() => handleEventClick(e)}
-                    index={i}
-                  />
-            ))}*/}
+          {eventMarkers.map(({ event, position }) => (
+            <EventMarker
+              key={event.eventId}
+              event={event}
+              position={{ x: position.x / radarSize * 100, y: position.y / radarSize * 100 }}
+              onClick={() => setSelectedEventId(event.eventId)}
+              motionEnabled={motionEnabled}
+              claimDetection={claimDetection}
+              selected={selectedEventId === event.eventId}
+            />
+          ))}
         </motion.div>
 
         {/* ACTION BUTTONS */}
         <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-30" style={{ pointerEvents: isModalOpen ? 'none' : 'auto', opacity: isModalOpen ? 0 : 1 }}>
-          <motion.div
-            className="absolute inset-0 w-16 h-16 rounded-full bg-[#00FFB3]/30"
-            animate={{ scale: isAnimatingSignal ? 1.2 : 1 }}
-            transition={{ duration: 1, repeat: Infinity }}
-          />
           <motion.button
+            aria-label={t("sendSignal.title")}
             onClick={() => setIsSendSignalModalOpen(true)}
             className="relative w-16 h-16 rounded-full flex items-center justify-center bg-gradient-to-br from-[#00FFB3] to-[#1DE3F2]"
           >
@@ -590,8 +618,8 @@ export default function RadarPage() {
         <motion.button
           onClick={fetchNearbyData}
           className="absolute bottom-8 right-8 w-14 h-14 rounded-full border-2 border-[#00FFB3] flex items-center justify-center z-30"
-          animate={{ rotate: isSearching ? 360 : 0 }}
-          transition={{ duration: 1, ease: "linear" }}
+          animate={{ rotate: motionEnabled && isSearching ? 360 : 0 }}
+          transition={{ duration: motionEnabled ? 1 : 0, ease: "linear" }}
         >
           {newMarkerIds.size > 0 && (
             <div className="absolute -top-1 -right-1 w-5 h-5 bg-[#FF4FD8] rounded-full flex items-center justify-center z-10">
@@ -605,7 +633,7 @@ export default function RadarPage() {
 
       <BottomNav
         activeTab="radar"
-        onTabChange={(tab) => router.push(`/${tab}`)}
+        onTabChange={(tab) => router.push(`/${locale}/${tab}`)}
         labels={{
           radar: nav("radar"),
           chats: nav("chats"),
@@ -616,96 +644,118 @@ export default function RadarPage() {
 
 
       {/* MODALS */}
-      {isSendSignalModalOpen && (
-        <SendSignalModal
-          onClose={() => setIsSendSignalModalOpen(false)}
-          onSend={handleSendSignal}
-          labels={{
-            title: t("sendSignal.title"),
-            placeholder: t("sendSignal.placeholder"),
-            send: t("sendSignal.send"),
-            quickReplies: [t("sendSignal.quickOne"), t("sendSignal.quickTwo"), t("sendSignal.quickThree")],
-          }}
-        />
-      )}
+      <DialogPresence>
+        {isSendSignalModalOpen && (
+          <SendSignalModal
+            onClose={() => setIsSendSignalModalOpen(false)}
+            onSend={handleSendSignal}
+            labels={{
+              title: t("sendSignal.title"),
+              placeholder: t("sendSignal.placeholder"),
+              send: t("sendSignal.send"),
+              quickReplies: [t("sendSignal.quickOne"), t("sendSignal.quickTwo"), t("sendSignal.quickThree")],
+            }}
+          />
+        )}
+      </DialogPresence>
 
-      {selectedSignal && (
-        <SignalDetailModal
-          signal={selectedSignal}
-          onClose={() => setSelectedSignal(null)}
-          onRespond={() => handleRespond(selectedSignal)}
-          onViewProfile={() => handleSignalClick(selectedSignal.senderId)}
-          isUserConnected={isUserConnected(selectedSignal.senderId)}
-          sendConnection={() => handleConnect(selectedSignal.senderId)}
-          isConnectionPending={() => isTheConnectionPending(selectedSignal.senderId)}
-          labels={{
-            now: chatDistanceT("now"),
-            agoMinutes: (count) => chatDistanceT("agoMinutes", { count }),
-            agoHours: (count) => chatDistanceT("agoHours", { count }),
-            yesterday: chatDistanceT("yesterday"),
-            agoDays: (count) => chatDistanceT("agoDays", { count }),
-            respondSignal: t("respondSignal"),
-            pending: t("pending"),
-            sendRequest: t("sendRequest"),
-            viewProfile: t("viewProfile"),
-            close: t("close"),
-          }}
-        />
-      )}
+      <DialogPresence>
+        {selectedSignal && (
+          <SignalDetailModal
+            signal={selectedSignal}
+            onClose={() => setSelectedSignal(null)}
+            onRespond={() => handleRespond(selectedSignal)}
+            onViewProfile={() => handleSignalClick(selectedSignal.senderId)}
+            isUserConnected={isUserConnected(selectedSignal.senderId)}
+            sendConnection={() => handleConnect(selectedSignal.senderId)}
+            isConnectionPending={() => isTheConnectionPending(selectedSignal.senderId)}
+            labels={{
+              now: chatDistanceT("now"),
+              agoMinutes: (count) => chatDistanceT("agoMinutes", { count }),
+              agoHours: (count) => chatDistanceT("agoHours", { count }),
+              yesterday: chatDistanceT("yesterday"),
+              agoDays: (count) => chatDistanceT("agoDays", { count }),
+              respondSignal: t("respondSignal"),
+              pending: t("pending"),
+              sendRequest: t("sendRequest"),
+              viewProfile: t("viewProfile"),
+              close: t("close"),
+            }}
+          />
+        )}
+      </DialogPresence>
 
-      {selectedUser && (
-        <UserProfileModal
-          user={selectedUser}
-          onClose={() => setSelectedUser(null)}
-          onMessage={() => router.push(`/chats/${selectedUser.userId}`)}
-          isUserConnected={() => isUserConnected(selectedUser.userId)}
-          sendConnection={() => handleConnect(selectedUser.userId)}
-          deleteConnection={() => handleDeleteConnection(selectedUser.userId)}
-          isConnectionPending={() => isTheConnectionPending(selectedUser.userId)}
-          labels={{
-            near: profileT("near"),
-            distanceMeters: (count) => profileT("distanceMeters", { count }),
-            distanceKm: (count) => profileT("distanceKm", { count }),
-            distanceLabel: (distance) => formatProfileDistance(distance),
-            interests: profileT("interests"),
-            about: profileT("about"),
-            message: profileT("message"),
-            removeFriend: profileT("removeFriend"),
-            pending: t("pending"),
-            sendRequest: t("sendRequest"),
-          }}
-        />
-      )}
+      <DialogPresence>
+        {selectedUser && (
+          <UserProfileModal
+            user={selectedUser}
+            onClose={() => setSelectedUser(null)}
+            onMessage={() => router.push(`/chats/${selectedUser.userId}`)}
+            sendConnection={() => handleConnect(selectedUser.userId)}
+            isConnectionPending={() => isTheConnectionPending(selectedUser.userId)}
+            labels={{
+              near: profileT("near"),
+              distanceMeters: (count) => profileT("distanceMeters", { count }),
+              distanceKm: (count) => profileT("distanceKm", { count }),
+              distanceLabel: (distance) => formatProfileDistance(distance),
+              interests: profileT("interests"),
+              about: profileT("about"),
+              message: profileT("message"),
+              removeFriend: profileT("removeFriend"),
+              removeFriendError: profileT("removeFriendError"),
+              pending: t("pending"),
+              sendRequest: t("sendRequest"),
+            }}
+          />
+        )}
+      </DialogPresence>
 
-      {selectedEvent && (
-        <EventDetailModal
-          event={selectedEvent}
-          onClose={() => setSelectedEvent(null)}
-          labels={{
-            location: t("eventDetail.location"),
-            date: t("eventDetail.date"),
-            dateLocale: t("eventDetail.dateLocale"),
-          }}
-        />
-      )}
+      <DialogPresence>
+        {selectedEvent && (
+          <EventDetailModal
+            event={selectedEvent}
+            onEdit={(eventId) => router.push(`/${locale}/events/create?eventId=${encodeURIComponent(eventId)}&fromDetail=1`)}
+            editLabel={locale === "en" ? "Edit" : "Editar"}
+            loadDetails
+            onClose={() => setSelectedEventId(null)}
+            inProgress={isRadarEventInProgress(selectedEvent, eventNow)}
+            labels={{
+              location: t("eventDetail.location"),
+              date: t("eventDetail.date"),
+              endDate: t("eventDetail.endDate"),
+              category: t("eventDetail.category"),
+              distance: t("eventDetail.distance"),
+              missing: t("eventDetail.missing"),
+              inProgress: t("eventDetail.inProgress"),
+              close: t("close"),
+              dateLocale: t("eventDetail.dateLocale"),
+            }}
+          />
+        )}
+      </DialogPresence>
 
-      {showWelcomeModal && (
-        <WelcomeModal
-          isOpen={showWelcomeModal}
-          onClose={() => setShowWelcomeModal(false)}
-          userDisplayName={user?.displayName}
-          userEmailConfirmed={user?.isVerified}
-          labels={{
-            title: t("welcome.title"),
-            description: t("welcome.description"),
-            emailTitle: t("welcome.emailTitle"),
-            emailDescription: t("welcome.emailDescription"),
-            nicknameTitle: t("welcome.nicknameTitle"),
-            nicknameDescription: t("welcome.nicknameDescription"),
-            confirmButton: t("welcome.confirmButton"),
-          }}
-        />
-      )}
+      <DialogPresence>
+        {emailPending && showWelcomeModal && (
+          <WelcomeModal
+            isOpen={showWelcomeModal}
+            onClose={() => setShowWelcomeModal(false)}
+            userDisplayName={user?.displayName}
+            onResend={() => void resend()}
+            isResending={resendStatus === "sending"}
+            resendMessage={resendStatus === "success" ? t("welcome.resendSuccess")
+              : resendStatus === "error" ? t("welcome.resendError") : undefined}
+            labels={{
+              title: t("welcome.title"),
+              emailTitle: t("welcome.emailTitle"),
+              emailDescription: t(emailRequired ? "welcome.emailRequired" : "welcome.emailOptional"),
+              resendEmail: t("welcome.resendEmail"),
+              nicknameTitle: t("welcome.nicknameTitle"),
+              nicknameDescription: t("welcome.nicknameDescription"),
+              confirmButton: t("welcome.confirmButton"),
+            }}
+          />
+        )}
+      </DialogPresence>
     </div>
   )
 }

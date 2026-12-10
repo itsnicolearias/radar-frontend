@@ -7,6 +7,7 @@ import { ArrowLeft } from "lucide-react";
 import { ProfileCard } from "@radar/ui";
 import { useConnectionStore, useAuthStore, useRadarStore } from "@radar/features";
 import { connectionService, profileViewService } from "@radar/api";
+import { useFriendRemoval } from "@radar/features/connection/use-friend-removal";
 import type { IRadarUser } from "@radar/types";
 
 export default function UserProfilePage() {
@@ -16,22 +17,16 @@ export default function UserProfilePage() {
   const userId = params.userId as string;
 
   const { user } = useAuthStore();
-  const { connections, getLocalConnectionState, myPendingRequests } = useConnectionStore();
+  const { getLocalConnectionState, myPendingRequests } = useConnectionStore();
   const { nearbyUsers } = useRadarStore();
   const [profileData, setProfileData] = useState<IRadarUser | null>(null);
-  const [isConnected, setIsConnected] = useState(false);
-  const [isPending, setIsPending] = useState(false);
+  const { connected, removing, removalFailed, removeFriend } = useFriendRemoval(userId);
   const [isLoading, setIsLoading] = useState(false);
 
   const localState = getLocalConnectionState(userId);
 
-  useEffect(() => {
-    const connected = connections.some((c) => c.receiverId === userId || c.senderId === userId);
-    setIsConnected(connected);
-
-    const pending = localState === "pending" || myPendingRequests.some((c) => c.receiverId === userId);
-    setIsPending(pending);
-  }, [connections, userId, localState, myPendingRequests]);
+  const isPending = localState === "pending" || myPendingRequests.some((c) => c.receiverId === userId);
+  const canMessage = user && userId !== user.userId;
 
   useEffect(() => {
     const registerView = async () => {
@@ -66,19 +61,6 @@ export default function UserProfilePage() {
     }
   };
 
-  const handleDeleteConnection = async () => {
-    setIsLoading(true);
-    try {
-      const connection = connections.find((c) => c.receiverId === userId || c.senderId === userId);
-      if (!connection) return;
-      await connectionService.deleteConnection(connection.connectionId);
-    } catch (error) {
-      console.error("[profile-user] Error deleting connection request:", error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
   const handleMessage = () => {
     router.push(`/chats/${userId}`);
   };
@@ -108,13 +90,14 @@ export default function UserProfilePage() {
           distance={profileData.distance}
           bio={profileData.Profile?.bio!}
           interests={profileData.Profile?.interests!}
-          isConnected={isConnected}
+          isConnected={connected}
           onConnect={handleConnect}
-          onMessage={handleMessage}
-          onDeleteConnection={handleDeleteConnection}
+          onMessage={canMessage ? handleMessage : undefined}
+          onDeleteConnection={removeFriend}
           showAge={profileData.Profile?.showAge}
           showLocation={profileData.Profile?.showLocation}
           isConnectionPending={isPending || isLoading}
+          removing={removing}
           labels={{
             near: t("near"),
             interests: t("interests"),
@@ -124,6 +107,7 @@ export default function UserProfilePage() {
             remove: t("remove"),
           }}
         />
+        {removalFailed && <p role="alert" className="mt-2 text-red-300">{t("removeFriendError")}</p>}
       </div>
     </div>
   );

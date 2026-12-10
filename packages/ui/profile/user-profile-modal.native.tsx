@@ -1,19 +1,20 @@
+import { FeedbackDialog } from "../feedback/dialog.native"
 import type React from "react"
-import { View, Text, TouchableOpacity, Modal, StyleSheet, ScrollView, Image } from "react-native"
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Image } from "react-native"
 import { X, MessageCircle, MapPin, Heart, HeartOff, Clock } from "lucide-react-native"
 import { LinearGradient } from "expo-linear-gradient"
 import Animated, { useAnimatedStyle, withSpring, useSharedValue } from "react-native-reanimated"
-import type { IRadarUser } from "@radar/types"
+import { useFriendRemoval } from "@radar/features/connection/use-friend-removal"
+import { useAuthStore } from "@radar/features/auth/use-auth-store"
+import type { IUserProfilePreview } from "@radar/types"
 import { useConnectionStore } from "@radar/features"
 import { formatDistance } from "../../../lib/utils/format-distance"
 
 interface UserProfileModalNativeProps {
-  user: IRadarUser
+  user: IUserProfilePreview
   onClose: () => void
   onMessage: () => void
-  isUserConnected: () => boolean
   sendConnection: () => void
-  deleteConnection: () => void
   isConnectionPending: () => boolean
 }
 
@@ -21,16 +22,17 @@ export const UserProfileModalNative: React.FC<UserProfileModalNativeProps> = ({
   user,
   onClose,
   onMessage,
-  isUserConnected,
   sendConnection,
-  deleteConnection,
   isConnectionPending,
 }) => {
   const scale = useSharedValue(1)
-  const { getLocalConnectionState, setLocalConnectionState, removeConnection } = useConnectionStore()
+  const { getLocalConnectionState, setLocalConnectionState } = useConnectionStore()
 
+  const profile = user.Profile
+  const name = user.displayName?.trim() || "Usuario"
   const localState = getLocalConnectionState(user.userId)
-  const connectionMade = localState === "connected" || isUserConnected()
+  const viewerId = useAuthStore((state) => state.user?.userId)
+  const { connected, removing, removalFailed, removeFriend } = useFriendRemoval(user.userId)
   const isPending = localState === "pending" || isConnectionPending()
 
   const animatedStyle = useAnimatedStyle(() => ({
@@ -45,15 +47,8 @@ export const UserProfileModalNative: React.FC<UserProfileModalNativeProps> = ({
     sendConnection()
   }
 
-  const handleDeleteConnection = () => {
-    setLocalConnectionState(user.userId, null)
-    deleteConnection()
-    //removeConnection(user.userId)
-  }
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <View style={styles.modal}>
+    <FeedbackDialog onClose={onClose} overlayStyle={styles.overlay} panelStyle={styles.modal}>
           <LinearGradient
             colors={["#1DE3F2", "#00FFB3"]}
             start={{ x: 0, y: 0 }}
@@ -67,10 +62,10 @@ export const UserProfileModalNative: React.FC<UserProfileModalNativeProps> = ({
 
           <View style={styles.avatarContainer}>
             <View style={styles.avatarLarge}>
-              {user.Profile?.photoUrl ? (
-                <Image source={{ uri: user.Profile.photoUrl }} style={styles.avatarImage} />
+              {profile?.photoUrl ? (
+                <Image source={{ uri: profile.photoUrl }} style={styles.avatarImage} />
               ) : (
-                <Text style={styles.avatarLargeText}>{user.displayName?.[0]?.toUpperCase() || "?"}</Text>
+                <Text style={styles.avatarLargeText}>{name[0].toUpperCase()}</Text>
               )}
             </View>
           </View>
@@ -83,22 +78,22 @@ export const UserProfileModalNative: React.FC<UserProfileModalNativeProps> = ({
               </View>
 
               <Text style={styles.profileName}>
-                {user.Profile.showAge ? `${user.displayName}, ${user.Profile.age}` : user.displayName}
+                {profile?.showAge && profile.age != null ? `${name}, ${profile.age}` : name}
               </Text>
 
-              {user.Profile.showLocation && (
+              {profile?.showLocation && (
                 <View style={styles.locationContainer}>
                   <MapPin color="#8B8B8B" size={16} />
-                  <Text style={styles.locationText}>{user.Profile.province || "Cerca"}</Text>
+                  <Text style={styles.locationText}>{profile.province || "Cerca"}</Text>
                 </View>
               )}
             </View>
 
-            {user.Profile.interests && user.Profile.interests.length > 0 && (
+            {profile?.interests && profile.interests.length > 0 && (
               <View style={styles.section}>
                 <Text style={styles.sectionTitle}>Intereses</Text>
                 <View style={styles.interestsGrid}>
-                  {user.Profile.interests.map((interest, index) => (
+                  {profile.interests.map((interest, index) => (
                     <View key={index} style={styles.interestChip}>
                       <Text style={styles.interestText}>{interest}</Text>
                     </View>
@@ -107,32 +102,31 @@ export const UserProfileModalNative: React.FC<UserProfileModalNativeProps> = ({
               </View>
             )}
 
-            {user.Profile.bio && (
+            {profile?.bio && (
               <View style={styles.section}>
                 <Text style={styles.sectionTitle}>Sobre mí</Text>
-                <Text style={styles.aboutText}>{user.Profile.bio}</Text>
+                <Text style={styles.aboutText}>{profile.bio}</Text>
               </View>
             )}
 
-            {connectionMade ? (
-              <>
-                <TouchableOpacity style={styles.messageButton} onPress={onMessage}>
-                  <LinearGradient
-                    colors={["#00FFB3", "#1DE3F2"]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
-                    style={styles.messageButtonGradient}
-                  >
-                    <MessageCircle color="#000000" size={20} />
-                    <Text style={styles.messageButtonText}>Enviar mensaje</Text>
-                  </LinearGradient>
-                </TouchableOpacity>
-
-                <TouchableOpacity style={styles.deleteButton} onPress={handleDeleteConnection}>
-                  <HeartOff color="#FF005C" size={20} />
-                  <Text style={styles.deleteButtonText}>Eliminar amigo</Text>
-                </TouchableOpacity>
-              </>
+            {viewerId && viewerId !== user.userId && (
+              <TouchableOpacity accessibilityRole="button" style={styles.messageButton} onPress={onMessage}>
+                <LinearGradient
+                  colors={["#00FFB3", "#1DE3F2"]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={styles.messageButtonGradient}
+                >
+                  <MessageCircle color="#000000" size={20} />
+                  <Text style={styles.messageButtonText}>Enviar mensaje</Text>
+                </LinearGradient>
+              </TouchableOpacity>
+            )}
+            {connected ? (
+              <TouchableOpacity accessibilityRole="button" style={styles.deleteButton} onPress={removeFriend} disabled={removing}>
+                <HeartOff color="#FF005C" size={20} />
+                <Text style={styles.deleteButtonText}>Eliminar amigo</Text>
+              </TouchableOpacity>
             ) : isPending ? (
               <View style={styles.pendingButton}>
                 <Clock color="#EAB308" size={20} />
@@ -146,10 +140,11 @@ export const UserProfileModalNative: React.FC<UserProfileModalNativeProps> = ({
                 </TouchableOpacity>
               </Animated.View>
             )}
+            {removalFailed && (
+              <Text accessibilityRole="alert" style={styles.deleteButtonText}>No se pudo eliminar al amigo. Volvé a intentarlo.</Text>
+            )}
           </ScrollView>
-        </View>
-      </View>
-    </Modal>
+    </FeedbackDialog>
   )
 }
 

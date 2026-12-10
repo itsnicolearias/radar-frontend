@@ -1,14 +1,22 @@
 "use client";
 
+import { DialogPresence } from "@radar/ui/feedback/dialog"
 import { useEffect, useRef, useState, Suspense } from "react";
 import { useRouter, useParams, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ArrowLeft, X, Send, Trash2, MoreVertical } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
-import { useChatStore, useAuthStore, useSocketEvent, useConnectionStore } from "@radar/features";
+import { motion, AnimatePresence } from "framer-motion"
+import { useReducedMotion } from "@radar/ui/feedback/use-reduced-motion";
+import { useChatStore, useAuthStore, useConnectionStore, useRadarStore } from "@radar/features";
 import { messageService, emitSocketEvent, signalService, connectionService } from "@radar/api";
-import type { IMessageResponse, IRadarUser } from "@radar/types";
+import type { IMessageResponse, IUserProfilePreview } from "@radar/types";
 import { UserProfileModal } from "@radar/ui";
+
+import { FeedbackView } from "@radar/ui/feedback/feedback-view"
+import { useInteractionCues } from "@radar/features/ui/use-interaction-cues"
+import { useConversationHistory } from "@radar/features/chat/use-conversation-history"
+import { getConversationPeer } from "@radar/features/chat/get-conversation-peer"
+import { refreshUnreadMessages } from "@radar/features/chat/use-unread-messages"
 
 function ChatConversationPage() {
   const t = useTranslations("chatPage.conversation");
@@ -21,75 +29,50 @@ function ChatConversationPage() {
   const signalId = searchParams.get("signalId");
 
   const { user } = useAuthStore();
-  const { messages, setMessages, addMessage, resetUnreadCount, replyingToSignal, setReplyingToSignal, removeMessage, removeConversation } = useChatStore();
+  const { chats, messages, addMessage, setActivePeer, replyingToSignal, setReplyingToSignal, removeMessage, removeConversation } = useChatStore();
   const { connections, myPendingRequests } = useConnectionStore();
   const [message, setMessage] = useState("");
   const [showProfileModal, setShowProfileModal] = useState(false);
-  const [profileUser, setProfileUser] = useState<IRadarUser | null>(null);
+  const [profileUser, setProfileUser] = useState<IUserProfilePreview | null>(null);
   const [showOptionsMenu, setShowOptionsMenu] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [optimisticMessages, setOptimisticMessages] = useState<IMessageResponse[]>([]);
 
-  const allMessages = [...(messages[userId] || []), ...optimisticMessages];
-  const userMessages = allMessages.filter((msg) => !msg.deletedFor?.includes(user!.userId));
+  const { play: announceMessage, claim: claimMessage, cueFor: messageCue } = useInteractionCues(userId)
+  const sendSequence = useRef(0)
+  const reducedMotion = useReducedMotion()
+  useEffect(() => {
+    setActivePeer(userId)
+    return () => { setActivePeer(null) }
+  }, [userId, setActivePeer])
+
+  const allMessages = [...(messages[userId] || []), ...optimisticMessages.filter((item) => item.receiverId === userId)];
+  const userMessages = allMessages.filter((msg) => !msg.deletedFor?.includes(user?.userId ?? ""));
 
   useEffect(() => {
     if (!signalId) return;
     signalService.getSignalById(signalId).catch((error) => console.error("[chat] Error fetching signal:", error));
   }, [signalId]);
 
-  useEffect(() => {
-    const fetchMessages = async () => {
-      try {
-        const data = await messageService.getMessages(userId);
-        setMessages(userId, data);
-        resetUnreadCount(userId);
-
-        const unreadMessages = data.filter((msg) => !msg.isRead && msg.receiverId === user?.userId && !msg.deletedFor?.includes(user?.userId));
-        if (unreadMessages.length > 0) {
-          await messageService.markAsRead(unreadMessages.map((msg) => msg.messageId));
-        }
-      } catch (error) {
-        console.error("[chat] Error fetching messages:", error);
-      }
-    };
-    fetchMessages();
-  }, [userId, setMessages, resetUnreadCount, user?.userId]);
-
-  useSocketEvent<IMessageResponse>(
-    "new-message",
-    async (incoming) => {
-      if (incoming.senderId === userId || incoming.receiverId === userId) {
-        addMessage(userId, incoming);
-        if (incoming.senderId === userId && !incoming.isRead) {
-          try {
-            await messageService.markAsRead([incoming.messageId]);
-          } catch (error) {
-            console.error("[chat] Error marking message as read:", error);
-          }
-        }
-      }
-    },
-    [userId, addMessage],
-  );
+  useConversationHistory(userId, announceMessage);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages[userId], optimisticMessages]);
+    messagesEndRef.current?.scrollIntoView({ behavior: reducedMotion ? "instant" : "smooth" });
+  }, [messages[userId], optimisticMessages, reducedMotion]);
 
   const handleSendMessage = async () => {
-    if (!message.trim()) return;
+    if (!message.trim() || !user?.userId || !userId || userId === user.userId) return;
 
+    const token = useAuthStore.getState().token;
     const optimisticMessage: IMessageResponse = {
-      messageId: `temp-${Date.now()}`,
-      senderId: user!.userId,
+      messageId: `temp-${++sendSequence.current}`,
+      senderId: user.userId,
       receiverId: userId,
       content: message,
       createdAt: new Date(),
       isRead: false,
+      deletedFor: [],
       Signal: replyingToSignal ? replyingToSignal : undefined,
-      Sender: user as any,
-      Receiver: {} as any,
     };
 
     setOptimisticMessages((prev) => [...prev, optimisticMessage]);
@@ -104,22 +87,27 @@ function ChatConversationPage() {
         signalId: replyingToSignal ? replyingToSignal.signalId : undefined,
       };
       const sent = await messageService.sendMessage(messageData);
-      emitSocketEvent("send-message", messageData);
+      if (token === useAuthStore.getState().token) emitSocketEvent("send-message", messageData);
       setOptimisticMessages((prev) => prev.filter((m) => m.messageId !== optimisticMessage.messageId));
+      if (token !== useAuthStore.getState().token) return;
       addMessage(userId, sent);
+      announceMessage(sent.messageId);
     } catch (error) {
       console.error("[chat] Error sending message:", error);
       setOptimisticMessages((prev) => prev.filter((m) => m.messageId !== optimisticMessage.messageId));
+      if (token !== useAuthStore.getState().token) return;
+      setMessage((draft) => draft || messageContent);
       alert(t("errors.sendMessage"));
     }
   };
 
   const formatTimestamp = (date: string) => new Date(date).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
 
-  const firstMsg = userMessages[0];
-  const name = firstMsg ? (firstMsg.senderId === userId ? firstMsg?.Sender?.displayName : firstMsg?.Receiver?.displayName) : t("titleFallback");
-  const photoUrl = firstMsg ? (firstMsg.senderId === userId ? firstMsg.Sender?.Profile?.photoUrl : firstMsg.Receiver.Profile?.photoUrl) : "";
-  const distance = firstMsg ? (firstMsg.senderId === userId ? firstMsg.Sender.distance : firstMsg.Receiver.distance) : 0;
+  const nearbyPeer = useRadarStore((state) => state.nearbyUsers.find((item) => item.userId === userId))
+  const peer = getConversationPeer(userId, userMessages, chats, connections) ?? nearbyPeer;
+  const name = peer?.displayName?.trim() || t("titleFallback");
+  const photoUrl = peer?.Profile?.photoUrl;
+  const distance = peer?.distance;
 
   const formatDistanceLabel = (value?: number) => {
     if (!value) return distanceT("near");
@@ -128,7 +116,6 @@ function ChatConversationPage() {
     return `${(value / 1000).toFixed(1)}km`;
   };
 
-  const isUserConnected = (id: string): boolean => connections.some((c) => c.receiverId === id || c.senderId === id);
   const isConnectionPending = (id: string): boolean => myPendingRequests.some((c) => c.receiverId === id);
   const formatProfileDistance = (distance?: number) => {
     if (distance == null) return profileT("near");
@@ -153,6 +140,7 @@ function ChatConversationPage() {
     try {
       await messageService.deleteConversation(userId);
       removeConversation(userId);
+      void refreshUnreadMessages();
       router.push("/chats");
     } catch (error) {
       console.error("[chat] Error deleting conversation:", error);
@@ -165,17 +153,17 @@ function ChatConversationPage() {
       <div className="absolute inset-0 pointer-events-none" style={{ background: "radial-gradient(circle at 50% 20%, rgba(0, 255, 179, 0.08) 0%, transparent 60%)" }} />
 
       <header className="relative z-10 bg-[#1A1A1A]/50 backdrop-blur-lg p-6 pt-12 flex items-center gap-4 border-b border-[#00FFB3]/20">
-        <button onClick={() => router.back()} className="w-10 h-10 bg-[#1A1A1A] rounded-full flex items-center justify-center transition-transform hover:scale-110 border border-[#00FFB3]/30">
+        <button onClick={() => router.back()} className="w-10 h-10 bg-[#1A1A1A] rounded-full flex items-center justify-center transition-transform motion-safe:hover:scale-110 border border-[#00FFB3]/30">
           <ArrowLeft className="w-5 h-5 text-[#00FFB3]" />
         </button>
 
         <button
           onClick={() => {
-            if (!firstMsg) return;
-            const otherUser = firstMsg.senderId === userId ? firstMsg.Sender : firstMsg.Receiver;
-            setProfileUser(otherUser as IRadarUser);
+            if (!peer) return;
+            setProfileUser(peer);
             setShowProfileModal(true);
           }}
+          disabled={!peer}
           className="flex items-center gap-3 flex-1"
         >
           <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center border-2 border-[#00FFB3]/50">
@@ -197,7 +185,7 @@ function ChatConversationPage() {
         <div className="relative">
           <button
             onClick={() => setShowOptionsMenu(!showOptionsMenu)}
-            className="w-10 h-10 bg-[#1A1A1A] rounded-full flex items-center justify-center transition-transform hover:scale-110 border border-[#00FFB3]/30"
+            className="w-10 h-10 bg-[#1A1A1A] rounded-full flex items-center justify-center transition-transform motion-safe:hover:scale-110 border border-[#00FFB3]/30"
           >
             <MoreVertical className="w-5 h-5 text-[#00FFB3]" />
           </button>
@@ -205,9 +193,9 @@ function ChatConversationPage() {
           <AnimatePresence>
             {showOptionsMenu && (
               <motion.div
-                initial={{ opacity: 0, scale: 0.95, y: -10 }}
+                initial={reducedMotion ? false : { opacity: 0, scale: 0.95, y: -10 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.95, y: -10 }}
+                exit={reducedMotion ? undefined : { opacity: 0, scale: 0.95, y: -10 }}
                 className="absolute right-0 top-12 bg-[#1A1A1A] border border-[#00FFB3]/30 rounded-xl shadow-2xl z-50 min-w-[200px] overflow-hidden"
               >
                 <button
@@ -227,14 +215,14 @@ function ChatConversationPage() {
       </header>
 
       <div className="relative flex-1 overflow-y-auto px-6 py-6 flex flex-col">
-        {userMessages.map((msg, index) => {
+        {userMessages.map((msg) => {
           const isSent = msg.senderId === user?.userId;
           return (
-            <motion.div
+            <FeedbackView
               key={msg.messageId}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: index * 0.05 }}
+              effect="message"
+              cue={messageCue(msg.messageId)}
+              claim={claimMessage}
               className={`flex flex-col max-w-[75%] mb-4 group ${isSent ? "self-end items-end" : "self-start items-start"}`}
             >
               <div className="relative">
@@ -250,15 +238,15 @@ function ChatConversationPage() {
                 {!msg.messageId.startsWith("temp-") && (
                   <button
                     onClick={() => handleDeleteMessage(msg.messageId)}
-                    className="absolute -top-2 -right-2 w-6 h-6 bg-[#FF005C] rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-lg"
+                    className="absolute -top-2 -right-2 w-6 h-6 bg-[#FF005C] rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity shadow-lg"
                     title={t("deleteMessage")}
                   >
                     <Trash2 className="w-3 h-3 text-white" />
                   </button>
                 )}
               </div>
-              <span className="text-xs text-[#C5C5C5] mt-1 px-1">{formatTimestamp(String(msg.createdAt))}</span>
-            </motion.div>
+              <span className="text-xs text-[#C5C5C5] mt-1 px-1">{msg.messageId.startsWith("temp-") ? t("sending") : formatTimestamp(String(msg.createdAt))}</span>
+            </FeedbackView>
           );
         })}
         <div ref={messagesEndRef} />
@@ -268,7 +256,7 @@ function ChatConversationPage() {
         <div className="relative bg-[#1A1A1A] p-3 mx-6 mb-2 rounded-xl border border-[#00FFB3]/20">
           <p className="text-xs text-[#C5C5C5]">{t("replyingSignal")}</p>
           <p className="text-sm text-white">{replyingToSignal.note}</p>
-          <button onClick={() => setReplyingToSignal(null)} className="absolute top-2 right-2 p-1 bg-black/50 rounded-full hover:scale-110 transition-transform">
+          <button onClick={() => setReplyingToSignal(null)} className="absolute top-2 right-2 p-1 bg-black/50 rounded-full motion-safe:hover:scale-110 transition-transform">
             <X className="w-4 h-4 text-[#C5C5C5]" />
           </button>
         </div>
@@ -285,41 +273,41 @@ function ChatConversationPage() {
             className="flex-1 h-14 px-4 bg-[#1A1A1A] backdrop-blur-sm border border-[#00FFB3]/30 rounded-full focus:ring-2 focus:ring-[#00FFB3]/50 text-white placeholder-white/50 outline-none transition-all"
           />
           <button
+            aria-label={t("send")}
             onClick={handleSendMessage}
             disabled={!message.trim()}
-            className="w-14 h-14 bg-gradient-to-r from-[#00FFB3] to-[#1DE3F2] rounded-full flex items-center justify-center shadow-lg shadow-[#00FFB3]/30 hover:scale-110 transition-transform disabled:opacity-50 disabled:hover:scale-100"
+            className="w-14 h-14 bg-gradient-to-r from-[#00FFB3] to-[#1DE3F2] rounded-full flex items-center justify-center shadow-lg shadow-[#00FFB3]/30 motion-safe:hover:scale-110 transition-transform disabled:opacity-50 disabled:hover:scale-100"
           >
             <Send className="w-5 h-5 text-black" />
           </button>
         </div>
       </div>
 
-      {showProfileModal && profileUser && (
-        <UserProfileModal
-          user={profileUser}
-          onClose={() => setShowProfileModal(false)}
-          onMessage={() => setShowProfileModal(false)}
-          isUserConnected={() => isUserConnected(profileUser.userId)}
-          sendConnection={() => connectionService.createConnection(profileUser.userId)}
-          deleteConnection={() => {
-            const found = connections.find((c) => c.receiverId === profileUser.userId || c.senderId === profileUser.userId);
-            return found ? connectionService.deleteConnection(found.connectionId) : Promise.resolve();
-          }}
-          isConnectionPending={() => isConnectionPending(profileUser.userId)}
-          labels={{
-            near: profileT("near"),
-            distanceMeters: (count) => profileT("distanceMeters", { count }),
-            distanceKm: (count) => profileT("distanceKm", { count }),
-            distanceLabel: (distance) => formatProfileDistance(distance),
-            interests: profileT("interests"),
-            about: profileT("about"),
-            message: profileT("message"),
-            removeFriend: profileT("removeFriend"),
-            pending: profileT("pending"),
-            sendRequest: profileT("sendRequest"),
-          }}
-        />
-      )}
+      <DialogPresence>
+        {showProfileModal && profileUser && (
+          <UserProfileModal
+            user={profileUser}
+            onClose={() => setShowProfileModal(false)}
+            onMessage={() => setShowProfileModal(false)}
+            sendConnection={() => connectionService.createConnection(profileUser.userId)}
+            isConnectionPending={() => isConnectionPending(profileUser.userId)}
+            labels={{
+              near: profileT("near"),
+              unnamed: profileT("unnamed"),
+              distanceMeters: (count) => profileT("distanceMeters", { count }),
+              distanceKm: (count) => profileT("distanceKm", { count }),
+              distanceLabel: (distance) => formatProfileDistance(distance),
+              interests: profileT("interests"),
+              about: profileT("about"),
+              message: profileT("message"),
+              removeFriend: profileT("removeFriend"),
+              removeFriendError: profileT("removeFriendError"),
+              pending: profileT("pending"),
+              sendRequest: profileT("sendRequest"),
+            }}
+          />
+        )}
+      </DialogPresence>
     </div>
   );
 }

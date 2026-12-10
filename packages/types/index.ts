@@ -6,10 +6,11 @@ export interface IUser {
   displayName: string | null
   birthDate: Date | null
   isVerified: boolean
+  emailVerificationRequired?: boolean
   invisibleMode?: boolean
   isVisible?: boolean
-  lastLatitude?: number | null
-  lastLongitude?: number | null
+  lastLatitude?: number | string | null
+  lastLongitude?: number | string | null
   lastSeenAt?: Date | null
   createdAt?: string
   updatedAt?: string
@@ -54,10 +55,12 @@ export interface IMessageResponse {
   updatedAt?: Date
   deletedFor: string[]
   readAt?: string
-  Sender: Partial<IRadarUser>
-  Receiver: Partial<IRadarUser>
+  Sender?: Partial<IUserProfilePreview> | null
+  Receiver?: Partial<IUserProfilePreview> | null
   Signal?: IRadarSignal | null
 }
+
+export type MessageSocketEvent = IMessageResponse | { senderId: string; timestamp: string }
 
 export interface IMarkAsReadResponse {
   message: string
@@ -70,7 +73,15 @@ export interface IUnreadMessagesResponse {
 export interface INotificationResponse {
   notificationId: string
   userId: string
-  type: "MESSAGE" | "CONNECTION_REQUEST" | "CONNECTION_ACCEPTED"
+  type:
+    | "MESSAGE"
+    | "CONNECTION_REQUEST"
+    | "CONNECTION_ACCEPTED"
+    | "new_message"
+    | "connection_request"
+    | "connection_accept"
+    | "signal_reply"
+    | "profile_viewed"
   message: string
   isRead: boolean
   createdAt: Date
@@ -147,7 +158,7 @@ export interface IRadarSignal {
 
 export interface IRadarNearbyResponse {
   users: IRadarUser[]
-  events: any[]
+  events: IEventResponse[]
   signals: IRadarSignal[]
 }
 
@@ -216,8 +227,8 @@ export interface IProfileViewResponse {
     firstName: string
     lastName: string
     displayName: string | null
-    Profile: Partial<IProfile>
-  }
+    Profile?: Partial<IProfile> | null
+  } | null
 }
 
 export interface IRadarUser {
@@ -244,39 +255,131 @@ export interface IRadarUser {
   }
 }
 
-export interface IEventResponse {
+export type IUserProfilePreview = Pick<IRadarUser, "userId"> &
+  Partial<Pick<IRadarUser, "displayName" | "distance">> & {
+    Profile?: Partial<IRadarUser["Profile"]> | null
+  }
+
+export interface EventPlaceMetadata {
+  venueName?: string | null
+  city?: string | null
+  province?: string | null
+  countryCode?: string | null
+  placeId?: string | null
+  geocodingProvider?: string | null
+  timezone?: string | null
+}
+
+export type EventSourceType = "user" | "community" | "official" | "external"
+
+export interface IEventResponse extends EventPlaceMetadata {
+  locationSource?: "geocoded" | "manual" | null
   eventId: string
-  userId: string
+  userId: string | null
   title: string
-  description: string
-  location: string
-  latitude: number
-  longitude: number
+  description: string | null
+  location: string | null
+  latitude: number | null
+  longitude: number | null
   startDate: string
-  endDate: string
+  endDate: string | null
   isPublic: boolean
-  maxAttendees: number
-  price: number
+  maxAttendees: number | null
+  price: number | null
+  currency?: string | null
+  sourceType?: EventSourceType | null
+  sourceName?: string | null
+  sourceUrl?: string | null
+  ticketUrl?: string | null
+  publicationStatus?: string | null
+  publishedAt?: string | null
+  organizerName?: string | null
+  Organizer?: { userId: string; displayName: string | null } | null
+  imageUrl?: string | null
+  imageAuthorized?: boolean | null
+  canEdit?: boolean | null
+  canDelete?: boolean | null
   createdAt: string
   updatedAt: string
   distance?: number
-  attendeesCount?: number
-  category?: string
-  InterestedUsers?: IUser[]
+  /** Legacy count of users who marked interest. */
+  attendeesCount?: number | null
+  interestedCount?: number | null
+  confirmedAttendeesCount?: number | null
+  category?: string | null
+  InterestedUsers?: Pick<IUser, "userId">[]
 }
 
-export interface IEventCreatePayload {
-  title?: string
+export type IEventApiResponse = Omit<IEventResponse, "latitude" | "longitude" | "price" | "distance"> & {
+  latitude: string | number | null
+  longitude: string | number | null
+  price: string | number | null
+  distance?: string | number | null
+}
+
+export interface EventWriteFields {
+  title: string
   description?: string
-  location?: string
-  latitude?: number
-  longitude?: number
-  startDate?: string
-  endDate?: string
+  venueName?: string | null
+  startDate: string
+  endDate: string
   isPublic?: boolean
   maxAttendees?: number
   price?: number
+  category?: string
 }
+
+export interface PlaceCoordinates {
+  latitude: number
+  longitude: number
+}
+
+export type EventLocationWrite = {
+  locationSource: "geocoded"
+  locationConfirmed: true
+  placeId: string
+  confirmedCoordinates: PlaceCoordinates
+} | (PlaceCoordinates & {
+  locationSource: "manual"
+  locationConfirmed: true
+  location: string
+  city: string
+  province: string
+  countryCode: string
+  timezone: string
+})
+
+export type IEventCreatePayload = EventWriteFields & EventLocationWrite
+export type IEventUpdatePayload = Partial<EventWriteFields> & (EventLocationWrite | { locationSource?: never })
+
+export interface EventPlaceSearch {
+  address: string
+  city: string
+  province: string
+  countryCode?: string
+  kind?: "address" | "venue"
+}
+
+export interface EventPlace extends EventPlaceMetadata, PlaceCoordinates {
+  location: string
+  locationSource?: "geocoded" | "manual" | null
+  precision?: "approximate" | "exact"
+}
+
+export interface GeocodedPlace extends EventPlace {
+  placeId: string
+  geocodingProvider: string
+  city: string
+  province: string
+  countryCode: string
+  timezone: string
+  precision: "approximate" | "exact"
+}
+
+export type EventsListQuery = { page?: number; limit?: number } & (
+  | (PlaceCoordinates & { radius: number })
+  | { latitude?: never; longitude?: never; radius?: never }
+)
 
 export interface IEventsListResponse {
   rows: IEventResponse[]
@@ -291,7 +394,7 @@ export type SocketEvents = {
   typing: { receiverId: string }
   "stop-typing": { receiverId: string }
   "location-updated": { userId: string; latitude: number; longitude: number }
-  "new-message": IMessageResponse
+  "new-message": MessageSocketEvent
   "new-connection-request": IConnectionResponse
   "connection-request-accepted": IConnectionResponse
   "user-typing": { userId: string }

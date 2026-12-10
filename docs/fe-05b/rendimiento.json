@@ -1,0 +1,103 @@
+{
+  "browser": "156.0.8078.79",
+  "windowMs": 8000,
+  "rounds": 3,
+  "platforms": {
+    "next": {
+      "before": [
+        {
+          "frameP95Ms": 16.799999999999272,
+          "gapsOver25Ms": 4,
+          "mainThreadMsPerSecond": 165.72446466742505,
+          "scriptMsPerSecond": 18.11867945047939,
+          "apiRequests": 0
+        },
+        {
+          "frameP95Ms": 16.799999999999272,
+          "gapsOver25Ms": 0,
+          "mainThreadMsPerSecond": 165.54120779529234,
+          "scriptMsPerSecond": 18.167181269297597,
+          "apiRequests": 0
+        },
+        {
+          "frameP95Ms": 16.799999999999272,
+          "gapsOver25Ms": 0,
+          "mainThreadMsPerSecond": 143.3860846521163,
+          "scriptMsPerSecond": 17.394684867121676,
+          "apiRequests": 0
+        }
+      ],
+      "after": [
+        {
+          "frameP95Ms": 16.700000000000728,
+          "gapsOver25Ms": 0,
+          "mainThreadMsPerSecond": 131.21726981275654,
+          "scriptMsPerSecond": 16.732158227611244,
+          "apiRequests": 0
+        },
+        {
+          "frameP95Ms": 16.799999999999272,
+          "gapsOver25Ms": 0,
+          "mainThreadMsPerSecond": 112.55909596609872,
+          "scriptMsPerSecond": 11.527432278710453,
+          "apiRequests": 0
+        },
+        {
+          "frameP95Ms": 16.700000000000728,
+          "gapsOver25Ms": 0,
+          "mainThreadMsPerSecond": 114.79486987174678,
+          "scriptMsPerSecond": 12.77769444236106,
+          "apiRequests": 0
+        }
+      ]
+    },
+    "expo": {
+      "before": [
+        {
+          "frameP95Ms": 16.700000000000728,
+          "gapsOver25Ms": 0,
+          "mainThreadMsPerSecond": 70.30163165510702,
+          "scriptMsPerSecond": 20.5793124095604,
+          "apiRequests": 0
+        },
+        {
+          "frameP95Ms": 16.700000000000728,
+          "gapsOver25Ms": 0,
+          "mainThreadMsPerSecond": 73.82694134706735,
+          "scriptMsPerSecond": 21.121681084054202,
+          "apiRequests": 0
+        },
+        {
+          "frameP95Ms": 16.700000000000728,
+          "gapsOver25Ms": 1,
+          "mainThreadMsPerSecond": 65.16862921573039,
+          "scriptMsPerSecond": 17.58606465161629,
+          "apiRequests": 0
+        }
+      ],
+      "after": [
+        {
+          "frameP95Ms": 16.700000000000728,
+          "gapsOver25Ms": 0,
+          "mainThreadMsPerSecond": 66.46099228721077,
+          "scriptMsPerSecond": 19.74386539495231,
+          "apiRequests": 0
+        },
+        {
+          "frameP95Ms": 16.799999999999272,
+          "gapsOver25Ms": 1,
+          "mainThreadMsPerSecond": 78.51606935260071,
+          "scriptMsPerSecond": 23.808892833481252,
+          "apiRequests": 0
+        },
+        {
+          "frameP95Ms": 16.700000000000728,
+          "gapsOver25Ms": 0,
+          "mainThreadMsPerSecond": 62.51625081254062,
+          "scriptMsPerSecond": 18.03152657632882,
+          "apiRequests": 0
+        }
+      ]
+    }
+  }
+}

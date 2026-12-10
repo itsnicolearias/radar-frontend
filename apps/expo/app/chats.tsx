@@ -1,28 +1,38 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { showFeedback } from "@radar/features/notifications/use-feedback-store"
+import { DialogPresence } from "@radar/ui/feedback/dialog.native"
+import { useCallback, useState } from "react"
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image } from "react-native"
-import { useRouter } from "expo-router"
+import { useFocusEffect, useRouter } from "expo-router"
 import { MessageCircle, Users, Check, X, Crown } from "lucide-react-native"
 import { MotiView } from "moti"
 import { useChatStore, useConnectionStore, useSocketEvent, useProfileViewsStore, useAuthStore } from "@radar/features"
 import { messageService, connectionService, profileViewService } from "@radar/api"
-import type { IMessageResponse, IConnectionResponse, IRadarUser } from "@radar/types"
+import type { IConnectionResponse, IUserProfilePreview } from "@radar/types"
 import { BottomNavNative } from "../../../packages/ui/navigation/bottom-nav.native"
 import { formatDistance } from "../../../lib/utils/format-distance"
 import { UserProfileModalNative } from "@radar/ui/profile/user-profile-modal.native"
+
+import { FeedbackView } from "@radar/ui/feedback/feedback-view.native"
+import { useAcceptedConnectionNotifications } from "@radar/features/notifications/use-accepted-connection-notifications"
+import { claimUnreadCue } from "@radar/features/chat/use-unread-messages"
 
 export default function ChatsScreen() {
   const router = useRouter()
   const [activeTab, setActiveTab] = useState<"chats" | "solicitudes" | "conectados">("chats")
 
-  const { user } = useAuthStore()
-  const { chats, setChats, updateChatLastMessage, incrementUnreadCount } = useChatStore()
-  const { connections, pendingRequests, setConnections, setPendingRequests, myPendingRequests, setMyPendingRequests, removeConnection } = useConnectionStore()
+  const { user, token } = useAuthStore()
+  const { chats, setChats, unreadCues } = useChatStore()
+  const { connections, pendingRequests, setConnections, setPendingRequests, myPendingRequests, setMyPendingRequests } = useConnectionStore()
   const { profileViews, setProfileViews } = useProfileViewsStore()
-  const [selectedUser, setSelectedUser] = useState<IRadarUser | null>(null)
+  const { unreadAcceptedNotifications, markingNotificationIds, markNotificationAsRead } = useAcceptedConnectionNotifications()
+  const [selectedUser, setSelectedUser] = useState<IUserProfilePreview | null>(null)
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
+    if (!token) return
+    let active = true
+
     const fetchData = async () => {
       try {
         const [chatsData, connectionsData, requestsData, viewsData, pendingData] = await Promise.all([
@@ -30,9 +40,10 @@ export default function ChatsScreen() {
           connectionService.getAcceptedConnections(),
           connectionService.getPendingConnections(),
           profileViewService.getProfileViews(),
-          connectionService.getMyPendingConnections()
+          connectionService.getMyPendingConnections(),
         ])
 
+        if (!active || token !== useAuthStore.getState().token) return
         setChats(chatsData)
         setConnections(connectionsData)
         setPendingRequests(requestsData)
@@ -44,16 +55,8 @@ export default function ChatsScreen() {
     }
 
     fetchData()
-  }, [setChats, setConnections, setPendingRequests, setProfileViews])
-
-  useSocketEvent<IMessageResponse>(
-    "new-message",
-    (message) => {
-      updateChatLastMessage(message.senderId, message)
-      incrementUnreadCount(message.senderId)
-    },
-    [updateChatLastMessage, incrementUnreadCount],
-  )
+    return () => { active = false }
+  }, [setChats, setConnections, setPendingRequests, setProfileViews, setMyPendingRequests, token]))
 
   useSocketEvent<IConnectionResponse>(
     "new-connection-request",
@@ -75,9 +78,12 @@ export default function ChatsScreen() {
   }
 
   const handleAcceptConnection = async (connectionId: string) => {
+    const token = useAuthStore.getState().token
     try {
       await connectionService.updateConnection(connectionId, "accepted")
-      setPendingRequests(pendingRequests.filter((r) => r.connectionId !== connectionId))
+      if (token !== useAuthStore.getState().token) return
+      setPendingRequests(useConnectionStore.getState().pendingRequests.filter((r) => r.connectionId !== connectionId))
+      showFeedback("Conexión aceptada", "success")
     } catch (error) {
       console.error("[v0] Error accepting connection:", error)
     }
@@ -107,42 +113,28 @@ export default function ChatsScreen() {
   }
 
   const filteredPendingRequests = pendingRequests.filter((req) => (req.Sender?.distance || 0) < 50)
-  const filteredChats = chats.filter((chat) => (chat.user.distance || 0) < 50)
 
   const handleViewProfile = (userId: string) => {
     // Find user in pendingRequests or connections
     const request = pendingRequests.find((r) => r.Sender.userId === userId)
-    if (request) {
-      setSelectedUser(request.Sender as IRadarUser)
+    if (request?.Sender.userId) {
+      setSelectedUser({ ...request.Sender, userId: request.Sender.userId })
     }
   }
 
-    const handleViewThisProfile = (userId: string) => {
-      // Find user in profile views
-      const request = profileViews.find((p) => p.viewerId === userId)
-      if (request) {
-        setSelectedUser(request.Viewer as IRadarUser)
-      }
-    }
-  
     const handleViewFriendProfile = (userId: string) => {
       // Find user in friends
       const request = connections.find((c) => c.receiverId === userId || c.senderId === userId)
   
       const user = request?.receiverId === userId ? request?.Receiver : request?.Sender
-      if (user) {
-        setSelectedUser(user as IRadarUser)
+      if (user?.userId) {
+        setSelectedUser({ ...user, userId: user.userId })
       }
     }
 
   const handleMessageUser = (userId: string) => {
       setSelectedUser(null)
       router.push(`/chats/${userId}`)
-    }
-  
-    const isUserConnected = (userId: string): boolean => {
-      const isConnected = connections.some((c) => c.receiverId === userId || c.senderId === userId)
-      return isConnected
     }
   
     const handleConnect = async (receiverId: string) => {
@@ -153,17 +145,6 @@ export default function ChatsScreen() {
       }
     }
   
-    const handleDeleteConnection = async (userId: string) => {
-      try {
-        const conecc = connections.find((c => (c.receiverId === userId || c.senderId === userId)))
-        if (!conecc) return
-        const { connectionId } = conecc
-        await connectionService.deleteConnection(connectionId)
-        removeConnection(connectionId)
-      } catch (error) {
-        console.error("[v0] Error:", error)
-      }
-    }
   
     const isTheConnectionPending = (userId: string): boolean => {
       const isPending = myPendingRequests.some((c) => c.receiverId === userId)
@@ -196,9 +177,9 @@ export default function ChatsScreen() {
           >
             <Users size={16} color={activeTab === "solicitudes" ? "#000" : "rgba(255,255,255,0.7)"} />
             <Text style={[styles.tabText, activeTab === "solicitudes" && styles.tabTextActive]}>Solicitudes</Text>
-            {pendingRequests.length > 0 && (
+            {filteredPendingRequests.length + unreadAcceptedNotifications.length > 0 && (
               <View style={styles.badge}>
-                <Text style={styles.badgeText}>{pendingRequests.length}</Text>
+                <Text style={styles.badgeText}>{filteredPendingRequests.length + unreadAcceptedNotifications.length}</Text>
               </View>
             )}
           </TouchableOpacity>
@@ -217,7 +198,23 @@ export default function ChatsScreen() {
         {/* Solicitudes Tab */}
         {activeTab === "solicitudes" && (
           <View style={styles.section}>
-            {filteredPendingRequests.length === 0 ? (
+            {unreadAcceptedNotifications.map((notification) => (
+              <View key={notification.notificationId} style={{ backgroundColor: "rgba(0,255,179,0.1)", borderColor: "rgba(0,255,179,0.4)", borderWidth: 1, borderRadius: 16, padding: 16, marginBottom: 12 }}>
+                <Text style={{ color: "#fff", fontWeight: "600", fontSize: 15 }}>Conexión aceptada</Text>
+                <Text style={{ color: "rgba(255,255,255,0.72)", marginTop: 6 }}>{notification.message}</Text>
+                <Text style={{ color: "rgba(255,255,255,0.5)", fontSize: 12, marginTop: 8 }}>{formatTimestamp(String(notification.createdAt))}</Text>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Marcar notificación como vista"
+                  style={{ alignSelf: "flex-start", marginTop: 12, borderColor: "rgba(255,255,255,0.3)", borderWidth: 1, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8, opacity: markingNotificationIds.includes(notification.notificationId) ? 0.5 : 1 }}
+                  disabled={markingNotificationIds.includes(notification.notificationId)}
+                  onPress={() => markNotificationAsRead(notification.notificationId)}
+                >
+                  <Text style={{ color: "#fff", fontSize: 12 }}>{markingNotificationIds.includes(notification.notificationId) ? "Guardando…" : "Marcar vista"}</Text>
+                </TouchableOpacity>
+              </View>
+            ))}
+            {filteredPendingRequests.length === 0 && unreadAcceptedNotifications.length === 0 ? (
               <View style={styles.emptyState}>
                 <Text style={styles.emptyText}>No tienes solicitudes aun</Text>
               </View>
@@ -238,7 +235,7 @@ export default function ChatsScreen() {
                         {request.Sender?.Profile?.photoUrl ? (
                           <Image source={{ uri: request.Sender.Profile.photoUrl }} style={styles.requestAvatarImage} />
                         ) : (
-                          <Text style={styles.requestAvatarText}>{request.Sender.displayName?.[0] || "U"}</Text>
+                          <Text style={styles.requestAvatarText}>{request.Sender.displayName?.trim()[0] || "U"}</Text>
                         )}
                       </View>
 
@@ -281,13 +278,13 @@ export default function ChatsScreen() {
         {/* Chats Tab */}
         {activeTab === "chats" && (
           <View style={styles.section}>
-            {filteredChats.length === 0 ? (
+            {chats.length === 0 ? (
               <View style={styles.emptyState}>
                 <Text style={styles.emptyText}>No tienes conversaciones aun</Text>
-                <Text style={styles.emptySubtext}>Conecta con personas cercanas para empezar a chatear</Text>
+                <Text style={styles.emptySubtext}>Abrí un perfil en Radar para enviar un mensaje.</Text>
               </View>
             ) : (
-              filteredChats.map((chat, index) => (
+              chats.map((chat, index) => (
                 <MotiView
                   key={chat.conversationId}
                   from={{ opacity: 0, translateX: -20 }}
@@ -305,9 +302,9 @@ export default function ChatsScreen() {
                           )}
                         </View>
                         {chat.unreadCount > 0 && (
-                          <View style={styles.unreadBadge}>
+                          <FeedbackView style={styles.unreadBadge} effect="unread" cue={unreadCues[chat.conversationId]} claim={claimUnreadCue}>
                             <Text style={styles.unreadText}>{chat.unreadCount}</Text>
-                          </View>
+                          </FeedbackView>
                         )}
                       </View>
 
@@ -348,41 +345,47 @@ export default function ChatsScreen() {
               </View>
 
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.profileViewsScroll}>
-                {profileViews.map((view, index) => (
-                  <MotiView
-                    key={view.profileViewId}
-                    from={{ opacity: 0, scale: 0.8 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    transition={{ delay: index * 100 }}
-                    style={{ opacity: index > 2 ? 0.3 : 1 }}
-                  >
-                    <TouchableOpacity
-                      style={[styles.profileView, index > 2 && styles.profileViewBlurred]}
-                      onPress={() => handleViewThisProfile(view.viewerId)}
-                      disabled={index > 2}
+                {profileViews.map((view, index) => {
+                  const viewer = view.Viewer
+                  const name = viewer?.displayName?.trim() || "Usuario"
+                  const photoUrl = viewer?.Profile?.photoUrl
+
+                  return (
+                    <MotiView
+                      key={view.profileViewId}
+                      from={{ opacity: 0, scale: 0.8 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={{ delay: index * 100 }}
+                      style={{ opacity: index > 2 ? 0.3 : 1 }}
                     >
-                      <View style={styles.profileViewAvatarContainer}>
-                        <View style={[styles.profileViewAvatar, index > 2 && { opacity: 0.3 }]}>
-                          {view.Viewer?.Profile?.photoUrl ? (
-                            <Image
-                              source={{ uri: view.Viewer.Profile.photoUrl }}
-                              style={[styles.profileViewAvatarImage, index > 2 && { opacity: 0.3 }]}
-                            />
-                          ) : (
-                            <Text style={styles.profileViewAvatarText}>{view.Viewer.displayName?.[0] || "U"}</Text>
-                          )}
+                      <TouchableOpacity
+                        style={[styles.profileView, index > 2 && styles.profileViewBlurred]}
+                        onPress={() => viewer && setSelectedUser(viewer)}
+                        disabled={index > 2 || !viewer}
+                      >
+                        <View style={styles.profileViewAvatarContainer}>
+                          <View style={[styles.profileViewAvatar, index > 2 && { opacity: 0.3 }]}>
+                            {photoUrl ? (
+                              <Image
+                                source={{ uri: photoUrl }}
+                                style={[styles.profileViewAvatarImage, index > 2 && { opacity: 0.3 }]}
+                              />
+                            ) : (
+                              <Text style={styles.profileViewAvatarText}>{name[0].toUpperCase()}</Text>
+                            )}
+                          </View>
+                          <View style={styles.onlineIndicator} />
                         </View>
-                        <View style={styles.onlineIndicator} />
-                      </View>
-                      <Text style={[styles.profileViewName, index > 2 && { opacity: 0.1 }]}>
-                        {view.Viewer.displayName || "Usuario"}
-                      </Text>
-                      <Text style={[styles.profileViewTime, index > 2 && { opacity: 0.4 }]}>
-                        {formatRelativeTime(view.createdAt)}
-                      </Text>
-                    </TouchableOpacity>
-                  </MotiView>
-                ))}
+                        <Text style={[styles.profileViewName, index > 2 && { opacity: 0.1 }]}>
+                          {name}
+                        </Text>
+                        <Text style={[styles.profileViewTime, index > 2 && { opacity: 0.4 }]}>
+                          {formatRelativeTime(view.createdAt)}
+                        </Text>
+                      </TouchableOpacity>
+                    </MotiView>
+                  )
+                })}
               </ScrollView>
             </View>
 
@@ -451,17 +454,17 @@ export default function ChatsScreen() {
         )}
       </ScrollView>
 
-      { selectedUser && (
-        <UserProfileModalNative
-          user={selectedUser}
-          onClose={() => setSelectedUser(null)}
-          onMessage={() => handleMessageUser(selectedUser.userId)}
-          isUserConnected={() => isUserConnected(selectedUser.userId)}
-          sendConnection={() => handleConnect(selectedUser.userId)}
-          deleteConnection={() => handleDeleteConnection(selectedUser.userId)}
-          isConnectionPending={() => isTheConnectionPending(selectedUser.userId)}
-        />
-      )}
+      <DialogPresence>
+        { selectedUser && (
+          <UserProfileModalNative
+            user={selectedUser}
+            onClose={() => setSelectedUser(null)}
+            onMessage={() => handleMessageUser(selectedUser.userId)}
+            sendConnection={() => handleConnect(selectedUser.userId)}
+            isConnectionPending={() => isTheConnectionPending(selectedUser.userId)}
+          />
+        )}
+      </DialogPresence>
 
       <BottomNavNative
         activeTab="chats"

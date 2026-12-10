@@ -64,7 +64,7 @@ interface AuthState {
   isAuthenticated: boolean
   isVisible: boolean
   rehydrate: () => Promise<void>
-  setAuth: (user: Partial<IUser>, profile: IProfile | null, token: string) => void
+  setAuth: (user: Partial<IUser>, profile: IProfile | null, token: string) => Promise<void>
   setProfile: (profile: IProfile) => void
   setUser: (user: IUser) => void
   toggleVisibility: () => Promise<void>
@@ -104,29 +104,32 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       set({ user: null, profile: null, token: null, isAuthenticated: false })
     }
   },
-  setAuth: (user, profile, token) => {
-    // guardamos token de forma asíncrona (fire-and-forget) para no romper callers
-    saveToken(token).catch(() => {
-      /* noop */
-    })
+  setAuth: async (user, profile, token) => {
+    await saveToken(token)
     set({ user, profile, token, isAuthenticated: true, isVisible: user.isVisible ?? true })
   },
   setProfile: (profile) => set({ profile }),
   setUser: (user) => set({ user }),
   toggleVisibility: async () => {
-    const currentVisibility = get().isVisible
+    const { isVisible: currentVisibility, token } = get()
     const newVisibility = !currentVisibility
 
     set({ isVisible: newVisibility })
 
     try {
-      await userService.toggleVisibility({ isVisible: newVisibility })
-      set((state) => ({
-        user: state.user ? { ...state.user, isVisible: newVisibility } : null,
-      }))
+      const { isVisible } = await userService.toggleVisibility({ isVisible: newVisibility })
+      set((state) => {
+        if (state.token !== token || state.isVisible !== newVisibility) return state
+        return {
+          isVisible,
+          user: state.user ? { ...state.user, isVisible } : null,
+        }
+      })
     } catch (error) {
       console.error("Error toggling visibility:", error)
-      set({ isVisible: currentVisibility })
+      set((state) => state.token === token && state.isVisible === newVisibility
+        ? { isVisible: currentVisibility }
+        : state)
     }
   },
   logout: () => {

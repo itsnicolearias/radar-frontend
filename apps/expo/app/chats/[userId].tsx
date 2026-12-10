@@ -1,6 +1,7 @@
 "use client"
 
-import { useEffect, useState, useRef, Suspense } from "react"
+import { DialogPresence } from "@radar/ui/feedback/dialog.native"
+import { useCallback, useState, useRef, Suspense } from "react"
 import {
   View,
   Text,
@@ -14,14 +15,21 @@ import {
   Alert,
   Modal,
 } from "react-native"
-import { useRouter, useLocalSearchParams } from "expo-router"
+import { useRouter, useLocalSearchParams, useFocusEffect } from "expo-router"
 import { ArrowLeft, Send, X, Trash2, MoreVertical } from "lucide-react-native"
-import { MotiView, AnimatePresence } from "moti"
-import { useChatStore, useAuthStore, useSocketEvent, useConnectionStore } from "@radar/features"
+import { useIsFocused } from "@react-navigation/native"
+import { useRadarMotionEnabled } from "@radar/ui/radar/radar-effects.native"
+import { useChatStore, useAuthStore, useConnectionStore, useRadarStore } from "@radar/features"
 import { messageService, emitSocketEvent, connectionService } from "@radar/api"
-import type { IMessageResponse, IRadarUser } from "@radar/types"
+import type { IMessageResponse, IUserProfilePreview } from "@radar/types"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { UserProfileModalNative } from "../../../../packages/ui/profile/user-profile-modal.native"
+
+import { FeedbackView } from "@radar/ui/feedback/feedback-view.native"
+import { useInteractionCues } from "@radar/features/ui/use-interaction-cues"
+import { useConversationHistory } from "@radar/features/chat/use-conversation-history"
+import { getConversationPeer } from "@radar/features/chat/get-conversation-peer"
+import { refreshUnreadMessages } from "@radar/features/chat/use-unread-messages"
 
 function ChatConversationPage() {
   const router = useRouter()
@@ -30,70 +38,42 @@ function ChatConversationPage() {
   const insets = useSafeAreaInsets()
 
   const { user } = useAuthStore()
-  const { messages, setMessages, addMessage, resetUnreadCount, replyingToSignal, setReplyingToSignal, removeMessage, removeConversation } = useChatStore()
-  const { connections, pendingRequests, removeConnection, myPendingRequests } = useConnectionStore()
-  const [isTyping, setIsTyping] = useState(false)
+  const { chats, messages, addMessage, setActivePeer, replyingToSignal, setReplyingToSignal, removeMessage, removeConversation } = useChatStore()
+  const { connections, myPendingRequests } = useConnectionStore()
   const [message, setMessage] = useState("")
   const [optimisticMessages, setOptimisticMessages] = useState<IMessageResponse[]>([])
   const [showProfileModal, setShowProfileModal] = useState(false)
-  const [profileUser, setProfileUser] = useState<IRadarUser | null>(null)
+  const [profileUser, setProfileUser] = useState<IUserProfilePreview | null>(null)
   const [showOptionsMenu, setShowOptionsMenu] = useState(false)
   const scrollViewRef = useRef<ScrollView>(null)
 
-  const allMessages = [...(messages[userId] || []), ...optimisticMessages]
-  const userMessages = allMessages.filter((msg) => !msg.deletedFor?.includes(user!.userId))
+  const { play: announceMessage, claim: claimMessage, cueFor: messageCue } = useInteractionCues(userId)
+  const sendSequence = useRef(0)
+  const focused = useIsFocused()
+  const motionEnabled = useRadarMotionEnabled(focused)
+  useFocusEffect(useCallback(() => {
+    setActivePeer(userId)
+    return () => { setActivePeer(null) }
+  }, [userId, setActivePeer]))
 
-  useEffect(() => {
-    const fetchMessages = async () => {
-      try {
-        const data = await messageService.getMessages(userId)
-        setMessages(userId, data)
-        resetUnreadCount(userId)
+  const allMessages = [...(messages[userId] || []), ...optimisticMessages.filter((item) => item.receiverId === userId)]
+  const userMessages = allMessages.filter((msg) => !msg.deletedFor?.includes(user?.userId ?? ""))
 
-        const unreadMessages = data.filter((msg) => !msg.isRead && msg.receiverId === user?.userId && !msg.deletedFor?.includes(user?.userId))
-        
-        if (unreadMessages.length > 0) {
-          const unreadIds = unreadMessages.map((msg) => msg.messageId)
-          await messageService.markAsRead(unreadIds)
-        }
-      } catch (error) {
-        console.error("[v0] Error fetching messages:", error)
-      }
-    }
-
-    fetchMessages()
-  }, [userId, setMessages, resetUnreadCount, user?.userId])
-
-  useSocketEvent<IMessageResponse>(
-    "new-message",
-    async (message) => {
-      if (message.senderId === userId || message.receiverId === userId) {
-        addMessage(userId, message)
-        if (message.senderId === userId && !message.isRead) {
-          try {
-            await messageService.markAsRead([message.messageId])
-          } catch (error) {
-            console.error("[v0] Error marking message as read:", error)
-          }
-        }
-      }
-    },
-    [userId, addMessage],
-  )
+  useConversationHistory(userId, announceMessage, focused)
 
   const handleSendMessage = async () => {
-    if (!message.trim()) return
+    if (!message.trim() || !user?.userId || !userId || userId === user.userId) return
 
+    const token = useAuthStore.getState().token
     const optimisticMessage: IMessageResponse = {
-      messageId: `temp-${Date.now()}`,
-      senderId: user?.userId!,
+      messageId: `temp-${++sendSequence.current}`,
+      senderId: user.userId,
       receiverId: userId,
       content: message,
       createdAt: new Date(),
       isRead: false,
+      deletedFor: [],
       Signal: replyingToSignal ? replyingToSignal : undefined,
-      Sender: user as any,
-      Receiver: {} as any,
     }
 
     setOptimisticMessages((prev) => [...prev, optimisticMessage])
@@ -108,13 +88,17 @@ function ChatConversationPage() {
         signalId: replyingToSignal ? replyingToSignal.signalId : undefined,
       }
       const msg = await messageService.sendMessage(messageData)
-      emitSocketEvent("send-message", messageData)
+      if (token === useAuthStore.getState().token) emitSocketEvent("send-message", messageData)
 
       setOptimisticMessages((prev) => prev.filter((m) => m.messageId !== optimisticMessage.messageId))
+      if (token !== useAuthStore.getState().token) return
       addMessage(userId, msg)
+      announceMessage(msg.messageId)
     } catch (error) {
       console.error("[v0] Error sending message:", error)
       setOptimisticMessages((prev) => prev.filter((m) => m.messageId !== optimisticMessage.messageId))
+      if (token !== useAuthStore.getState().token) return
+      setMessage((draft) => draft || messageContent)
       Alert.alert("Error", "No se pudo enviar el mensaje")
     }
   }
@@ -126,24 +110,11 @@ function ChatConversationPage() {
     })
   }
 
-  const firstMsg = userMessages[0]
-  const name = firstMsg
-    ? firstMsg.Sender.userId === userId
-      ? firstMsg.Sender.displayName
-      : firstMsg.Receiver.displayName
-    : "Chat"
-
-  const photoUrl = firstMsg
-    ? firstMsg.senderId === userId
-      ? firstMsg.Sender?.Profile?.photoUrl
-      : firstMsg.Receiver?.Profile?.photoUrl
-    : ""
-
-  const distance = firstMsg
-    ? firstMsg.Sender?.userId === userId
-      ? firstMsg.Sender?.distance
-      : firstMsg.Receiver?.distance
-    : 0
+  const nearbyPeer = useRadarStore((state) => state.nearbyUsers.find((item) => item.userId === userId))
+  const peer = getConversationPeer(userId, userMessages, chats, connections) ?? nearbyPeer
+  const name = peer?.displayName?.trim() || "Chat"
+  const photoUrl = peer?.Profile?.photoUrl
+  const distance = peer?.distance
 
   const formatDistance = (distance?: number) => {
     if (!distance) return "Cerca"
@@ -153,32 +124,14 @@ function ChatConversationPage() {
   }
 
   const handleOpenProfile = () => {
-    if (!firstMsg) return
-    const otherUser = firstMsg.senderId === userId ? firstMsg.Sender : firstMsg.Receiver
-    setProfileUser(otherUser as IRadarUser)
+    if (!peer) return
+    setProfileUser(peer)
     setShowProfileModal(true)
-  }
-
-  const isUserConnected = (userId: string): boolean => {
-    const isConnected = connections.some((c) => c.receiverId === userId || c.senderId === userId)
-    return isConnected
   }
 
   const handleConnect = async (receiverId: string) => {
     try {
       await connectionService.createConnection(receiverId!)
-    } catch (error) {
-      console.error("[v0] Error:", error)
-    }
-  }
-
-  const handleDeleteConnection = async (userId: string) => {
-    try {
-      const conecc = connections.find((c) => c.receiverId === userId || c.senderId === userId)
-      if (!conecc) return
-      const { connectionId } = conecc
-      await connectionService.deleteConnection(connectionId)
-      removeConnection(connectionId)
     } catch (error) {
       console.error("[v0] Error:", error)
     }
@@ -225,6 +178,7 @@ function ChatConversationPage() {
             try {
               await messageService.deleteConversation(userId)
               removeConversation(userId)
+                void refreshUnreadMessages()
               router.push("/chats")
             } catch (error) {
               console.error("[v0] Error deleting conversation:", error)
@@ -248,7 +202,7 @@ function ChatConversationPage() {
             <ArrowLeft color="#00FFB3" size={20} />
           </TouchableOpacity>
 
-          <TouchableOpacity onPress={handleOpenProfile} style={styles.headerInfo}>
+          <TouchableOpacity onPress={handleOpenProfile} disabled={!peer} style={styles.headerInfo}>
             <View style={styles.headerAvatar}>
               {photoUrl && photoUrl !== "" ? (
                 <Image source={{ uri: photoUrl }} style={styles.avatarImage} />
@@ -274,16 +228,16 @@ function ChatConversationPage() {
       <ScrollView
         ref={scrollViewRef}
         contentContainerStyle={styles.messagesContainer}
-        onContentSizeChange={() => scrollViewRef.current?.scrollToEnd({ animated: true })}
+        onContentSizeChange={() => scrollViewRef.current?.scrollToEnd({ animated: !!motionEnabled })}
       >
-        {userMessages.map((msg, index) => {
+        {userMessages.map((msg) => {
           const isSent = msg.senderId === user?.userId
           return (
-            <MotiView
+            <FeedbackView
               key={msg.messageId}
-              from={{ opacity: 0, translateY: 10 }}
-              animate={{ opacity: 1, translateY: 0 }}
-              transition={{ delay: index * 50 }}
+              effect="message"
+              cue={messageCue(msg.messageId)}
+              claim={claimMessage}
               style={[styles.messageBubble, isSent ? styles.sentBubble : styles.receivedBubble]}
             >
               <View style={styles.messageContainer}>
@@ -310,9 +264,9 @@ function ChatConversationPage() {
                 )}
               </View>
               <Text style={[styles.timestamp, isSent ? styles.timestampSent : styles.timestampReceived]}>
-                {formatTimestamp(String(msg.createdAt))}
+                {msg.messageId.startsWith("temp-") ? "Enviando…" : formatTimestamp(String(msg.createdAt))}
               </Text>
-            </MotiView>
+            </FeedbackView>
           )
         })}
       </ScrollView>
@@ -340,6 +294,8 @@ function ChatConversationPage() {
           />
           <TouchableOpacity
             style={[styles.sendButton, !message.trim() && styles.sendButtonDisabled]}
+            accessibilityRole="button"
+            accessibilityLabel="Enviar mensaje"
             onPress={handleSendMessage}
             disabled={!message.trim()}
           >
@@ -351,7 +307,7 @@ function ChatConversationPage() {
       <Modal
         visible={showOptionsMenu}
         transparent
-        animationType="fade"
+        animationType={motionEnabled ? "fade" : "none"}
         onRequestClose={() => setShowOptionsMenu(false)}
       >
         <TouchableOpacity
@@ -374,19 +330,19 @@ function ChatConversationPage() {
         </TouchableOpacity>
       </Modal>
 
-      {showProfileModal && profileUser && (
-        <UserProfileModalNative
-          user={profileUser}
-          onClose={() => setShowProfileModal(false)}
-          onMessage={() => {
-            setShowProfileModal(false)
-          }}
-          isUserConnected={() => isUserConnected(profileUser.userId)}
-          sendConnection={() => handleConnect(profileUser.userId)}
-          deleteConnection={() => handleDeleteConnection(profileUser.userId)}
-          isConnectionPending={() => isTheConnectionPending(profileUser.userId)}
-        />
-      )}
+      <DialogPresence>
+        {showProfileModal && profileUser && (
+          <UserProfileModalNative
+            user={profileUser}
+            onClose={() => setShowProfileModal(false)}
+            onMessage={() => {
+              setShowProfileModal(false)
+            }}
+            sendConnection={() => handleConnect(profileUser.userId)}
+            isConnectionPending={() => isTheConnectionPending(profileUser.userId)}
+          />
+        )}
+      </DialogPresence>
     </KeyboardAvoidingView>
   )
 }

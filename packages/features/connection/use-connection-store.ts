@@ -11,7 +11,7 @@ interface ConnectionState {
   setPendingRequests: (requests: IConnectionResponse[]) => void
   addConnection: (connection: IConnectionResponse) => void
   updateConnection: (connectionId: string, status: "accepted" | "rejected") => void
-  removeConnection: (connectionId: string) => void
+  removeConnection: (connectionId: string, peerId?: string) => void
   setLoading: (loading: boolean) => void
   setLocalConnectionState: (userId: string, state: "pending" | "connected" | "rejected" | null) => void
   getLocalConnectionState: (userId: string) => "pending" | "connected" | "rejected" | null
@@ -60,10 +60,12 @@ export const useConnectionStore = create<ConnectionState>()(
           }
         }
       }),
-    removeConnection: (connectionId) =>
+    removeConnection: (connectionId, peerId) =>
       set((state) => {
         state.connections = state.connections.filter((c) => c.connectionId !== connectionId)
         state.pendingRequests = state.pendingRequests.filter((r) => r.connectionId !== connectionId)
+        state.myPendingRequests = state.myPendingRequests.filter((r) => r.connectionId !== connectionId)
+        if (peerId) delete state.localConnectionStates[peerId]
       }),
     setLoading: (loading) =>
       set((state) => {

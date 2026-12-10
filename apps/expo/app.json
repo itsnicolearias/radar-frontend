@@ -35,6 +35,14 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Radar usa tu ubicación para mostrar lugares cercanos y ubicar eventos que elijas.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false
+        }
+      ],
       "@react-native-community/datetimepicker"
     ],
     "extra": {

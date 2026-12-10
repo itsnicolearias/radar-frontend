@@ -1,14 +1,17 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { View, Text, StyleSheet, TouchableOpacity, Dimensions } from "react-native"
+import { showFeedback } from "@radar/features/notifications/use-feedback-store"
+import { useEmailVerification } from "@radar/features/auth/use-email-verification"
+import { DialogPresence } from "@radar/ui/feedback/dialog.native"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { View, Text, StyleSheet, TouchableOpacity, Dimensions, AppState } from "react-native"
 import { LinearGradient } from "expo-linear-gradient"
-import { useRouter } from "expo-router"
+import { useFocusEffect, useRouter } from "expo-router"
 import { MotiView } from "moti"
 import { Radio, MapPin, RefreshCcw } from "lucide-react-native"
-import { useRadarStore, useAuthStore, useSocketEvent, useChatStore, useConnectionStore } from "@radar/features"
+import { useRadarStore, useSearchRadius, useSearchRadiusStore, useEventsStore, useAuthStore, useSocketEvent, useChatStore, useConnectionStore } from "@radar/features"
 import { connectionService, profileViewService, radarService, signalService } from "@radar/api"
-import type { IRadarUser, IRadarSignal, IEventResponse, IConnectionResponse } from "@radar/types"
+import type { IRadarUser, IRadarSignal, IConnectionResponse } from "@radar/types"
 import { BottomNavNative } from "../../../packages/ui/navigation/bottom-nav.native"
 import { SendSignalModalNative } from "../../../packages/ui/signals/send-signal-modal.native"
 import { SignalDetailModalNative } from "../../../packages/ui/signals/signal-detail-modal.native"
@@ -16,7 +19,14 @@ import { UserProfileModalNative } from "../../../packages/ui/profile/user-profil
 import { EventDetailModal } from "../../../packages/ui/events/event-detail-modal.native"
 import { UserMarkerNative } from "../../../packages/ui/radar/user-marker.native"
 import { EventMarkerNative } from "../../../packages/ui/radar/event-marker.native"
+import { projectRadarEvents } from "../../../packages/features/radar/event-projection"
+import { useRadarEventClock } from "../../../packages/features/radar/use-radar-event-clock"
+import { isCurrentSearchLocation } from "../../../packages/features/radar/use-search-location"
+import { isRadarEventInProgress } from "../../../packages/features/events/radar-event-status"
 import { CentralUserMarkerNative } from "../../../packages/ui/radar/central-user-marker.native"
+import { RadarAmbient } from "@radar/ui/radar/radar-ambient.native"
+import { RadarEffectsNative, useRadarMotionEnabled } from "../../../packages/ui/radar/radar-effects.native"
+import { useRadarDetections } from "../../../packages/ui/radar/radar-motion"
 import GhostButton from "../../../packages/ui/components/ghost-button.native"
 import InvisibleBadge from "../../../packages/ui/components/invisible-badge.native"
 import { WelcomeModalNative } from "../../../packages/ui/modals/welcome-modal.native"
@@ -26,12 +36,10 @@ import { resolveAllCollisions } from "../../../lib/utils/collision-detection"
 import type { MarkerPosition } from "../../../lib/utils/collision-detection"
 
 const MAX_USERS_ON_RADAR = 15
-const MAX_EVENTS_ON_RADAR = 8
 
-const { width, height } = Dimensions.get("window")
+const { width } = Dimensions.get("window")
 const RADAR_SIZE = width * 0.85
 const center = RADAR_SIZE / 2
-const WAVE_SIZE = RADAR_SIZE * 0.35
 const RING_STEPS = [0.25, 0.4, 0.55, 0.7]
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5))
 const RADIAL_JITTER = 6
@@ -104,41 +112,45 @@ function clampAwayFromCenter(position: { x: number; y: number }) {
 
 export default function RadarScreen() {
   const router = useRouter()
-  const { user, isVisible, toggleVisibility } = useAuthStore()
+  const [focused, setFocused] = useState(false)
+  useFocusEffect(useCallback(() => {
+    setFocused(true)
+    return () => setFocused(false)
+  }, []))
+  const motionEnabled = useRadarMotionEnabled(focused)
+  const claimDetection = useRadarDetections()
+  const { user, token, isVisible, toggleVisibility } = useAuthStore()
+  const { pending: emailPending, required: emailRequired, refresh: refreshEmail, resend, resendStatus } = useEmailVerification()
   const { setReplyingToSignal } = useChatStore()
   const {
     nearbyUsers,
     nearbyEvents,
     nearbySignals,
-    currentLocation,
     setNearbyUsers,
     setNearbySignals,
-    setCurrentLocation,
     addNearbySignal,
     updateUserLocation,
     setNearbyEvents,
+    pruneExpiredEvents,
   } = useRadarStore()
-  const { getLocalConnectionState, setLocalConnectionState, removeConnection, connections, setConnections } =
+  const { connections, setConnections } =
     useConnectionStore()
 
-  const [radiusKm, setRadiusKm] = useState(10)
+  const { location: currentLocation, radius, radiusOptions, setRadius, radiusReady } = useSearchRadius(isVisible)
+  const eventsRevision = useEventsStore((state) => state.revision)
   const [isSendSignalModalOpen, setIsSendSignalModalOpen] = useState(false)
   const [selectedSignal, setSelectedSignal] = useState<IRadarSignal | null>(null)
   const [selectedUser, setSelectedUser] = useState<IRadarUser | null>(null)
-  const [selectedEvent, setSelectedEvent] = useState<IEventResponse | null>(null)
-  const [isScanning, setIsScanning] = useState(false)
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(null)
+  const requestId = useRef(0)
+  const pendingId = useRef<number | null>(null)
+  const eventNow = useRadarEventClock()
   const [pendingsConnections, setPendingsConnections] = useState<IConnectionResponse[]>([])
   const [showWelcomeModal, setShowWelcomeModal] = useState(false)
   const [isSearching, setIsSearching] = useState(false)
   const [searchMessage, setSearchMessage] = useState("")
   const [newMarkersCount, setNewMarkersCount] = useState(0)
   const [newMarkerIds, setNewMarkerIds] = useState<Set<string>>(new Set())
-  const [radarLayout, setRadarLayout] = useState<{
-    x: number
-    y: number
-    width: number
-    height: number
-  } | null>(null)
 
 
   const searchMessages = [
@@ -150,18 +162,30 @@ export default function RadarScreen() {
     "Señales en detección",
   ]
 
-  const fetchNearbyData = async () => {
-    if (!currentLocation) return
+  const fetchNearbyData = useCallback(async () => {
+    if (!token || !currentLocation || !isVisible || !radiusReady || radius <= 0 || pendingId.current === requestId.current) return
 
+    const id = ++requestId.current
+    pendingId.current = id
+    const isCurrent = () => requestId.current === id && useAuthStore.getState().isVisible &&
+      useAuthStore.getState().token === token &&
+      isCurrentSearchLocation(currentLocation) &&
+      useSearchRadiusStore.getState().radius === radius &&
+      useEventsStore.getState().revision === eventsRevision
+    pruneExpiredEvents(Date.now())
     setIsSearching(true)
     try {
       const { users, events, signals } = await radarService.getNearby(
         currentLocation.latitude,
         currentLocation.longitude,
-        radiusKm * 1000,
+        radius,
+        token,
+        eventsRevision,
       )
 
-      const previousUserIds = new Set(nearbyUsers.map((u) => u.userId))
+      if (!isCurrent()) return
+
+      const previousUserIds = new Set(useRadarStore.getState().nearbyUsers.map((u) => u.userId))
       const newUsers = users.filter((u) => !previousUserIds.has(u.userId))
       const newIds = new Set(newUsers.map((u) => u.userId))
 
@@ -171,32 +195,54 @@ export default function RadarScreen() {
       setNearbySignals(signals)
       setNearbyEvents(events)
 
-      const friends = await connectionService.getAcceptedConnections()
-      setConnections(friends)
-
-      const pendings = await connectionService.getMyPendingConnections()
-      setPendingsConnections(pendings)
-
       setTimeout(() => {
+        if (!isCurrent()) return
         setNewMarkerIds(new Set())
         setNewMarkersCount(0)
       }, 3000)
+
+      const friends = await connectionService.getAcceptedConnections()
+      if (!isCurrent()) return
+      setConnections(friends)
+      const pendings = await connectionService.getMyPendingConnections()
+      if (isCurrent()) setPendingsConnections(pendings)
     } catch (error) {
-      console.error("[v0] Error fetching nearby data:", error)
+      if (isCurrent()) {
+        useSearchRadiusStore.getState().applyLimitError(error, token)
+        console.error("Error fetching nearby data:", error)
+      }
     } finally {
-      setTimeout(() => setIsSearching(false), 2000)
+      if (pendingId.current === id) pendingId.current = null
+      if (isCurrent()) setTimeout(() => {
+        if (isCurrent()) setIsSearching(false)
+      }, 2000)
     }
-  }
+  }, [currentLocation, isVisible, radius, radiusReady, token, eventsRevision, pruneExpiredEvents,
+    setNearbyUsers, setNearbyEvents, setNearbySignals, setConnections])
 
   useEffect(() => {
-    if (isVisible) {
-      fetchNearbyData()
-    } else {
+    if (!isVisible) {
       setNearbyUsers([])
       setNearbyEvents([])
       setNearbySignals([])
+      setIsSearching(false)
     }
-  }, [currentLocation, isVisible, radiusKm, setNearbyUsers, setNearbyEvents, setNearbySignals])
+  }, [isVisible, setNearbyUsers, setNearbyEvents, setNearbySignals])
+
+  useFocusEffect(useCallback(() => {
+    if (!isVisible) return
+
+    void fetchNearbyData()
+    let previousState = AppState.currentState
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active" && previousState !== "active") void fetchNearbyData()
+      previousState = state
+    })
+    return () => {
+      requestId.current++
+      subscription.remove()
+    }
+  }, [fetchNearbyData, isVisible]))
 
   useEffect(() => {
     if (!isSearching) return
@@ -210,15 +256,18 @@ export default function RadarScreen() {
     return () => clearInterval(messageTimer)
   }, [isSearching])
 
-  const handleSendSignal = async (note?: string, quickReply?: string, availableToChat?: boolean, inPark?: boolean) => {
+  const handleSendSignal = async (note?: string) => {
+    const token = useAuthStore.getState().token
     try {
-      setIsScanning(true)
       const newSignal = await signalService.sendSignal(note)
+      if (token !== useAuthStore.getState().token) return
       addNearbySignal(newSignal)
-      setTimeout(() => setIsScanning(false), 2000)
+      showFeedback("Señal enviada", "success")
     } catch (error) {
-      console.error("[v0] Error sending signal:", error)
-      setIsScanning(false)
+      console.error("[radar] Error sending signal:", error)
+      if (token === useAuthStore.getState().token) {
+        showFeedback("No se pudo enviar la señal", "error")
+      }
     }
   }
 
@@ -231,16 +280,16 @@ export default function RadarScreen() {
   )
 
   useEffect(() => {
-    if (!currentLocation && user) {
-      setCurrentLocation({ latitude: user?.lastLatitude!, longitude: user?.lastLongitude! })
-    }
-  }, [currentLocation, setCurrentLocation, user])
+    setShowWelcomeModal(emailPending && !user?.displayName)
+  }, [emailPending, token, user?.displayName])
 
-  useEffect(() => {
-    if (user && user.isVerified === false && !user.displayName && !showWelcomeModal) {
-      setShowWelcomeModal(true)
-    }
-  }, [])
+  useFocusEffect(useCallback(() => {
+    void refreshEmail()
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") void refreshEmail()
+    })
+    return () => subscription.remove()
+  }, [refreshEmail]))
 
   const getRingPosition = (
     ringIndex: number,
@@ -260,18 +309,18 @@ export default function RadarScreen() {
     const hasBearingData = userLat != null && userLon != null && targetLat != null && targetLon != null
     
     if (hasBearingData && distance != null) {
-      return getMarkerPositionFromBearing(userLat, userLon, targetLat, targetLon, distance, radiusKm * 1000, jitterAngle)
+      return getMarkerPositionFromBearing(userLat, userLon, targetLat, targetLon, distance, radius, jitterAngle)
     }
 
     // Fallback a posicionamiento relativo si no hay bearing
     const baseRadius = center * RING_STEPS[ringIndex]
     const offset = ringIndex * (Math.PI / 6)
     const angle = indexInRing * GOLDEN_ANGLE + offset + jitterAngle
-    const radius = baseRadius + (hashToUnit(userId, "r") - 0.5) * 2 * RADIAL_JITTER
+    const markerRadius = baseRadius + (hashToUnit(userId, "r") - 0.5) * 2 * RADIAL_JITTER
 
     return {
-      x: center + Math.cos(angle) * radius,
-      y: center + Math.sin(angle) * radius,
+      x: center + Math.cos(angle) * markerRadius,
+      y: center + Math.sin(angle) * markerRadius,
     }
   }
 
@@ -322,18 +371,6 @@ export default function RadarScreen() {
     }
   }
 
-  const handleDeleteConnection = async (userId: string) => {
-    try {
-      const conecc = connections.find((c) => c.receiverId === userId || c.senderId === userId)
-      if (!conecc) return
-      const { connectionId } = conecc
-      await connectionService.deleteConnection(connectionId)
-      removeConnection(connectionId)
-    } catch (error) {
-      console.error("[v0] Error:", error)
-    }
-  }
-
   const isTheConnectionPending = (userId: string): boolean => {
     const isPending = pendingsConnections.some((c) => c.receiverId === userId)
     return isPending
@@ -358,7 +395,11 @@ export default function RadarScreen() {
     ringBuckets[ringIndex].push(u)
   })
 
-  const eventsToRender = [...nearbyEvents].slice(0, MAX_EVENTS_ON_RADAR)
+  const eventMarkers = useMemo(
+    () => isVisible ? projectRadarEvents(nearbyEvents, currentLocation, radius, RADAR_SIZE) : [],
+    [isVisible, nearbyEvents, currentLocation, radius],
+  )
+  const selectedEvent = eventMarkers.find(({ event }) => event.eventId === selectedEventId)?.event
 
 
   return (
@@ -367,7 +408,7 @@ export default function RadarScreen() {
         <View style={styles.headerLeft}>
           <View style={styles.radiusInfo}>
             <MapPin color="#00FFB3" size={14} />
-            <Text style={styles.radiusLabel}>{radiusKm} km</Text>
+            <Text style={styles.radiusLabel}>{radius / 1000} km</Text>
           </View>
         </View>
         <Text style={styles.title}>RADAR</Text>
@@ -377,22 +418,35 @@ export default function RadarScreen() {
       </View>
 
       <View style={styles.radiusFilter}>
-        {[2, 5, 10].map((km) => (
+        {radiusOptions.map((meters) => (
           <TouchableOpacity
-            key={km}
-            style={[styles.radiusButton, radiusKm === km && styles.radiusButtonActive]}
-            onPress={() => setRadiusKm(km)}
+            key={meters}
+            accessibilityRole="button"
+            accessibilityState={{ selected: radius === meters }}
+            style={[styles.radiusButton, radius === meters && styles.radiusButtonActive]}
+            onPress={() => {
+              if (radius === meters) return
+              requestId.current++
+              setSelectedEventId(null)
+              setRadius(meters)
+            }}
           >
-            {radiusKm === km ? (
+            {radius === meters ? (
               <LinearGradient colors={["#00FFB3", "#1DE3F2"]} style={styles.radiusButtonGradient}>
-                <Text style={styles.radiusButtonTextActive}>{km} km</Text>
+                <Text style={styles.radiusButtonTextActive}>{meters / 1000} km</Text>
               </LinearGradient>
             ) : (
-              <Text style={styles.radiusButtonText}>{km} km</Text>
+              <Text style={styles.radiusButtonText}>{meters / 1000} km</Text>
             )}
           </TouchableOpacity>
         ))}
       </View>
+
+      {emailPending && (
+        <TouchableOpacity accessibilityRole="button" onPress={() => setShowWelcomeModal(true)}>
+          <Text style={styles.verificationLink}>Correo pendiente de verificación</Text>
+        </TouchableOpacity>
+      )}
 
       {isSearching && (
         <MotiView
@@ -407,13 +461,7 @@ export default function RadarScreen() {
 
       {!isVisible && <InvisibleBadge />}
 
-      <View
-        style={styles.radarContainer}
-        onLayout={(e) => {
-          const { x, y, width, height } = e.nativeEvent.layout
-          setRadarLayout({ x, y, width, height })
-        }}
-      >
+      <View style={styles.radarContainer}>
 
         <View
         style={{
@@ -422,65 +470,10 @@ export default function RadarScreen() {
           position: "relative",
         }}
       >
-        {/* COMPASS */}
+        <RadarAmbient size={RADAR_SIZE} animated={motionEnabled === true} />
         <RadarCompassNative />
 
-        {[...Array(8)].map((_, i) => (
-          <MotiView
-            key={`particle-${i}`}
-            from={{
-              opacity: 0.2,
-              translateX: Math.random() * width - width / 2,
-              translateY: Math.random() * height - height / 2,
-            }}
-            animate={{
-              opacity: [0.2, 0.5, 0.2],
-              translateX: [
-                Math.random() * width - width / 2,
-                Math.random() * width - width / 2,
-                Math.random() * width - width / 2,
-              ],
-              translateY: [
-                Math.random() * height - height / 2,
-                Math.random() * height - height / 2,
-                Math.random() * height - height / 2,
-              ],
-            }}
-            transition={{
-              type: "timing",
-              duration: 10000 + Math.random() * 5000,
-              loop: true,
-            }}
-            style={styles.particle}
-          />
-        ))}
-
-        {[0, 1, 2].map((i) => (
-          <MotiView
-            key={i}
-            from={{ scale: 0.7, opacity: 0.8 }}
-            animate={{ scale: 2, opacity: 0 }}
-            transition={{
-              type: "timing",
-              duration: 3500,
-              delay: i * 1000,
-              loop: true,
-            }}
-             style={[
-              {
-                position: "absolute",
-                width: WAVE_SIZE,
-                height: WAVE_SIZE,
-                borderRadius: WAVE_SIZE / 2,
-                left: center - WAVE_SIZE / 2,
-                top: center - WAVE_SIZE / 2,
-                borderWidth: 3,
-                borderColor: "rgba(0,255,179,0.4)",
-              },
-              isScanning && styles.scanWaveActive,
-            ]}
-          />
-        ))}
+        {motionEnabled && <RadarEffectsNative size={RADAR_SIZE} emphasized={isSearching} />}
 
       {[0.35, 0.6, 0.85].map((scale, i) => {
         const size = RADAR_SIZE * scale
@@ -512,13 +505,14 @@ export default function RadarScreen() {
         }}
       >
         <CentralUserMarkerNative
+          motionEnabled={motionEnabled}
           initial={user?.displayName?.[0]?.toUpperCase() || user?.firstName?.[0]?.toUpperCase() || "U"}
         />
       </View>
 
       {isVisible && (() => {
         // Calcular posiciones iniciales de todos los usuarios
-        const initialPositions: Array<MarkerPosition & { user: IRadarUser; bucketIndex: number; indexInRing: number }> = []
+        const initialPositions: Array<MarkerPosition & { user: IRadarUser }> = []
         
         ringBuckets.forEach((bucket, ringIndex) => {
           const count = bucket.length || 1
@@ -541,8 +535,6 @@ export default function RadarScreen() {
               x: position.x,
               y: position.y,
               user: nearbyUser,
-              bucketIndex: ringIndex,
-              indexInRing: indexInRing,
             })
           })
         })
@@ -565,7 +557,7 @@ export default function RadarScreen() {
             <View key={item.user.userId}>
               {isNew && (
                 <MotiView
-                  from={{ opacity: 0, scale: 0.5 }}
+                  from={motionEnabled ? { opacity: 0, scale: 0.5 } : undefined}
                   animate={{ opacity: 1, scale: 1 }}
                   style={[
                     styles.newBadge,
@@ -584,50 +576,30 @@ export default function RadarScreen() {
                 position={finalPosition}
                 hasSignal={hasSignal}
                 onPress={() => handleSelectUser(item.user)}
-                index={item.indexInRing}
+                motionEnabled={motionEnabled}
+                claimDetection={claimDetection}
+                selected={selectedUser?.userId === item.user.userId}
                 onSelectSignal={() => setSelectedSignal(findSignal!)}
               />
             </View>
           )
         })
       })()}
-  </View>
-
-
-     {/**  
-      {isVisible &&
-  eventsToRender.map((event, index) => {
-    const position = getMarkerPosition(
-      index,
-      eventsToRender.length,
-      event.distance || 5000,
-      "event",
-    )
-
-    return (
-      <EventMarkerNative
-        key={event.eventId}
-        event={event}
-        position={position}
-        onPress={() => setSelectedEvent(event)}
-        index={index}
-      />
-    )
-  })} **/}
-
-
-      <TouchableOpacity style={styles.sendSignalButton} onPress={() => setIsSendSignalModalOpen(true)}>
-          <MotiView
-            animate={{
-              scale: isScanning ? 1.2 : 1,
-            }}
-            transition={{
-              type: "timing",
-              duration: 1000,
-              loop: true,
-            }}
-            style={styles.sendSignalPulse}
+        {eventMarkers.map(({ event, position }) => (
+          <EventMarkerNative
+            key={event.eventId}
+            event={event}
+            position={position}
+            onPress={() => setSelectedEventId(event.eventId)}
+            motionEnabled={motionEnabled}
+            claimDetection={claimDetection}
+            selected={selectedEventId === event.eventId}
           />
+        ))}
+      </View>
+
+
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Enviar señal" style={styles.sendSignalButton} onPress={() => setIsSendSignalModalOpen(true)}>
           <LinearGradient colors={["#00FFB3", "#1DE3F2"]} style={styles.sendSignalGradient}>
             <Radio color="#000000" size={28} />
           </LinearGradient>
@@ -639,18 +611,15 @@ export default function RadarScreen() {
               <Text style={styles.refreshBadgeText}>{newMarkersCount}</Text>
             </View>
           )}
-          <MotiView
-            animate={{
-              rotate: isSearching ? "360deg" : "0deg",
-            }}
-            transition={{
-              type: "timing",
-              duration: 1000,
-              loop: isSearching,
-            }}
-          >
-            <RefreshCcw color="#00FFB3" size={20} />
-          </MotiView>
+          {motionEnabled && isSearching ? (
+            <MotiView
+              from={{ rotate: "0deg" }}
+              animate={{ rotate: "360deg" }}
+              transition={{ type: "timing", duration: 1000, loop: true }}
+            >
+              <RefreshCcw color="#00FFB3" size={20} />
+            </MotiView>
+          ) : <RefreshCcw color="#00FFB3" size={20} />}
         </TouchableOpacity>
       </View>
 
@@ -663,49 +632,78 @@ export default function RadarScreen() {
         }}
       />
 
-      {isSendSignalModalOpen && (
-        <SendSignalModalNative onClose={() => setIsSendSignalModalOpen(false)} onSend={handleSendSignal} />
-      )}
+      <DialogPresence>
+        {isSendSignalModalOpen && (
+          <SendSignalModalNative onClose={() => setIsSendSignalModalOpen(false)} onSend={handleSendSignal} />
+        )}
+      </DialogPresence>
 
-      {selectedSignal && (
-        <SignalDetailModalNative
-          signal={selectedSignal}
-          onClose={() => setSelectedSignal(null)}
-          onRespond={() => handleRespond(selectedSignal)}
-          onViewProfile={() => handleViewProfile(selectedSignal.senderId)}
-          isUserConnected={isUserConnected(selectedSignal.senderId)}
-          sendConnection={() => handleConnect(selectedSignal.senderId)}
-          isConnectionPending={() => isTheConnectionPending(selectedSignal.senderId)}
-        />
-      )}
+      <DialogPresence>
+        {selectedSignal && (
+          <SignalDetailModalNative
+            signal={selectedSignal}
+            onClose={() => setSelectedSignal(null)}
+            onRespond={() => handleRespond(selectedSignal)}
+            onViewProfile={() => handleViewProfile(selectedSignal.senderId)}
+            isUserConnected={isUserConnected(selectedSignal.senderId)}
+            sendConnection={() => handleConnect(selectedSignal.senderId)}
+            isConnectionPending={() => isTheConnectionPending(selectedSignal.senderId)}
+          />
+        )}
+      </DialogPresence>
 
-      {selectedUser && (
-        <UserProfileModalNative
-          user={selectedUser}
-          onClose={() => setSelectedUser(null)}
-          onMessage={() => handleMessageUser(selectedUser.userId)}
-          isUserConnected={() => isUserConnected(selectedUser.userId)}
-          sendConnection={() => handleConnect(selectedUser.userId)}
-          deleteConnection={() => handleDeleteConnection(selectedUser.userId)}
-          isConnectionPending={() => isTheConnectionPending(selectedUser.userId)}
-        />
-      )}
+      <DialogPresence>
+        {selectedUser && (
+          <UserProfileModalNative
+            user={selectedUser}
+            onClose={() => setSelectedUser(null)}
+            onMessage={() => handleMessageUser(selectedUser.userId)}
+            sendConnection={() => handleConnect(selectedUser.userId)}
+            isConnectionPending={() => isTheConnectionPending(selectedUser.userId)}
+          />
+        )}
+      </DialogPresence>
 
-      {selectedEvent && <EventDetailModal event={selectedEvent} onClose={() => setSelectedEvent(null)} />}
+      <DialogPresence>
+        {selectedEvent && (
+          <EventDetailModal
+            event={selectedEvent}
+            onEdit={(eventId) => {
+              setSelectedEventId(null)
+              router.push({ pathname: "/events/create", params: { eventId, fromDetail: "1" } })
+            }}
+            loadDetails
+            onClose={() => setSelectedEventId(null)}
+            inProgress={isRadarEventInProgress(selectedEvent, eventNow)}
+          />
+        )}
+      </DialogPresence>
 
-      {showWelcomeModal && (
-        <WelcomeModalNative
-          isOpen={showWelcomeModal}
-          onClose={() => setShowWelcomeModal(false)}
-          userDisplayName={user?.displayName}
-          userEmailConfirmed={user?.isVerified}
-        />
-      )}
+      <DialogPresence>
+        {emailPending && showWelcomeModal && (
+          <WelcomeModalNative
+            isOpen={showWelcomeModal}
+            onClose={() => setShowWelcomeModal(false)}
+            userDisplayName={user?.displayName}
+            emailVerificationRequired={emailRequired}
+            onResend={() => void resend()}
+            isResending={resendStatus === "sending"}
+            resendMessage={resendStatus === "success" ? "Enviamos un nuevo enlace de verificación a tu correo."
+              : resendStatus === "error" ? "No pudimos reenviar el correo. Vuelve a intentarlo en unos minutos." : undefined}
+          />
+        )}
+      </DialogPresence>
     </View>
   )
 }
 
 const styles = StyleSheet.create({
+  verificationLink: {
+    alignSelf: "center",
+    padding: 8,
+    color: "#00FFB3",
+    textDecorationLine: "underline",
+  },
   container: {
     flex: 1,
     backgroundColor: "#000000",
@@ -790,21 +788,6 @@ const styles = StyleSheet.create({
     position: "relative",
     backgroundColor: "#000000",
   },
-  scanWave: {
-  position: "absolute",
-  width: RADAR_SIZE * 0.3,
-  height: RADAR_SIZE * 0.3,
-  borderRadius: (RADAR_SIZE * 0.3) / 2,
-  borderWidth: 3,
-  borderColor: "rgba(0, 255, 179, 0.4)",
-  left: RADAR_SIZE / 2 - (RADAR_SIZE * 0.3) / 2,
-  top: RADAR_SIZE / 2 - (RADAR_SIZE * 0.3) / 2,
-},
-
-  scanWaveActive: {
-    borderColor: "rgba(0, 255, 179, 0.7)",
-    borderWidth: 5,
-  },
   radarCircle: {
     position: "absolute",
     borderRadius: 9999,
@@ -826,13 +809,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     zIndex: 30,
-  },
-  sendSignalPulse: {
-    position: "absolute",
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: "rgba(0, 255, 179, 0.3)",
   },
   sendSignalGradient: {
     width: 64,
@@ -857,13 +833,6 @@ const styles = StyleSheet.create({
     color: "#00FFB3",
     fontSize: 12,
     fontWeight: "600",
-  },
-  particle: {
-    position: "absolute",
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: "#00FFB3",
   },
   newBadge: {
     position: "absolute",

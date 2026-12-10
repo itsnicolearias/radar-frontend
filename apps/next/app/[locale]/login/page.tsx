@@ -44,7 +44,7 @@ export default function LoginPage() {
     setIsLoading(true);
     try {
       const response = await authService.login(formData);
-      setAuth(response.data.user, null, response.data.token);
+      await setAuth(response.data.user, null, response.data.token);
       router.push("/radar");
     } catch (error: any) {
       setErrors({ email: error.response?.data?.message || t("errors.default") });

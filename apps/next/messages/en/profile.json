@@ -45,6 +45,7 @@
       "Technology"
     ],
     "userProfile": {
+      "unnamed": "User",
       "title": "Profile",
       "loading": "Loading profile...",
       "near": "Nearby",
@@ -54,6 +55,7 @@
       "about": "About me",
       "message": "Send message",
       "removeFriend": "Remove friend",
+      "removeFriendError": "Couldn’t remove this friend. Try again.",
       "sendRequest": "Send request",
       "pending": "Pending",
       "close": "Close",

@@ -1,6 +1,8 @@
 import { create } from "zustand"
 import { immer } from "zustand/middleware/immer"
 import type { IEventResponse, IRadarUser, IRadarSignal } from "@radar/types"
+import { hasCoordinates } from "../events/event-location"
+import { isRadarEventExpired } from "../events/radar-event-status"
 
 interface RadarState {
   nearbyUsers: IRadarUser[]
@@ -11,10 +13,11 @@ interface RadarState {
   error: string | null
   setNearbyUsers: (users: IRadarUser[]) => void
   setNearbyEvents: (events: IEventResponse[]) => void
+  pruneExpiredEvents: (now: number) => void
   setNearbySignals: (signals: IRadarSignal[]) => void
   addNearbySignal: (signal: IRadarSignal) => void
   removeNearbySignal: (signalId: string) => void
-  setCurrentLocation: (location: { latitude: number; longitude: number }) => void
+  setCurrentLocation: (location: { latitude: number; longitude: number } | null) => void
   addNearbyUser: (user: IRadarUser) => void
   removeNearbyUser: (userId: string) => void
   updateUserLocation: (userId: string, latitude: number, longitude: number) => void
@@ -37,7 +40,14 @@ export const useRadarStore = create<RadarState>()(
       }),
     setNearbyEvents: (events) =>
       set((state) => {
-        state.nearbyEvents = events
+        const now = Date.now()
+        state.nearbyEvents = events.filter((event) => !isRadarEventExpired(event, now))
+      }),
+    pruneExpiredEvents: (now) =>
+      set((state) => {
+        if (state.nearbyEvents.some((event) => isRadarEventExpired(event, now))) {
+          state.nearbyEvents = state.nearbyEvents.filter((event) => !isRadarEventExpired(event, now))
+        }
       }),
     setNearbySignals: (signals) =>
       set((state) => {
@@ -56,7 +66,10 @@ export const useRadarStore = create<RadarState>()(
       }),
     setCurrentLocation: (location) =>
       set((state) => {
-        state.currentLocation = location
+        if (location === null || (hasCoordinates(location) &&
+            (state.currentLocation?.latitude !== location.latitude || state.currentLocation?.longitude !== location.longitude))) {
+          state.currentLocation = location
+        }
       }),
     addNearbyUser: (user) =>
       set((state) => {

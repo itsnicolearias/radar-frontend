@@ -3,7 +3,8 @@
 import type React from "react"
 import { MapPin, MessageCircle, Calendar, User } from "lucide-react"
 import { cn } from "../lib/utils"
-import { useNotificationStore } from "@radar/features"
+import { useUnreadMessages, claimNavCue } from "@radar/features/chat/use-unread-messages"
+import { FeedbackView } from "../feedback/feedback-view"
 
 interface BottomNavProps {
   activeTab: "radar" | "chats" | "events" | "profile"
@@ -18,7 +19,7 @@ interface BottomNavProps {
 }
 
 export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onTabChange, className, labels }) => {
-  const { unreadCount } = useNotificationStore()
+  const { count: unreadCount, cue } = useUnreadMessages()
   const text = labels ?? {
     radar: "Radar",
     chats: "Chats",
@@ -52,9 +53,9 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onTabChange, cl
               className="relative flex flex-col items-center gap-1.5 p-2 transition-colors"
             >
               {tab.id === "chats" && unreadCount > 0 && (
-                <div className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1.5 bg-[#FF005C] rounded-full shadow-lg shadow-[#FF005C]/50 flex items-center justify-center">
+                <FeedbackView effect="unread" cue={cue} claim={claimNavCue} className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1.5 bg-[#FF005C] rounded-full shadow-lg shadow-[#FF005C]/50 flex items-center justify-center">
                   <span className="text-white text-xs font-bold">{unreadCount > 99 ? "99+" : unreadCount}</span>
-                </div>
+                </FeedbackView>
               )}
               <Icon className={cn("w-6 h-6 transition-colors", isActive ? "text-[#00FFB3]" : "text-[#C5C5C5]")} />
               <span

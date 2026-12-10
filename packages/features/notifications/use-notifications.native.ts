@@ -1,11 +1,13 @@
 "use client"
 
 import { useEffect, useRef } from "react"
+import { AppState } from "react-native"
 import * as Notifications from "expo-notifications"
-import { useNotificationStore } from "../notification/use-notification-store"
+import { isConnectionAcceptedNotification, useNotificationStore } from "../notification/use-notification-store"
 import { notificationService } from "@radar/api"
 import { useSocketEvent } from "../socket/use-socket"
 import type { INotificationResponse } from "@radar/types"
+import { showFeedback, useFeedbackStore } from "./use-feedback-store"
 import { useAuthStore } from "../auth/use-auth-store"
 
 Notifications.setNotificationHandler({
@@ -20,13 +22,16 @@ Notifications.setNotificationHandler({
 
 export const useNotifications = () => {
   const { notifications, unreadCount, setNotifications, setUnreadCount, addNotification } = useNotificationStore()
-  const { isAuthenticated } = useAuthStore()
+  const { isAuthenticated, token } = useAuthStore()
 
   const notificationListener = useRef<Notifications.Subscription | null>(null)
   const responseListener = useRef<Notifications.Subscription | null>(null)
 
   useEffect(() => {
+    useNotificationStore.getState().reset()
+    useFeedbackStore.setState({ current: null })
     if (!isAuthenticated) return
+    let active = true
 
     const fetchNotifications = async () => {
       try {
@@ -34,6 +39,7 @@ export const useNotifications = () => {
           notificationService.getNotifications(),
           notificationService.getUnreadCount(),
         ])
+        if (!active) return
         setNotifications(notifs)
         setUnreadCount(count.count ?? 0)
       } catch (error) {
@@ -42,12 +48,17 @@ export const useNotifications = () => {
     }
 
     fetchNotifications()
-  }, [isAuthenticated, setNotifications, setUnreadCount])
+    return () => { active = false }
+  }, [isAuthenticated, token, setNotifications, setUnreadCount])
 
   useSocketEvent<INotificationResponse>(
     "new-notification",
     async (notification) => {
-      addNotification(notification)
+      if (!addNotification(notification)) return
+      if (AppState.currentState === "active") {
+        showFeedback(notification.message, isConnectionAcceptedNotification(notification) ? "success" : "info")
+        return
+      }
 
       await Notifications.scheduleNotificationAsync({
         content: {

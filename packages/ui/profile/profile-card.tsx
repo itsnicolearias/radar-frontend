@@ -30,6 +30,7 @@ interface ProfileCardProps {
   showAge?: boolean;
   showLocation?: boolean;
   isConnectionPending?: boolean;
+  removing?: boolean;
   labels?: ProfileCardLabels;
 }
 
@@ -54,6 +55,8 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
   onMessage,
   className,
   onDeleteConnection,
+  isConnectionPending,
+  removing,
   showAge,
   showLocation,
   labels,
@@ -111,14 +114,14 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
         {!isConnected && onConnect && (
           <button
             onClick={onConnect}
+            disabled={isConnectionPending}
             className="flex-1 flex items-center justify-center gap-2 px-6 py-3 bg-transparent border-2 border-[#00FFB3] text-[#00FFB3] rounded-full font-semibold hover:bg-[#00FFB3] hover:text-[#1A3A52] transition-colors"
           >
             <Heart className="w-5 h-5" />
             {t.connect}
           </button>
         )}
-        {isConnected && onMessage && (
-          <>
+        {onMessage && (
             <button
               onClick={onMessage}
               className="flex-1 flex items-center justify-center gap-2 px-6 py-3 bg-[#00FFB3] text-[#1A3A52] rounded-full font-semibold hover:bg-[#00E5A0] transition-colors"
@@ -126,15 +129,16 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
               <MessageCircle className="w-5 h-5" />
               {t.message}
             </button>
-
+        )}
+        {isConnected && (
             <button
               onClick={onDeleteConnection}
+              disabled={removing}
               className="flex-1 flex items-center justify-center gap-2 px-6 py-3 bg-transparent border-2 border-[#00FFB3] text-[#00FFB3] rounded-full font-semibold hover:bg-[#00FFB3] hover:text-[#1A3A52] transition-colors"
             >
               <HeartOff className="w-5 h-5" />
               {t.remove}
             </button>
-          </>
         )}
       </div>
     </div>

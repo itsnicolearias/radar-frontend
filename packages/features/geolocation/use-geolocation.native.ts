@@ -23,7 +23,12 @@ export const useGeolocation = (enableTracking = true) => {
   const { setCurrentLocation } = useRadarStore()
 
   useEffect(() => {
-    if (!enableTracking) return
+    if (!enableTracking) {
+      setCurrentLocation(null)
+      return
+    }
+
+    let active = true
 
     let subscription: Location.LocationSubscription | null = null
 
@@ -31,6 +36,7 @@ export const useGeolocation = (enableTracking = true) => {
       try {
         // Request permissions
         const { status } = await Location.requestForegroundPermissionsAsync()
+        if (!active) return
         if (status !== "granted") {
           setState((prev) => ({
             ...prev,
@@ -45,6 +51,7 @@ export const useGeolocation = (enableTracking = true) => {
           accuracy: Location.Accuracy.High,
         })
 
+        if (!active) return
         const { latitude, longitude } = location.coords
         setState({
           latitude,
@@ -62,6 +69,7 @@ export const useGeolocation = (enableTracking = true) => {
           console.error("[v0] Error updating location:", error)
         }
 
+        if (!active) return
         // Watch position changes
         subscription = await Location.watchPositionAsync(
           {
@@ -70,6 +78,7 @@ export const useGeolocation = (enableTracking = true) => {
             distanceInterval: 50, // Or when moved 50 meters
           },
           async (location) => {
+            if (!active) return
             const { latitude, longitude } = location.coords
             setState((prev) => ({
               ...prev,
@@ -87,7 +96,9 @@ export const useGeolocation = (enableTracking = true) => {
             }
           },
         )
+        if (!active) subscription.remove()
       } catch (error) {
+        if (!active) return
         setState((prev) => ({
           ...prev,
           error: error instanceof Error ? error.message : "Error desconocido",
@@ -99,6 +110,7 @@ export const useGeolocation = (enableTracking = true) => {
     startTracking()
 
     return () => {
+      active = false
       if (subscription) {
         subscription.remove()
       }
