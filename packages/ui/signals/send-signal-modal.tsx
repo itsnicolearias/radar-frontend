@@ -46,12 +46,12 @@ export const SignalDetailModal: React.FC<SignalDetailModalProps> = ({ signal, on
         <div className="flex flex-col items-center mb-6">
           <div className="relative mb-3">
             <div className="w-20 h-20 rounded-full bg-white flex items-center justify-center text-black font-bold text-2xl border-2 border-[#FF005C]">
-              {signal.Sender.displayName?.[0]?.toUpperCase()}
+              {signal.Sender?.displayName?.[0]?.toUpperCase()}
             </div>
             {/* Online indicator */}
             <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-[#1DE3F2] border-2 border-[#0F2B33] rounded-full shadow-lg shadow-[#1DE3F2]/50" />
           </div>
-          <h3 className="text-white font-bold text-lg">{signal.Sender.displayName}</h3>
+          <h3 className="text-white font-bold text-lg">{signal.Sender?.displayName}</h3>
           <p className="text-[#1DE3F2] text-sm flex items-center gap-1">
             <span>{formatDistance(signal.distance)}</span>
           </p>

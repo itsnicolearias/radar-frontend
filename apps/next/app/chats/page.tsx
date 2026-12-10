@@ -1,5 +1,8 @@
 "use client";
 
+import { acceptConnection } from "@radar/features/connection/accept-connection"
+import { useDirectoryProfile } from "@radar/features/connection/use-directory-profile"
+import { UserDirectory } from "@radar/ui/connections/user-directory"
 import { showFeedback } from "@radar/features/notifications/use-feedback-store"
 import { DialogPresence } from "@radar/ui/feedback/dialog"
 import { useEffect, useState } from "react";
@@ -24,6 +27,7 @@ export default function ChatsPage() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<"chats" | "solicitudes" | "conectados">("chats");
   const [selectedUser, setSelectedUser] = useState<IUserProfilePreview | null>(null);
+  const openDirectoryProfile = useDirectoryProfile(setSelectedUser, activeTab === "conectados")
   const [showPremiumModal, setShowPremiumModal] = useState(false);
 
   const { user, token } = useAuthStore();
@@ -97,11 +101,8 @@ export default function ChatsPage() {
   };
 
   const handleAcceptConnection = async (connectionId: string) => {
-    const token = useAuthStore.getState().token
     try {
-      await connectionService.updateConnection(connectionId, "accepted");
-      if (token !== useAuthStore.getState().token) return;
-      setPendingRequests(useConnectionStore.getState().pendingRequests.filter((r) => r.connectionId !== connectionId));
+      if (!await acceptConnection(connectionId)) return
       showFeedback(t("request.accepted"), "success");
     } catch (error) {
       console.error("[chats] Error accepting connection:", error);
@@ -265,7 +266,7 @@ export default function ChatsPage() {
                       <div className="flex items-center justify-between mb-2">
                         <div>
                           <h3 className="font-semibold text-white text-base">
-                            {request.Sender?.Profile?.showAge && request.Sender.Profile.age != null
+                            {request.Sender?.Profile?.showAge === true && request.Sender.Profile.age != null
                               ? `${request.Sender.displayName?.trim() || profileT("unnamed")}, ${request.Sender.Profile.age}`
                               : request.Sender?.displayName?.trim() || profileT("unnamed")}
                           </h3>
@@ -306,6 +307,11 @@ export default function ChatsPage() {
         )}
 
         {activeTab === "conectados" && (
+          <UserDirectory onSelect={openDirectoryProfile} labels={{
+            open: t("directory.open"), close: t("directory.close"), placeholder: t("directory.placeholder"),
+            loading: t("directory.loading"), empty: t("directory.empty"), error: t("directory.error"),
+            retry: t("directory.retry"), more: t("directory.more"), unnamed: profileT("unnamed"),
+          }}>
           <div>
             <div className="mb-6">
               <div className="flex items-center gap-2 mb-3">
@@ -408,6 +414,7 @@ export default function ChatsPage() {
               )}
             </div>
           </div>
+          </UserDirectory>
         )}
       </div>
 

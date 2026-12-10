@@ -28,10 +28,10 @@ export const connectionService = {
     connectionId: string,
     status: "accepted" | "rejected" ,
   ): Promise<IConnectionResponse> {
-    const response = await axiosRequestor.patch<IConnectionResponse>(`/connections/${connectionId}`, {
+    const response = await axiosRequestor.patch<{ data: IConnectionResponse }>(`/connections/${connectionId}`, {
       status,
     })
-    return response.data
+    return response.data.data
   },
 
   async deleteConnection(connectionId: string): Promise<IDeleteConnectionResponse> {

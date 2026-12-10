@@ -1,5 +1,6 @@
 "use client"
 
+import { SignalPulse } from "../signals/signal-pulse"
 import { motion } from "framer-motion"
 import { useUIStore } from "@radar/features"
 import type { IRadarUser } from "@radar/types"
@@ -10,11 +11,12 @@ interface UserMarkerProps extends MarkerMotionProps {
   user: IRadarUser
   position: { x: number; y: number }
   hasSignal: boolean
+  signalLabel: string
   onClick: () => void
   onSelectSignal: () => void
 }
 
-export function UserMarker({ user, position, hasSignal, onClick, onSelectSignal, ...feedback }: UserMarkerProps) {
+export function UserMarker({ user, position, hasSignal, signalLabel, onClick, onSelectSignal, ...feedback }: UserMarkerProps) {
   const isModalOpen = useUIStore((state) => state.isModalOpen)
 
   return (
@@ -28,15 +30,6 @@ export function UserMarker({ user, position, hasSignal, onClick, onSelectSignal,
         pointerEvents: isModalOpen ? "none" : "auto",
       }}
     >
-      {hasSignal && (
-        <button type="button" onClick={onSelectSignal} className="absolute -top-6 left-1/2 z-10 -translate-x-1/2 text-lg">
-          {feedback.motionEnabled ? (
-            <motion.span className="block" animate={{ y: [0, -4, 0] }} transition={{ duration: 2, repeat: Infinity }}>
-              📝
-            </motion.span>
-          ) : "📝"}
-        </button>
-      )}
       <MarkerMotion id={`user:${user.userId}`} color={r.green} {...feedback}>
         <motion.button
           type="button"
@@ -50,6 +43,7 @@ export function UserMarker({ user, position, hasSignal, onClick, onSelectSignal,
           {user.displayName?.[0]?.toUpperCase()}
         </motion.button>
       </MarkerMotion>
+      {hasSignal && <SignalPulse label={signalLabel} onPress={onSelectSignal} animated={feedback.motionEnabled} />}
     </div>
   )
 }

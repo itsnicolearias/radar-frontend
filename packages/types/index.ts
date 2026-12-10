@@ -4,9 +4,11 @@ export interface IUser {
   lastName: string
   email: string
   displayName: string | null
+  username?: string | null
   birthDate: Date | null
   isVerified: boolean
   invisibleMode?: boolean
+  radarInvitePending?: boolean
   isVisible?: boolean
   lastLatitude?: number | string | null
   lastLongitude?: number | string | null
@@ -149,10 +151,11 @@ export interface IRadarSignal {
   signalId: string
   senderId: string
   note?: string
+  viewCount?: number
   createdAt: Date
   updatedAt: Date
   distance: number
-  Sender: IRadarUser
+  Sender?: IUserProfilePreview | null
 }
 
 export interface IRadarNearbyResponse {
@@ -171,6 +174,7 @@ export interface IUpdateUserResponse {
   lastName: string
   email: string
   displayName: string | null
+  username?: string | null
   birthDate: Date | null
   invisibleMode: boolean
   isVisible: boolean
@@ -236,6 +240,7 @@ export interface IRadarUser {
   lastName: string
   email: string
   displayName: string | null
+  username?: string | null
   birthDate: Date | null
   isVerified: boolean
   lastLatitude: number | null
@@ -255,9 +260,14 @@ export interface IRadarUser {
 }
 
 export type IUserProfilePreview = Pick<IRadarUser, "userId"> &
-  Partial<Pick<IRadarUser, "displayName" | "distance">> & {
+  Partial<Pick<IRadarUser, "displayName" | "distance" | "username">> & {
     Profile?: Partial<IRadarUser["Profile"]> | null
   }
+
+export interface IUserSearchResponse {
+  users: IUserProfilePreview[]
+  hasMore: boolean
+}
 
 export interface EventPlaceMetadata {
   venueName?: string | null

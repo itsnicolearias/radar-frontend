@@ -1,5 +1,6 @@
 "use client";
 
+import { useShowAge } from "@radar/features/auth/use-show-age"
 import { showFeedback } from "@radar/features/notifications/use-feedback-store"
 import { useState } from "react";
 import { ArrowLeft, Settings, LogOut } from "lucide-react";
@@ -28,7 +29,7 @@ export default function ProfilePage() {
   const [province, setProvince] = useState(profile?.province || "");
   const [interests, setInterests] = useState<string[]>(profile?.interests || []);
 
-  const [showAge, setShowAge] = useState(profile?.showAge ?? true);
+  const { showAge, toggleShowAge } = useShowAge(profile?.showAge);
   const [showLocation, setShowLocation] = useState(profile?.showLocation ?? true);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -133,6 +134,7 @@ export default function ProfilePage() {
         />
 
         <div className="space-y-6 animate-slide-up">
+          {user?.username && <p className="text-sm font-semibold text-[#1DE3F2]">@{user.username}</p>}
           <ProfileField label={t("fields.displayName")} value={displayName} onChange={setDisplayName} />
           <ProfileField label={t("fields.firstName")} value={firstName} onChange={setFirstName} />
           <ProfileField label={t("fields.lastName")} value={lastName} onChange={setLastName} />
@@ -143,7 +145,7 @@ export default function ProfilePage() {
             onChange={setAge}
             privacy={{
               visible: showAge,
-              onToggle: () => setShowAge(!showAge),
+              onToggle: toggleShowAge,
             }}
             privacyLabels={{ visible: t("privacy.visible"), hidden: t("privacy.hidden") }}
             type="number"

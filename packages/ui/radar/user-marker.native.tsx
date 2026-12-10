@@ -1,6 +1,6 @@
 import type React from "react"
 import { Pressable, Text, StyleSheet, View } from "react-native"
-import { MotiView } from "moti"
+import { SignalPulse } from "../signals/signal-pulse.native"
 import Animated from "react-native-reanimated"
 import { MarkerGlow, useMarkerMotion } from "./marker-motion.native"
 import { radarMotion as r, type MarkerMotionProps } from "./radar-motion"
@@ -10,32 +10,18 @@ interface UserMarkerProps extends MarkerMotionProps {
   user: IRadarUser
   position: { x: number; y: number }
   hasSignal: boolean
+  signalLabel: string
   onPress: () => void
   onSelectSignal: () =>  void
 }
 
 export const UserMarkerNative: React.FC<UserMarkerProps> = ({
-  user, position, hasSignal, onPress, onSelectSignal, ...feedback
+  user, position, hasSignal, signalLabel, onPress, onSelectSignal, ...feedback
 }) => {
   const { style, pressStyle, onPressIn, onPressOut } = useMarkerMotion({ id: `user:${user.userId}`, ...feedback })
-  const signalIcon = <Text style={styles.signalEmoji}>📝</Text>
 
   return (
-    <View style={[styles.container, { left: position.x - 24, top: position.y - 24 }]}>
-      {hasSignal && (
-        <Pressable accessibilityRole="button" style={styles.signalIndicator} onPress={onSelectSignal}>
-          {feedback.motionEnabled ? (
-            <MotiView
-              from={{ translateY: 0 }}
-              animate={{ translateY: -4 }}
-              transition={{ type: "timing", duration: 2000, loop: true }}
-            >
-              {signalIcon}
-            </MotiView>
-          ) : signalIcon}
-        </Pressable>
-      )}
-
+    <View pointerEvents="box-none" style={[styles.container, { left: position.x - 41, top: position.y - 41 }]}>
       <Animated.View style={style}>
         <Pressable
           accessibilityRole="button"
@@ -50,6 +36,7 @@ export const UserMarkerNative: React.FC<UserMarkerProps> = ({
         </Pressable>
         {feedback.selected && feedback.motionEnabled && <MarkerGlow color={r.green} radius={24} />}
       </Animated.View>
+      {hasSignal && <SignalPulse label={signalLabel} onPress={onSelectSignal} animated={feedback.motionEnabled} markerInset={17} />}
     </View>
   )
 }
@@ -57,19 +44,11 @@ export const UserMarkerNative: React.FC<UserMarkerProps> = ({
 const styles = StyleSheet.create({
   container: {
     position: "absolute",
-    width: 48,
-    height: 48,
+    width: 82,
+    height: 82,
     justifyContent: "center",
     alignItems: "center",
     zIndex: 5,
-  },
-  signalIndicator: {
-    position: "absolute",
-    top: -20,
-    zIndex: 10,
-  },
-  signalEmoji: {
-    fontSize: 16,
   },
   userCircle: {
     width: 48,

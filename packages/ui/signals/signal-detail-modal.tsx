@@ -1,5 +1,6 @@
 "use client";
 
+import type { SignalViewFeedback } from "./signal-view-feedback"
 import { motion, useIsPresent } from "framer-motion";
 import { MessageCircle, User, Heart, Clock } from "lucide-react";
 import type { IRadarSignal } from "@radar/types";
@@ -9,6 +10,8 @@ import { useConnectionStore, useUIStore } from "@radar/features";
 import { FeedbackDialog } from "../feedback/dialog"
 
 interface SignalDetailModalProps {
+  viewFeedback?: SignalViewFeedback
+  isAuthor?: boolean
   signal: IRadarSignal;
   onClose: () => void;
   onRespond: (signal: IRadarSignal) => void;
@@ -32,6 +35,8 @@ interface SignalDetailModalProps {
 
 export const SignalDetailModal: React.FC<SignalDetailModalProps> = ({
   signal,
+  isAuthor,
+  viewFeedback,
   onClose,
   onRespond,
   onViewProfile,
@@ -59,14 +64,14 @@ export const SignalDetailModal: React.FC<SignalDetailModalProps> = ({
     close: "Cerrar",
   };
 
-  const localState = getLocalConnectionState(signal.Sender.userId);
+  const localState = getLocalConnectionState(signal.senderId);
   const isPending = localState === "pending" || isConnectionPending();
 
   const handleSendConnection = () => {
     if (sendConnection) {
       setIsAnimating(true);
       sendConnection();
-      setLocalConnectionState(signal.Sender.userId, "pending");
+      setLocalConnectionState(signal.senderId, "pending");
       setTimeout(() => setIsAnimating(false), 600);
     }
   };
@@ -92,22 +97,22 @@ export const SignalDetailModal: React.FC<SignalDetailModalProps> = ({
   }, [openModal, closeModal, present]);
 
   return (
-    <FeedbackDialog onClose={onClose} label={signal.Sender.displayName ?? "Radar"} dismissOnBackdrop
+    <FeedbackDialog onClose={onClose} label={signal.Sender?.displayName ?? "Radar"} dismissOnBackdrop
       overlayClass="fixed inset-0 bg-black/90 backdrop-blur-sm z-[9999] flex items-center justify-center p-8"
       panelClass="bg-[#0F2B33] rounded-3xl p-6 w-full max-w-sm border border-[#00FFB3]/30 shadow-2xl"
     >
         <div className="flex flex-col items-center mb-6">
           <div className="relative mb-3">
             <div className="w-20 h-20 rounded-full bg-white flex items-center justify-center text-black font-bold text-2xl border-2 border-[#FF005C] overflow-hidden">
-              {signal.Sender.Profile?.photoUrl ? (
-                <img src={signal.Sender.Profile.photoUrl || "/placeholder.svg"} alt={signal.Sender.displayName || "U"} className="w-full h-full object-cover" />
+              {signal.Sender?.Profile?.photoUrl ? (
+                <img src={signal.Sender?.Profile.photoUrl || "/placeholder.svg"} alt={signal.Sender?.displayName || "U"} className="w-full h-full object-cover" />
               ) : (
-                <span>{signal.Sender.displayName?.[0]?.toUpperCase()}</span>
+                <span>{signal.Sender?.displayName?.[0]?.toUpperCase()}</span>
               )}
             </div>
             <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-[#1DE3F2] border-2 border-[#0F2B33] rounded-full shadow-lg shadow-[#1DE3F2]/50" />
           </div>
-          <h3 className="text-white font-bold text-lg">{signal.Sender.displayName}</h3>
+          <h3 className="text-white font-bold text-lg">{signal.Sender?.displayName}</h3>
           <p className="text-[#1DE3F2] text-sm flex items-center gap-1">
             <span>{formatDistance(signal.distance)}</span>
           </p>
@@ -115,10 +120,16 @@ export const SignalDetailModal: React.FC<SignalDetailModalProps> = ({
 
         <div className="bg-[#1A1A1A] rounded-2xl p-4 mb-2 border border-[#FF005C]/30">
           <p className="text-white font-semibold text-center flex items-center justify-center gap-2">{signal.note}</p>
-          <p className="text-[#C5C5C5] text-xs text-center mb-6">{formatRelativeTime(signal.createdAt)}</p>
+          <p className="text-[#C5C5C5] text-xs text-center">{formatRelativeTime(signal.createdAt)}</p>
+          {viewFeedback?.text && <p role="status" className="mt-1 text-center text-xs text-[#1DE3F2]">{viewFeedback.text}</p>}
+          {viewFeedback?.retry && (
+            <button type="button" onClick={viewFeedback.retry} className="mt-2 w-full text-sm text-[#1DE3F2]">
+              {viewFeedback.retryLabel}
+            </button>
+          )}
         </div>
 
-        <div className="space-y-3">
+        {!isAuthor && !viewFeedback?.unavailable && <div className="space-y-3">
           {connected ? (
             <button
               onClick={() => onRespond(signal)}
@@ -154,7 +165,7 @@ export const SignalDetailModal: React.FC<SignalDetailModalProps> = ({
             <User className="w-5 h-5" />
             {t.viewProfile}
           </button>
-        </div>
+        </div>}
 
         <button onClick={onClose} className="w-full mt-4 text-[#C5C5C5] text-sm hover:text-white transition-colors">
           {t.close}

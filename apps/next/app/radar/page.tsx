@@ -1,5 +1,9 @@
 "use client"
 
+import { useRadarVisibility } from "@radar/features/radar/use-radar-visibility"
+import { useSignalOpening } from "@radar/features/radar/use-signal-opening"
+import { signalViewFeedback } from "@radar/ui/signals/signal-view-feedback"
+import { RadarInvite } from "@radar/ui/radar/radar-invite"
 import { showFeedback } from "@radar/features/notifications/use-feedback-store"
 import { DialogPresence } from "@radar/ui/feedback/dialog"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
@@ -113,7 +117,7 @@ export default function RadarPage() {
   const profileT = useTranslations("profilePage.userProfile")
   const router = useRouter()
   const locale = useLocale()
-  const { user, token, isVisible, toggleVisibility } = useAuthStore()
+  const { user, token, isVisible, visibilityUpdating, toggleVisibility } = useAuthStore()
   const {
     nearbyUsers,
     nearbyEvents,
@@ -138,9 +142,20 @@ export default function RadarPage() {
   const claimDetection = useRadarDetections()
   const [radarSize, setRadarSize] = useState(0)
   const requestId = useRef(0)
+  const visibilityRevision = useRef(0)
   const pendingId = useRef<number | null>(null)
   const eventNow = useRadarEventClock()
-  const [selectedSignal, setSelectedSignal] = useState<IRadarSignal | null>(null)
+  const {
+    selected: selectedSignal, error: signalError, loading: signalLoading, retry: retrySignal,
+    open: openSignal, close: closeSignal, closeFrom: closeSignalFrom,
+  } = useSignalOpening()
+  const ownSignal = isVisible ? nearbySignals.find((signal) => signal.senderId === user?.userId) : undefined
+  const openRadarSignal = (signal: IRadarSignal | undefined) =>
+    openSignal(signal, currentLocation ? { ...currentLocation, radius } : undefined)
+  const ownSignalControl = ownSignal && {
+    label: t("signalViews.open"),
+    onPress: () => openRadarSignal(ownSignal),
+  }
   const [pendingsConnections, setPendingsConnections] = useState<IConnectionResponse[]>([])
   const [isSendSignalModalOpen, setIsSendSignalModalOpen] = useState(false)
   const [showWelcomeModal, setShowWelcomeModal] = useState(false)
@@ -158,18 +173,6 @@ export default function RadarPage() {
     t("searchMessages.five"),
     t("searchMessages.six"),
   ], [t])
-  /* =========================
-     SOCKET
-  ========================= */
-
-  useSocketEvent<{ userId: string; latitude: number; longitude: number }>(
-    "location-updated",
-    (data) => {
-      updateUserLocation(data.userId, data.latitude, data.longitude)
-    },
-    [updateUserLocation],
-  )
-
   /* =========================
      FETCH
   ========================= */
@@ -204,6 +207,7 @@ export default function RadarPage() {
         radius,
         token,
         eventsRevision,
+        visibilityRevision.current,
       )
 
       if (!isCurrent()) return
@@ -240,6 +244,19 @@ export default function RadarPage() {
     }
   }, [currentLocation, isVisible, radius, radiusReady, token, eventsRevision, searchMessages, pruneExpiredEvents,
     setNearbyUsers, setNearbyEvents, setNearbySignals, setConnections])
+
+  const refreshVisibility = useCallback(() => {
+    requestId.current++
+    visibilityRevision.current++
+    void fetchNearbyData()
+  }, [fetchNearbyData])
+
+  useRadarVisibility(isVisible && !visibilityUpdating && radiusReady, currentLocation, radius, refreshVisibility, closeSignalFrom)
+
+  useEffect(() => {
+    closeSignal()
+  }, [closeSignal, isVisible, token])
+
 
   useEffect(() => {
     if (!isVisible) {
@@ -287,7 +304,14 @@ export default function RadarPage() {
     try {
       const newSignal = await signalService.sendSignal(note)
       if (token !== useAuthStore.getState().token) return
-      addNearbySignal(newSignal)
+      addNearbySignal({
+        ...newSignal,
+        Sender: newSignal.Sender ?? {
+          userId: newSignal.senderId,
+          displayName: user?.displayName,
+          Profile: { photoUrl: useAuthStore.getState().profile?.photoUrl },
+        },
+      })
       showFeedback(t("sendSignal.sent"), "success")
     } catch (error) {
       console.error("[radar] Error sending signal:", error)
@@ -341,11 +365,11 @@ export default function RadarPage() {
   const handleRespond = (signal: IRadarSignal) => {
     setReplyingToSignal(signal)
     router.push(`/chats/${signal.senderId}?signalId=${signal.signalId}`)
-    setSelectedSignal(null)
+    closeSignal()
   }
 
   const handleViewProfile = (userId: string) => {
-    setSelectedSignal(null)
+    closeSignal()
     router.push(`/profile/${userId}`)
   }
 
@@ -478,6 +502,7 @@ export default function RadarPage() {
 
           {/* CENTER */}
           <CentralUserMarker
+            signal={ownSignalControl}
             initial={user?.displayName?.[0]?.toUpperCase() || "U"}
             label={t("selfLabel")}
             motionEnabled={motionEnabled}
@@ -564,7 +589,8 @@ export default function RadarPage() {
                       motionEnabled={motionEnabled}
                       claimDetection={claimDetection}
                       selected={selectedUser?.userId === item.user.userId}
-                      onSelectSignal={() => setSelectedSignal(findSignal)}
+                      onSelectSignal={() => openRadarSignal(findSignal)}
+                      signalLabel={t("signalViews.open")}
                     />
                   </div>
                 )
@@ -639,11 +665,24 @@ export default function RadarPage() {
         )}
       </DialogPresence>
 
+      <RadarInvite active={isVisible && !visibilityUpdating && radiusReady && !showWelcomeModal} eventsRevision={eventsRevision} locale={locale} labels={{
+        title: t("invite.title"), body: t("invite.body"), invite: t("invite.invite"), cancel: t("invite.cancel"),
+        error: t("invite.error"), shareTitle: t("invite.shareTitle"), shareMessage: t("invite.shareMessage"), copied: t("invite.copied"),
+      }} />
+
       <DialogPresence>
         {selectedSignal && (
           <SignalDetailModal
             signal={selectedSignal}
-            onClose={() => setSelectedSignal(null)}
+            isAuthor={selectedSignal.senderId === user?.userId}
+            viewFeedback={signalViewFeedback(selectedSignal.viewCount, signalLoading, signalError, retrySignal, {
+              count: (count) => t("signalViews.count", { count }),
+              loading: t("signalViews.loading"),
+              unavailable: t("signalViews.unavailable"),
+              error: t("signalViews.error"),
+              retry: t("signalViews.retry"),
+            })}
+            onClose={closeSignal}
             onRespond={() => handleRespond(selectedSignal)}
             onViewProfile={() => handleSignalClick(selectedSignal.senderId)}
             isUserConnected={isUserConnected(selectedSignal.senderId)}

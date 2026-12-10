@@ -1,3 +1,4 @@
+import { SignalPulse } from "../signals/signal-pulse.native"
 import type React from "react"
 import { View, Text, StyleSheet } from "react-native"
 import { LinearGradient } from "expo-linear-gradient"
@@ -6,18 +7,20 @@ import { radarMotion as r } from "./radar-motion"
 
 interface CentralUserMarkerProps {
   initial: string
+  signal?: { label: string; onPress: () => void }
   motionEnabled: boolean | null
 }
 
-export const CentralUserMarkerNative: React.FC<CentralUserMarkerProps> = ({ initial, motionEnabled }) => {
+export const CentralUserMarkerNative: React.FC<CentralUserMarkerProps> = ({ initial, motionEnabled, signal }) => {
   return (
-    <View style={styles.container}>
-      <View>
+    <View pointerEvents="box-none" style={styles.container}>
+      <View pointerEvents="box-none">
         {motionEnabled && <CentralUserEffectsNative />}
         <LinearGradient colors={[r.green, r.cyan]} style={styles.gradient}>
           <Text style={styles.initial}>{initial}</Text>
         </LinearGradient>
       </View>
+      {signal && <SignalPulse {...signal} animated={motionEnabled} markerInset={17} />}
       <Text style={styles.label}>Tú</Text>
     </View>
   )
@@ -25,7 +28,9 @@ export const CentralUserMarkerNative: React.FC<CentralUserMarkerProps> = ({ init
 
 const styles = StyleSheet.create({
   container: {
-    position: "absolute",
+    width: 98,
+    height: 98,
+    paddingTop: 17,
     alignItems: "center",
     zIndex: 20,
   },
