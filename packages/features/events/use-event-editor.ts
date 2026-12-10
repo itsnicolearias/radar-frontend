@@ -2,7 +2,7 @@ import { useRef, useState } from "react"
 import { eventSchema, eventService, eventUpdateSchema, placeErrorStatus } from "@radar/api"
 import type { EventWriteFields, IEventResponse } from "@radar/types"
 import { useAuthStore } from "../auth/use-auth-store"
-import { canManageEvent } from "./event-source"
+import { canEditOwnEvent } from "./event-source"
 import { eventTimezone, formatEventDate, parseEventDate } from "./event-dates"
 import { useEventLocation } from "./use-event-location"
 import { useEventsStore } from "./use-events-store"
@@ -79,7 +79,7 @@ export function useEventEditor(event: IEventResponse | undefined, onSaved: () =>
 
   async function save() {
     if (inFlight.current || location.busy) return
-    if (event && !canManageEvent(event, useAuthStore.getState().user?.userId, "canEdit")) {
+    if (event && !canEditOwnEvent(event, useAuthStore.getState().user?.userId)) {
       setErrors({ save: "saveFailed" })
       return
     }
@@ -122,6 +122,7 @@ export function useEventEditor(event: IEventResponse | undefined, onSaved: () =>
       return
     }
 
+    const token = useAuthStore.getState().token
     inFlight.current = true
     setSaving(true)
     setErrors({})
@@ -129,13 +130,13 @@ export function useEventEditor(event: IEventResponse | undefined, onSaved: () =>
       const saved = submission.mode === "edit" && event
         ? await eventService.updateEvent(event.eventId, submission.result.data)
         : submission.mode === "create" ? await eventService.createEvent(submission.result.data) : undefined
-      if (saved) {
+      if (saved && token === useAuthStore.getState().token) {
         saveOwnedEvent(saved)
         onSaved()
       }
     } catch (error) {
       const status = placeErrorStatus(error)
-      if ((status === 409 || status === 404) && location.recoverPlace(status)) return
+      if ((!event || location.changed) && (status === 409 || status === 404) && location.recoverPlace(status)) return
       if (status === 429) location.registerRateLimit(error)
       setErrors({ save: status === 429 ? "placeRateLimited" : "saveFailed" })
     } finally {

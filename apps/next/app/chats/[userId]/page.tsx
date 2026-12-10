@@ -7,13 +7,14 @@ import { useTranslations } from "next-intl";
 import { ArrowLeft, X, Send, Trash2, MoreVertical } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion"
 import { useReducedMotion } from "@radar/ui/feedback/use-reduced-motion";
-import { useChatStore, useAuthStore, useSocketEvent, useConnectionStore } from "@radar/features";
+import { useChatStore, useAuthStore, useConnectionStore, useRadarStore } from "@radar/features";
 import { messageService, emitSocketEvent, signalService, connectionService } from "@radar/api";
 import type { IMessageResponse, IUserProfilePreview } from "@radar/types";
 import { UserProfileModal } from "@radar/ui";
 
 import { FeedbackView } from "@radar/ui/feedback/feedback-view"
 import { useInteractionCues } from "@radar/features/ui/use-interaction-cues"
+import { useConversationHistory } from "@radar/features/chat/use-conversation-history"
 import { getConversationPeer } from "@radar/features/chat/get-conversation-peer"
 import { refreshUnreadMessages } from "@radar/features/chat/use-unread-messages"
 
@@ -28,7 +29,7 @@ function ChatConversationPage() {
   const signalId = searchParams.get("signalId");
 
   const { user } = useAuthStore();
-  const { chats, messages, setMessages, addMessage, resetUnreadCount, setActivePeer, replyingToSignal, setReplyingToSignal, removeMessage, removeConversation } = useChatStore();
+  const { chats, messages, addMessage, setActivePeer, replyingToSignal, setReplyingToSignal, removeMessage, removeConversation } = useChatStore();
   const { connections, myPendingRequests } = useConnectionStore();
   const [message, setMessage] = useState("");
   const [showProfileModal, setShowProfileModal] = useState(false);
@@ -53,61 +54,14 @@ function ChatConversationPage() {
     signalService.getSignalById(signalId).catch((error) => console.error("[chat] Error fetching signal:", error));
   }, [signalId]);
 
-  useEffect(() => {
-    let active = true
-    const atStart = new Set(useChatStore.getState().messages[userId]?.map((item) => item.messageId))
-    const fetchMessages = async () => {
-      try {
-        const data = await messageService.getMessages(userId);
-        if (!active) return
-        const fetched = new Set(data.map((item) => item.messageId))
-        const arrived = useChatStore.getState().messages[userId]?.filter(
-          (item) => !atStart.has(item.messageId) && !fetched.has(item.messageId),
-        ) ?? []
-        setMessages(userId, [...data, ...arrived]);
-        resetUnreadCount(userId);
-
-        const unreadMessages = data.filter((msg) => !msg.isRead && msg.receiverId === user?.userId && !msg.deletedFor?.includes(user?.userId));
-        if (unreadMessages.length > 0) {
-          await messageService.markAsRead(unreadMessages.map((msg) => msg.messageId));
-          void refreshUnreadMessages();
-        }
-      } catch (error) {
-        console.error("[chat] Error fetching messages:", error);
-      }
-    };
-    fetchMessages();
-    return () => { active = false };
-  }, [userId, setMessages, resetUnreadCount, user?.userId]);
-
-  useSocketEvent<IMessageResponse>(
-    "new-message",
-    async (incoming) => {
-      if (!user?.userId || incoming.deletedFor?.includes(user.userId)) return;
-      const incomingFromPeer = incoming.senderId === userId && incoming.receiverId === user.userId;
-      const outgoingToPeer = incoming.senderId === user.userId && incoming.receiverId === userId;
-      if ((!incomingFromPeer && !outgoingToPeer) || !addMessage(userId, incoming)) return;
-      // This device animates its own sends when the POST returns the message ID.
-      if (!incomingFromPeer) return;
-      announceMessage(incoming.messageId);
-      if (!incoming.isRead) {
-        try {
-          await messageService.markAsRead([incoming.messageId]);
-          void refreshUnreadMessages();
-        } catch (error) {
-          console.error("[chat] Error marking message as read:", error);
-        }
-      }
-    },
-    [userId, user?.userId, addMessage, announceMessage],
-  );
+  useConversationHistory(userId, announceMessage);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: reducedMotion ? "instant" : "smooth" });
   }, [messages[userId], optimisticMessages, reducedMotion]);
 
   const handleSendMessage = async () => {
-    if (!message.trim() || !user?.userId) return;
+    if (!message.trim() || !user?.userId || !userId || userId === user.userId) return;
 
     const token = useAuthStore.getState().token;
     const optimisticMessage: IMessageResponse = {
@@ -141,13 +95,16 @@ function ChatConversationPage() {
     } catch (error) {
       console.error("[chat] Error sending message:", error);
       setOptimisticMessages((prev) => prev.filter((m) => m.messageId !== optimisticMessage.messageId));
+      if (token !== useAuthStore.getState().token) return;
+      setMessage((draft) => draft || messageContent);
       alert(t("errors.sendMessage"));
     }
   };
 
   const formatTimestamp = (date: string) => new Date(date).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
 
-  const peer = getConversationPeer(userId, userMessages, chats, connections);
+  const nearbyPeer = useRadarStore((state) => state.nearbyUsers.find((item) => item.userId === userId))
+  const peer = getConversationPeer(userId, userMessages, chats, connections) ?? nearbyPeer;
   const name = peer?.displayName?.trim() || t("titleFallback");
   const photoUrl = peer?.Profile?.photoUrl;
   const distance = peer?.distance;
@@ -159,7 +116,6 @@ function ChatConversationPage() {
     return `${(value / 1000).toFixed(1)}km`;
   };
 
-  const isUserConnected = (id: string): boolean => connections.some((c) => c.receiverId === id || c.senderId === id);
   const isConnectionPending = (id: string): boolean => myPendingRequests.some((c) => c.receiverId === id);
   const formatProfileDistance = (distance?: number) => {
     if (distance == null) return profileT("near");
@@ -333,12 +289,7 @@ function ChatConversationPage() {
             user={profileUser}
             onClose={() => setShowProfileModal(false)}
             onMessage={() => setShowProfileModal(false)}
-            isUserConnected={() => isUserConnected(profileUser.userId)}
             sendConnection={() => connectionService.createConnection(profileUser.userId)}
-            deleteConnection={() => {
-              const found = connections.find((c) => c.receiverId === profileUser.userId || c.senderId === profileUser.userId);
-              return found ? connectionService.deleteConnection(found.connectionId) : Promise.resolve();
-            }}
             isConnectionPending={() => isConnectionPending(profileUser.userId)}
             labels={{
               near: profileT("near"),
@@ -350,6 +301,7 @@ function ChatConversationPage() {
               about: profileT("about"),
               message: profileT("message"),
               removeFriend: profileT("removeFriend"),
+              removeFriendError: profileT("removeFriendError"),
               pending: profileT("pending"),
               sendRequest: profileT("sendRequest"),
             }}

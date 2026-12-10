@@ -59,6 +59,8 @@ export interface IMessageResponse {
   Signal?: IRadarSignal | null
 }
 
+export type MessageSocketEvent = IMessageResponse | { senderId: string; timestamp: string }
+
 export interface IMarkAsReadResponse {
   message: string
 }
@@ -391,7 +393,7 @@ export type SocketEvents = {
   typing: { receiverId: string }
   "stop-typing": { receiverId: string }
   "location-updated": { userId: string; latitude: number; longitude: number }
-  "new-message": IMessageResponse
+  "new-message": MessageSocketEvent
   "new-connection-request": IConnectionResponse
   "connection-request-accepted": IConnectionResponse
   "user-typing": { userId: string }

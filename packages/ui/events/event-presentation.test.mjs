@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { registerHooks } from "node:module"
 import { test } from "node:test"
-import { canManageEvent } from "../../features/events/event-source.ts"
+import { canEditOwnEvent, canManageEvent } from "../../features/events/event-source.ts"
 
 const hooks = registerHooks({
   resolve(specifier, context, next) {
@@ -69,6 +69,8 @@ test("legacy owners retain permissions and imports require an explicit permissio
   assert.equal(canManageEvent({ ...community, canDelete: false }, "owner", "canDelete"), false)
   assert.equal(canManageEvent({ ...community, sourceName: "Cartelera" }, "owner", "canDelete"), false)
   assert.equal(canManageEvent(imported, "moderator", "canEdit"), true)
+  assert.equal(canEditOwnEvent(imported, "moderator"), false)
+  assert.equal(canEditOwnEvent(imported, "owner"), true)
   assert.equal(canManageEvent(imported, "owner", "canDelete"), false)
   assert.equal(canManageEvent(imported, undefined, "canEdit"), false)
 })

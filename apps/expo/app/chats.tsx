@@ -2,9 +2,9 @@
 
 import { showFeedback } from "@radar/features/notifications/use-feedback-store"
 import { DialogPresence } from "@radar/ui/feedback/dialog.native"
-import { useEffect, useState } from "react"
+import { useCallback, useState } from "react"
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image } from "react-native"
-import { useRouter } from "expo-router"
+import { useFocusEffect, useRouter } from "expo-router"
 import { MessageCircle, Users, Check, X, Crown } from "lucide-react-native"
 import { MotiView } from "moti"
 import { useChatStore, useConnectionStore, useSocketEvent, useProfileViewsStore, useAuthStore } from "@radar/features"
@@ -24,12 +24,12 @@ export default function ChatsScreen() {
 
   const { user, token } = useAuthStore()
   const { chats, setChats, unreadCues } = useChatStore()
-  const { connections, pendingRequests, setConnections, setPendingRequests, myPendingRequests, setMyPendingRequests, removeConnection } = useConnectionStore()
+  const { connections, pendingRequests, setConnections, setPendingRequests, myPendingRequests, setMyPendingRequests } = useConnectionStore()
   const { profileViews, setProfileViews } = useProfileViewsStore()
   const { unreadAcceptedNotifications, markingNotificationIds, markNotificationAsRead } = useAcceptedConnectionNotifications()
   const [selectedUser, setSelectedUser] = useState<IUserProfilePreview | null>(null)
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     if (!token) return
     let active = true
 
@@ -56,7 +56,7 @@ export default function ChatsScreen() {
 
     fetchData()
     return () => { active = false }
-  }, [setChats, setConnections, setPendingRequests, setProfileViews, setMyPendingRequests, token])
+  }, [setChats, setConnections, setPendingRequests, setProfileViews, setMyPendingRequests, token]))
 
   useSocketEvent<IConnectionResponse>(
     "new-connection-request",
@@ -113,7 +113,6 @@ export default function ChatsScreen() {
   }
 
   const filteredPendingRequests = pendingRequests.filter((req) => (req.Sender?.distance || 0) < 50)
-  const filteredChats = chats.filter((chat) => (chat.user.distance || 0) < 50)
 
   const handleViewProfile = (userId: string) => {
     // Find user in pendingRequests or connections
@@ -138,11 +137,6 @@ export default function ChatsScreen() {
       router.push(`/chats/${userId}`)
     }
   
-    const isUserConnected = (userId: string): boolean => {
-      const isConnected = connections.some((c) => c.receiverId === userId || c.senderId === userId)
-      return isConnected
-    }
-  
     const handleConnect = async (receiverId: string) => {
       try {
         await connectionService.createConnection(receiverId!)
@@ -151,17 +145,6 @@ export default function ChatsScreen() {
       }
     }
   
-    const handleDeleteConnection = async (userId: string) => {
-      try {
-        const conecc = connections.find((c => (c.receiverId === userId || c.senderId === userId)))
-        if (!conecc) return
-        const { connectionId } = conecc
-        await connectionService.deleteConnection(connectionId)
-        removeConnection(connectionId)
-      } catch (error) {
-        console.error("[v0] Error:", error)
-      }
-    }
   
     const isTheConnectionPending = (userId: string): boolean => {
       const isPending = myPendingRequests.some((c) => c.receiverId === userId)
@@ -295,13 +278,13 @@ export default function ChatsScreen() {
         {/* Chats Tab */}
         {activeTab === "chats" && (
           <View style={styles.section}>
-            {filteredChats.length === 0 ? (
+            {chats.length === 0 ? (
               <View style={styles.emptyState}>
                 <Text style={styles.emptyText}>No tienes conversaciones aun</Text>
-                <Text style={styles.emptySubtext}>Conecta con personas cercanas para empezar a chatear</Text>
+                <Text style={styles.emptySubtext}>Abrí un perfil en Radar para enviar un mensaje.</Text>
               </View>
             ) : (
-              filteredChats.map((chat, index) => (
+              chats.map((chat, index) => (
                 <MotiView
                   key={chat.conversationId}
                   from={{ opacity: 0, translateX: -20 }}
@@ -477,9 +460,7 @@ export default function ChatsScreen() {
             user={selectedUser}
             onClose={() => setSelectedUser(null)}
             onMessage={() => handleMessageUser(selectedUser.userId)}
-            isUserConnected={() => isUserConnected(selectedUser.userId)}
             sendConnection={() => handleConnect(selectedUser.userId)}
-            deleteConnection={() => handleDeleteConnection(selectedUser.userId)}
             isConnectionPending={() => isTheConnectionPending(selectedUser.userId)}
           />
         )}

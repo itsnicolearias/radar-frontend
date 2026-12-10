@@ -3,6 +3,8 @@ import React from "react"
 import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from "react-native"
 import { X } from "lucide-react-native"
 import type { IEventResponse } from "@radar/types"
+import { useAuthStore } from "../../features/auth/use-auth-store"
+import { canEditOwnEvent } from "../../features/events/event-source"
 import { useEventDetails } from "../../features/events/use-event-details"
 import { EventMedia, EventMetadata, EventSourceBadge } from "./event-metadata.native"
 import { eventPresentation } from "./event-presentation"
@@ -11,11 +13,14 @@ import { eventDetailFields, eventDetailLabels } from "./event-detail-fields"
 interface EventDetailModalProps {
   event: IEventResponse
   onClose: () => void
+  onEdit?: (eventId: string) => void
+  editLabel?: string
   inProgress?: boolean
   loadDetails?: boolean
 }
 
-export const EventDetailModal: React.FC<EventDetailModalProps> = ({ event: summary, onClose, inProgress, loadDetails = false }) => {
+export const EventDetailModal: React.FC<EventDetailModalProps> = ({ event: summary, onClose, onEdit, editLabel = "Editar", inProgress, loadDetails = false }) => {
+  const userId = useAuthStore((state) => state.user?.userId)
   const event = useEventDetails(summary, loadDetails)
   const { badge, imageUrl, fields } = eventPresentation(event)
 
@@ -41,6 +46,11 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({ event: summa
               </Text>
             ))}
           </ScrollView>
+          {onEdit && canEditOwnEvent(event, userId) && (
+            <TouchableOpacity accessibilityRole="button" style={styles.edit} onPress={() => onEdit(event.eventId)}>
+              <Text style={styles.editText}>{editLabel}</Text>
+            </TouchableOpacity>
+          )}
     </FeedbackDialog>
   )
 }
@@ -74,6 +84,8 @@ const styles = StyleSheet.create({
     fontWeight: "bold",
     color: "#FFFFFF",
   },
+  edit: { marginTop: 16, padding: 12, alignItems: "center", borderRadius: 20, backgroundColor: "#00FFB3" },
+  editText: { color: "#000000", fontWeight: "700" },
   summary: { gap: 10, marginBottom: 16 },
   description: {
     color: "#C5C5C5",

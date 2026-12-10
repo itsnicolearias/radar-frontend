@@ -16,3 +16,7 @@ export function canManageEvent(
 
   return eventSourceType(event) === "community" && event.userId === userId
 }
+
+export function canEditOwnEvent(event: IEventResponse | undefined, userId: string | undefined) {
+  return event?.userId === userId && canManageEvent(event, userId, "canEdit")
+}

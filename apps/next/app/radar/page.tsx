@@ -126,7 +126,7 @@ export default function RadarPage() {
     updateUserLocation,
   } = useRadarStore()
 
-  const { connections, setConnections, removeConnection } =
+  const { connections, setConnections } =
     useConnectionStore()
 
   const { location: currentLocation, radius, radiusOptions, setRadius, radiusReady } = useSearchRadius(isVisible)
@@ -353,17 +353,6 @@ export default function RadarPage() {
   const handleConnect = async (receiverId: string) => {
     try {
       await connectionService.createConnection(receiverId!)
-    } catch (error) {
-      console.error("[v0] Error:", error)
-    }
-  }
-
-  const handleDeleteConnection = async (userId: string) => {
-    try {
-      const conecc = connections.find((c) => c.receiverId === userId || c.senderId === userId)
-      if (!conecc) return
-      const { connectionId } = conecc
-      await connectionService.deleteConnection(connectionId)
     } catch (error) {
       console.error("[v0] Error:", error)
     }
@@ -682,9 +671,7 @@ export default function RadarPage() {
             user={selectedUser}
             onClose={() => setSelectedUser(null)}
             onMessage={() => router.push(`/chats/${selectedUser.userId}`)}
-            isUserConnected={() => isUserConnected(selectedUser.userId)}
             sendConnection={() => handleConnect(selectedUser.userId)}
-            deleteConnection={() => handleDeleteConnection(selectedUser.userId)}
             isConnectionPending={() => isTheConnectionPending(selectedUser.userId)}
             labels={{
               near: profileT("near"),
@@ -695,6 +682,7 @@ export default function RadarPage() {
               about: profileT("about"),
               message: profileT("message"),
               removeFriend: profileT("removeFriend"),
+              removeFriendError: profileT("removeFriendError"),
               pending: t("pending"),
               sendRequest: t("sendRequest"),
             }}
@@ -706,6 +694,8 @@ export default function RadarPage() {
         {selectedEvent && (
           <EventDetailModal
             event={selectedEvent}
+            onEdit={(eventId) => router.push(`/${locale}/events/create?eventId=${encodeURIComponent(eventId)}&fromDetail=1`)}
+            editLabel={locale === "en" ? "Edit" : "Editar"}
             loadDetails
             onClose={() => setSelectedEventId(null)}
             inProgress={isRadarEventInProgress(selectedEvent, eventNow)}

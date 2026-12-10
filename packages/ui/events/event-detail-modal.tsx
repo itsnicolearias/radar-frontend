@@ -3,6 +3,8 @@
 import type React from "react"
 import { X } from "lucide-react"
 import type { IEventResponse } from "@radar/types"
+import { useAuthStore } from "../../features/auth/use-auth-store"
+import { canEditOwnEvent } from "../../features/events/event-source"
 import { useEventDetails } from "../../features/events/use-event-details"
 import { EventMedia, EventMetadata, EventSourceBadge } from "./event-metadata"
 import { eventPresentation } from "./event-presentation"
@@ -12,14 +14,17 @@ import { FeedbackDialog } from "../feedback/dialog"
 interface EventDetailModalProps {
   event: IEventResponse
   onClose: () => void
+  onEdit?: (eventId: string) => void
+  editLabel?: string
   inProgress?: boolean
   loadDetails?: boolean
   labels?: Partial<typeof eventDetailLabels>
 }
 
-export const EventDetailModal: React.FC<EventDetailModalProps> = ({ event: summary, onClose, inProgress, loadDetails = false, labels }) => {
+export const EventDetailModal: React.FC<EventDetailModalProps> = ({ event: summary, onClose, onEdit, editLabel = "Editar", inProgress, loadDetails = false, labels }) => {
   const copy = { ...eventDetailLabels, ...labels }
 
+  const userId = useAuthStore((state) => state.user?.userId)
   const event = useEventDetails(summary, loadDetails)
   const { badge, imageUrl, fields } = eventPresentation(event, copy.dateLocale)
 
@@ -53,6 +58,12 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({ event: summa
             <p key={key} className="text-sm text-white"><strong>{label}</strong> {value}</p>
           ))}
         </div>
+        {onEdit && canEditOwnEvent(event, userId) && (
+          <button type="button" onClick={() => onEdit(event.eventId)}
+            className="mt-4 w-full rounded-full bg-[#00FFB3] px-4 py-2 font-semibold text-black">
+            {editLabel}
+          </button>
+        )}
     </FeedbackDialog>
   )
 }

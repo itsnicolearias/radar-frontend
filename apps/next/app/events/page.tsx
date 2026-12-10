@@ -3,20 +3,24 @@
 import { useEventInterest } from "@radar/features/events/use-event-interest"
 import { showFeedback } from "@radar/features/notifications/use-feedback-store"
 import { DialogPresence } from "@radar/ui/feedback/dialog"
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Plus, Edit, Trash2 } from "lucide-react";
 import { EventCard, EventCategoryFilter, BottomNav } from "@radar/ui";
 import { eventListCategories, useEventsList, useEventsStore, useAuthStore } from "@radar/features";
 import { eventService } from "@radar/api";
 import type { IEventResponse } from "@radar/types";
-import { canManageEvent } from "../../../../packages/features/events/event-source";
+import { canEditOwnEvent, canManageEvent } from "../../../../packages/features/events/event-source";
 import { EventDetailModal } from "../../../../packages/ui/events/event-detail-modal";
 import { isRadarEventInProgress } from "../../../../packages/features/events/radar-event-status";
 import { PlaceAttribution } from "./create/location-picker";
 
 export default function EventsPage() {
+  return <Suspense><EventsList /></Suspense>;
+}
+
+function EventsList() {
   const t = useTranslations("eventsPage");
   const detail = useTranslations("dashboard.radar");
   const nav = useTranslations("dashboard.bottomNav");
@@ -28,8 +32,15 @@ export default function EventsPage() {
   } = useEventsList();
   const { removeEvent } = useEventsStore();
   const { user } = useAuthStore();
-  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
-  const selectedEvent = events.find((event) => event.eventId === selectedEventId);
+  const detailId = useSearchParams().get("detail") ?? undefined;
+  const [selection, setSelection] = useState<string | null>(null);
+  const selectedEventId = detailId ?? selection;
+  const ownedEvent = useEventsStore((state) => state.myEvents.find((event) => event.eventId === selectedEventId));
+  const selectedEvent = events.find((event) => event.eventId === selectedEventId) ?? ownedEvent;
+  const closeDetails = () => {
+    setSelection(null);
+    if (detailId) router.replace(`/${locale}/events`, { scroll: false });
+  };
   const numberLocale = locale === "en" ? "en-US" : "es-AR";
 
   const { changeInterest, pending, claimInterest, interestCue } = useEventInterest(() => {
@@ -127,7 +138,7 @@ export default function EventsPage() {
             <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4 lg:gap-6">
               {events.map((event) => {
                 const isInterested = event?.InterestedUsers?.some((u) => u.userId === user?.userId);
-                const canEdit = canManageEvent(event, user?.userId, "canEdit");
+                const canEdit = canEditOwnEvent(event, user?.userId);
                 const canDelete = canManageEvent(event, user?.userId, "canDelete");
                 return (
                   <div key={event.eventId} className="relative group">
@@ -150,7 +161,7 @@ export default function EventsPage() {
                         notInterested: t("card.notInterested"),
                       }}
                       onInterestClick={() => changeInterest(event.eventId, isInterested || false)}
-                      onClick={() => setSelectedEventId(event.eventId)}
+                      onClick={() => setSelection(event.eventId)}
                     />
                     {(canEdit || canDelete) && (
                       <div className="absolute top-2 right-2 flex gap-2 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
@@ -199,7 +210,9 @@ export default function EventsPage() {
         {selectedEvent && (
           <EventDetailModal
             event={selectedEvent}
-            onClose={() => setSelectedEventId(null)}
+            onEdit={(eventId) => router.push(`/${locale}/events/create?eventId=${encodeURIComponent(eventId)}&fromDetail=1`)}
+            editLabel={locale === "en" ? "Edit" : "Editar"}
+            onClose={closeDetails}
             inProgress={isRadarEventInProgress(selectedEvent, now)}
             labels={{
               location: detail("eventDetail.location"),

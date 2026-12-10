@@ -131,7 +131,7 @@ export default function RadarScreen() {
     setNearbyEvents,
     pruneExpiredEvents,
   } = useRadarStore()
-  const { getLocalConnectionState, setLocalConnectionState, removeConnection, connections, setConnections } =
+  const { connections, setConnections } =
     useConnectionStore()
 
   const { location: currentLocation, radius, radiusOptions, setRadius, radiusReady } = useSearchRadius(isVisible)
@@ -358,18 +358,6 @@ export default function RadarScreen() {
   const handleConnect = async (receiverId: string) => {
     try {
       await connectionService.createConnection(receiverId!)
-    } catch (error) {
-      console.error("[v0] Error:", error)
-    }
-  }
-
-  const handleDeleteConnection = async (userId: string) => {
-    try {
-      const conecc = connections.find((c) => c.receiverId === userId || c.senderId === userId)
-      if (!conecc) return
-      const { connectionId } = conecc
-      await connectionService.deleteConnection(connectionId)
-      removeConnection(connectionId)
     } catch (error) {
       console.error("[v0] Error:", error)
     }
@@ -656,9 +644,7 @@ export default function RadarScreen() {
             user={selectedUser}
             onClose={() => setSelectedUser(null)}
             onMessage={() => handleMessageUser(selectedUser.userId)}
-            isUserConnected={() => isUserConnected(selectedUser.userId)}
             sendConnection={() => handleConnect(selectedUser.userId)}
-            deleteConnection={() => handleDeleteConnection(selectedUser.userId)}
             isConnectionPending={() => isTheConnectionPending(selectedUser.userId)}
           />
         )}
@@ -668,6 +654,10 @@ export default function RadarScreen() {
         {selectedEvent && (
           <EventDetailModal
             event={selectedEvent}
+            onEdit={(eventId) => {
+              setSelectedEventId(null)
+              router.push({ pathname: "/events/create", params: { eventId, fromDetail: "1" } })
+            }}
             loadDetails
             onClose={() => setSelectedEventId(null)}
             inProgress={isRadarEventInProgress(selectedEvent, eventNow)}

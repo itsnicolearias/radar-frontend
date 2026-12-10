@@ -44,9 +44,6 @@ function LocationMap({ point, labels, onConfirm }: {
         ))}
         <MapPin className="absolute left-1/2 top-1/2 h-7 w-7 -translate-x-1/2 -translate-y-full fill-[#00FFB3] text-[#0E2A3E]" />
       </div>
-      <div className="flex w-full max-w-[320px] flex-wrap justify-between gap-x-3 text-xs text-white/70">
-        <span>{point.latitude.toFixed(5)}, {point.longitude.toFixed(5)}</span>
-      </div>
       {status === "loading" && <p role="status" className="text-sm">{labels.loadingMap}</p>}
       {status === "failed" && (
         <div role="alert" className="text-sm text-red-300">
@@ -81,12 +78,10 @@ export function LocationPicker({ location, labels, error }: {
   error?: string
 }) {
   const point = location.candidate ?? location.confirmed
-  const [latitude, setLatitude] = useState("")
-  const [longitude, setLongitude] = useState("")
   return (
     <div className="space-y-2">
       <div className="grid gap-2 sm:grid-cols-2">
-        {(["address", "city", "province", "countryCode", "venueName"] as const).map((field) => (
+        {(["address", "city", "province", "venueName"] as const).map((field) => (
           <label key={field} className={`space-y-1 text-sm ${field === "address" ? "sm:col-span-2" : ""}`}>
             <span>{labels[field]}</span>
             <input
@@ -107,6 +102,9 @@ export function LocationPicker({ location, labels, error }: {
         <button type="button" className={secondary} disabled={location.busy} onClick={() => location.useCurrentLocation(readBrowserCoordinates)}>
           {labels.currentLocation}
         </button>
+        {location.keepOriginalLocation && (
+          <button type="button" className={secondary} onClick={location.keepOriginalLocation}>{labels.keepOriginalLocation}</button>
+        )}
       </div>
       {location.busy && <p role="status" className="text-sm">{labels.lookingUp}</p>}
       {location.error && <p role="alert" className="text-sm text-red-300">{labels[location.error]}</p>}
@@ -123,32 +121,6 @@ export function LocationPicker({ location, labels, error }: {
       )}
       <PlaceAttribution />
       {point?.precision === "approximate" && <p role="status" className="text-sm">{labels.approximate}</p>}
-      {(location.candidate?.locationSource === "manual" || location.confirmed?.locationSource === "manual") && (
-        <label className="block space-y-1 text-sm">
-          <span>{labels.timezone}</span>
-          <input value={location.timezone} onChange={(event) => location.change("timezone", event.target.value)}
-            placeholder="America/Argentina/Buenos_Aires"
-            className="w-full rounded-xl border border-[#00FFB3]/20 bg-[#1A3A4F] px-3 py-2 text-white" />
-        </label>
-      )}
-      {location.candidate?.locationSource === "manual" &&
-        <button type="button" className={secondary} disabled={location.busy} onClick={location.reverse}>{labels.reverse}</button>}
-      <details>
-        <summary className="cursor-pointer text-sm text-[#00FFB3]">{labels.manual}</summary>
-        <div className="my-2 flex flex-wrap items-end gap-2">
-          <label className="text-sm">
-            {labels.latitude}
-            <input inputMode="decimal" value={latitude} onChange={(event) => setLatitude(event.target.value)}
-              className="mt-1 block w-32 rounded-lg bg-[#1A3A4F] px-2 py-2" />
-          </label>
-          <label className="text-sm">
-            {labels.longitude}
-            <input inputMode="decimal" value={longitude} onChange={(event) => setLongitude(event.target.value)}
-              className="mt-1 block w-32 rounded-lg bg-[#1A3A4F] px-2 py-2" />
-          </label>
-          <button type="button" className={secondary} onClick={() => location.previewManual(latitude, longitude)}>{labels.preview}</button>
-        </div>
-      </details>
       {point && <LocationMap key={`${point.latitude}:${point.longitude}`} point={point} labels={labels} onConfirm={location.candidate && !location.busy ? location.confirm : undefined} />}
       {location.confirmed && <p role="status" className="text-sm text-[#00FFB3]">{labels.confirmed}</p>}
       {error && (error !== labels.unconfirmedLocation || !location.confirmed) && <p role="alert" className="text-sm text-red-300">{error}</p>}
