@@ -269,7 +269,7 @@ export interface EventPlaceMetadata {
   timezone?: string | null
 }
 
-export type EventSourceType = "community" | "official" | "external"
+export type EventSourceType = "user" | "community" | "official" | "external"
 
 export interface IEventResponse extends EventPlaceMetadata {
   locationSource?: "geocoded" | "manual" | null

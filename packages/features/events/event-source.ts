@@ -1,6 +1,7 @@
 import type { IEventResponse } from "@radar/types"
 
 export function eventSourceType(event: IEventResponse) {
+  if (event.sourceType === "user") return "community"
   // Older community events have neither a source type nor import metadata.
   return event.sourceType ?? (event.sourceName || event.sourceUrl ? undefined : "community")
 }

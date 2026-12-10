@@ -61,6 +61,14 @@ test("source and ticket URLs require absolute HTTPS with no credentials", () => 
   assert.equal(result.imageUrl, "https://example.com/cartel.png")
 })
 
+test("events returned by the API with sourceType user are editable by their owner", () => {
+  const event = { userId: "owner", sourceType: "user" }
+  assert.equal(canEditOwnEvent(event, "owner"), true)
+  assert.equal(canEditOwnEvent(event, "other"), false)
+  assert.equal(canEditOwnEvent({ ...event, canEdit: false }, "owner"), false)
+  assert.equal(eventPresentation(event).badge, "Comunitario")
+})
+
 test("legacy owners retain permissions and imports require an explicit permission for each action", () => {
   const community = { userId: "owner" }
   const imported = { ...community, sourceType: "external", canEdit: true }
