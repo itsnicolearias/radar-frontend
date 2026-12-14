@@ -75,7 +75,7 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
       <div className="mb-4">
         <h2 className="text-2xl font-bold mb-1">
           {name}
-          {showAge ? `, ${age}` : ""}
+          {showAge === true && age != null ? `, ${age}` : ""}
         </h2>
         {showLocation && location ? (
           <div className="flex items-center gap-1 text-sm text-gray-300">

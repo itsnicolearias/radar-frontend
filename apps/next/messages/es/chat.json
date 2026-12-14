@@ -1,5 +1,15 @@
 {
   "chatPage": {
+    "directory": {
+      "open": "Buscar usuarios",
+      "close": "Cerrar búsqueda",
+      "placeholder": "Buscá por @usuario",
+      "loading": "Buscando usuarios…",
+      "empty": "No encontramos usuarios.",
+      "error": "No pudimos buscar usuarios.",
+      "retry": "Reintentar",
+      "more": "Ver más"
+    },
     "tabs": {
       "chats": "Chats",
       "requests": "Solicitudes",
@@ -43,6 +53,11 @@
       "agoDays": "Hace {count} dias"
     },
     "conversation": {
+      "peerContext": {
+        "loading": "Cargando el perfil…",
+        "error": "No pudimos cargar el perfil.",
+        "retry": "Reintentar"
+      },
       "titleFallback": "Chat",
       "deleteConversation": "Eliminar conversacion",
       "deleteMessage": "Eliminar mensaje",

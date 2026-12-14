@@ -7,8 +7,8 @@ type RadarNearbyApiResponse = Omit<IRadarNearbyResponse, "events"> & { events: I
 const pendingNearby = new Map<string, Promise<IRadarNearbyResponse>>()
 
 export const radarService = {
-  getNearby(latitude: number, longitude: number, radius = 1000, session?: string | null, revision = 0): Promise<IRadarNearbyResponse> {
-    const key = JSON.stringify([session, revision, latitude, longitude, radius])
+  getNearby(latitude: number, longitude: number, radius = 1000, session?: string | null, revision = 0, visibilityRevision = 0): Promise<IRadarNearbyResponse> {
+    const key = JSON.stringify([session, revision, visibilityRevision, latitude, longitude, radius])
     const pending = pendingNearby.get(key)
     if (pending) return pending
 

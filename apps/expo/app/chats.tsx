@@ -1,5 +1,8 @@
 "use client"
 
+import { acceptConnection } from "@radar/features/connection/accept-connection"
+import { useDirectoryProfile } from "@radar/features/connection/use-directory-profile"
+import { UserDirectory } from "@radar/ui/connections/user-directory.native"
 import { showFeedback } from "@radar/features/notifications/use-feedback-store"
 import { DialogPresence } from "@radar/ui/feedback/dialog.native"
 import { useCallback, useState } from "react"
@@ -28,6 +31,7 @@ export default function ChatsScreen() {
   const { profileViews, setProfileViews } = useProfileViewsStore()
   const { unreadAcceptedNotifications, markingNotificationIds, markNotificationAsRead } = useAcceptedConnectionNotifications()
   const [selectedUser, setSelectedUser] = useState<IUserProfilePreview | null>(null)
+  const openDirectoryProfile = useDirectoryProfile(setSelectedUser, activeTab === "conectados")
 
   useFocusEffect(useCallback(() => {
     if (!token) return
@@ -78,11 +82,8 @@ export default function ChatsScreen() {
   }
 
   const handleAcceptConnection = async (connectionId: string) => {
-    const token = useAuthStore.getState().token
     try {
-      await connectionService.updateConnection(connectionId, "accepted")
-      if (token !== useAuthStore.getState().token) return
-      setPendingRequests(useConnectionStore.getState().pendingRequests.filter((r) => r.connectionId !== connectionId))
+      if (!await acceptConnection(connectionId)) return
       showFeedback("Conexión aceptada", "success")
     } catch (error) {
       console.error("[v0] Error accepting connection:", error)
@@ -194,7 +195,7 @@ export default function ChatsScreen() {
         </View>
       </View>
 
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView keyboardShouldPersistTaps="handled" style={styles.content} showsVerticalScrollIndicator={false}>
         {/* Solicitudes Tab */}
         {activeTab === "solicitudes" && (
           <View style={styles.section}>
@@ -241,7 +242,7 @@ export default function ChatsScreen() {
 
                       <View style={styles.requestInfo}>
                         <Text style={styles.requestName}>
-                          {request.Sender.Profile?.showAge
+                          {request.Sender.Profile?.showAge === true && request.Sender.Profile.age != null
                             ? `${request.Sender.displayName}, ${request.Sender.Profile.age}`
                             : request.Sender.displayName}
                         </Text>
@@ -335,6 +336,7 @@ export default function ChatsScreen() {
 
         {/* Conectados Tab */}
         {activeTab === "conectados" && (
+          <UserDirectory onSelect={openDirectoryProfile}>
           <View style={styles.section}>
             <View style={styles.profileViewsSection}>
               <View style={styles.profileViewsHeader}>
@@ -451,6 +453,7 @@ export default function ChatsScreen() {
               )}
             </View>
           </View>
+          </UserDirectory>
         )}
       </ScrollView>
 

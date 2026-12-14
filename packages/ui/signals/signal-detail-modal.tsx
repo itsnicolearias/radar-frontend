@@ -1,5 +1,9 @@
 "use client";
 
+import { SignalCard } from "../signals/signal-card"
+import { SignalBadge } from "../signals/signal-pulse"
+import { signalStyle } from "../radar/radar-motion"
+import type { SignalViewFeedback } from "./signal-view-feedback"
 import { motion, useIsPresent } from "framer-motion";
 import { MessageCircle, User, Heart, Clock } from "lucide-react";
 import type { IRadarSignal } from "@radar/types";
@@ -9,7 +13,10 @@ import { useConnectionStore, useUIStore } from "@radar/features";
 import { FeedbackDialog } from "../feedback/dialog"
 
 interface SignalDetailModalProps {
+  viewFeedback?: SignalViewFeedback
+  isAuthor?: boolean
   signal: IRadarSignal;
+  age: string;
   onClose: () => void;
   onRespond: (signal: IRadarSignal) => void;
   onViewProfile: () => void;
@@ -17,11 +24,6 @@ interface SignalDetailModalProps {
   sendConnection?: () => void;
   isConnectionPending: () => boolean;
   labels?: {
-    now: string;
-    agoMinutes: (count: number) => string;
-    agoHours: (count: number) => string;
-    yesterday: string;
-    agoDays: (count: number) => string;
     respondSignal: string;
     pending: string;
     sendRequest: string;
@@ -32,6 +34,9 @@ interface SignalDetailModalProps {
 
 export const SignalDetailModal: React.FC<SignalDetailModalProps> = ({
   signal,
+  age,
+  isAuthor,
+  viewFeedback,
   onClose,
   onRespond,
   onViewProfile,
@@ -47,11 +52,6 @@ export const SignalDetailModal: React.FC<SignalDetailModalProps> = ({
   const { getLocalConnectionState, setLocalConnectionState } = useConnectionStore();
 
   const t = labels ?? {
-    now: "Ahora",
-    agoMinutes: (count: number) => `Hace ${count}m`,
-    agoHours: (count: number) => `Hace ${count}h`,
-    yesterday: "Ayer",
-    agoDays: (count: number) => `Hace ${count} dias`,
     respondSignal: "Responder senal",
     pending: "Pendiente",
     sendRequest: "Enviar solicitud",
@@ -59,30 +59,16 @@ export const SignalDetailModal: React.FC<SignalDetailModalProps> = ({
     close: "Cerrar",
   };
 
-  const localState = getLocalConnectionState(signal.Sender.userId);
+  const localState = getLocalConnectionState(signal.senderId);
   const isPending = localState === "pending" || isConnectionPending();
 
   const handleSendConnection = () => {
     if (sendConnection) {
       setIsAnimating(true);
       sendConnection();
-      setLocalConnectionState(signal.Sender.userId, "pending");
+      setLocalConnectionState(signal.senderId, "pending");
       setTimeout(() => setIsAnimating(false), 600);
     }
-  };
-
-  const formatRelativeTime = (date: string | Date) => {
-    const now = new Date();
-    const diffMs = now.getTime() - new Date(date).getTime();
-    const diffMins = Math.floor(diffMs / 60000);
-    const diffHours = Math.floor(diffMins / 60);
-    const diffDays = Math.floor(diffHours / 24);
-
-    if (diffMins < 1) return t.now;
-    if (diffMins < 60) return t.agoMinutes(diffMins);
-    if (diffHours < 24) return t.agoHours(diffHours);
-    if (diffDays === 1) return t.yesterday;
-    return t.agoDays(diffDays);
   };
 
   React.useEffect(() => {
@@ -92,33 +78,30 @@ export const SignalDetailModal: React.FC<SignalDetailModalProps> = ({
   }, [openModal, closeModal, present]);
 
   return (
-    <FeedbackDialog onClose={onClose} label={signal.Sender.displayName ?? "Radar"} dismissOnBackdrop
+    <FeedbackDialog onClose={onClose} label={signal.Sender?.displayName ?? "Radar"} dismissOnBackdrop
       overlayClass="fixed inset-0 bg-black/90 backdrop-blur-sm z-[9999] flex items-center justify-center p-8"
       panelClass="bg-[#0F2B33] rounded-3xl p-6 w-full max-w-sm border border-[#00FFB3]/30 shadow-2xl"
     >
         <div className="flex flex-col items-center mb-6">
           <div className="relative mb-3">
-            <div className="w-20 h-20 rounded-full bg-white flex items-center justify-center text-black font-bold text-2xl border-2 border-[#FF005C] overflow-hidden">
-              {signal.Sender.Profile?.photoUrl ? (
-                <img src={signal.Sender.Profile.photoUrl || "/placeholder.svg"} alt={signal.Sender.displayName || "U"} className="w-full h-full object-cover" />
+            <div style={{ borderColor: viewFeedback?.unavailable ? "#555" : signalStyle.violet }} className="w-20 h-20 rounded-full bg-white flex items-center justify-center text-black font-bold text-2xl border-2 overflow-hidden">
+              {signal.Sender?.Profile?.photoUrl ? (
+                <img src={signal.Sender?.Profile.photoUrl || "/placeholder.svg"} alt={signal.Sender?.displayName || "U"} className="w-full h-full object-cover" />
               ) : (
-                <span>{signal.Sender.displayName?.[0]?.toUpperCase()}</span>
+                <span>{signal.Sender?.displayName?.[0]?.toUpperCase()}</span>
               )}
             </div>
-            <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-[#1DE3F2] border-2 border-[#0F2B33] rounded-full shadow-lg shadow-[#1DE3F2]/50" />
+            {!viewFeedback?.unavailable && <span className="absolute -right-1 -top-1"><SignalBadge /></span>}
           </div>
-          <h3 className="text-white font-bold text-lg">{signal.Sender.displayName}</h3>
+          <h3 className="text-white font-bold text-lg">{signal.Sender?.displayName}</h3>
           <p className="text-[#1DE3F2] text-sm flex items-center gap-1">
             <span>{formatDistance(signal.distance)}</span>
           </p>
         </div>
 
-        <div className="bg-[#1A1A1A] rounded-2xl p-4 mb-2 border border-[#FF005C]/30">
-          <p className="text-white font-semibold text-center flex items-center justify-center gap-2">{signal.note}</p>
-          <p className="text-[#C5C5C5] text-xs text-center mb-6">{formatRelativeTime(signal.createdAt)}</p>
-        </div>
+        <div className="mb-2"><SignalCard signal={signal} age={age} feedback={viewFeedback} /></div>
 
-        <div className="space-y-3">
+        {!isAuthor && !viewFeedback?.unavailable && <div className="space-y-3">
           {connected ? (
             <button
               onClick={() => onRespond(signal)}
@@ -154,7 +137,7 @@ export const SignalDetailModal: React.FC<SignalDetailModalProps> = ({
             <User className="w-5 h-5" />
             {t.viewProfile}
           </button>
-        </div>
+        </div>}
 
         <button onClick={onClose} className="w-full mt-4 text-[#C5C5C5] text-sm hover:text-white transition-colors">
           {t.close}
