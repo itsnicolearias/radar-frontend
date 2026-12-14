@@ -25,7 +25,7 @@ export const profileSchema = z.object({
   province: z.string().optional(),
   photoUrl: z.string().url("URL inválida").optional(),
   interests: z.array(z.string()).optional(),
-  showAge: z.boolean().default(true),
+  showAge: z.boolean().default(false),
   showLocation: z.boolean().default(true),
   distanceRadius: z.number().min(100).max(10000).default(1000),
 })

@@ -20,7 +20,7 @@ import { ArrowLeft, Send, X, Trash2, MoreVertical } from "lucide-react-native"
 import { useIsFocused } from "@react-navigation/native"
 import { useRadarMotionEnabled } from "@radar/ui/radar/radar-effects.native"
 import { useChatStore, useAuthStore, useConnectionStore, useRadarStore } from "@radar/features"
-import { messageService, emitSocketEvent, connectionService } from "@radar/api"
+import { messageService, connectionService } from "@radar/api"
 import type { IMessageResponse, IUserProfilePreview } from "@radar/types"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { UserProfileModalNative } from "../../../../packages/ui/profile/user-profile-modal.native"
@@ -28,13 +28,14 @@ import { UserProfileModalNative } from "../../../../packages/ui/profile/user-pro
 import { FeedbackView } from "@radar/ui/feedback/feedback-view.native"
 import { useInteractionCues } from "@radar/features/ui/use-interaction-cues"
 import { useConversationHistory } from "@radar/features/chat/use-conversation-history"
+import { usePeerContext } from "@radar/features/chat/use-peer-context"
 import { getConversationPeer } from "@radar/features/chat/get-conversation-peer"
 import { refreshUnreadMessages } from "@radar/features/chat/use-unread-messages"
 
 function ChatConversationPage() {
   const router = useRouter()
   const params = useLocalSearchParams()
-  const userId = params.userId as string
+  const userId = typeof params.userId === "string" ? params.userId : ""
   const insets = useSafeAreaInsets()
 
   const { user } = useAuthStore()
@@ -88,7 +89,6 @@ function ChatConversationPage() {
         signalId: replyingToSignal ? replyingToSignal.signalId : undefined,
       }
       const msg = await messageService.sendMessage(messageData)
-      if (token === useAuthStore.getState().token) emitSocketEvent("send-message", messageData)
 
       setOptimisticMessages((prev) => prev.filter((m) => m.messageId !== optimisticMessage.messageId))
       if (token !== useAuthStore.getState().token) return
@@ -111,8 +111,9 @@ function ChatConversationPage() {
   }
 
   const nearbyPeer = useRadarStore((state) => state.nearbyUsers.find((item) => item.userId === userId))
-  const peer = getConversationPeer(userId, userMessages, chats, connections) ?? nearbyPeer
-  const name = peer?.displayName?.trim() || "Chat"
+  const cachedPeer = getConversationPeer(userId, userMessages, chats, connections) ?? nearbyPeer
+  const { peer, loading: peerLoading, error: peerError, retry: retryPeer } = usePeerContext(userId, cachedPeer, focused)
+  const name = peer?.displayName?.trim() || (peer?.username ? `@${peer.username}` : "Chat")
   const photoUrl = peer?.Profile?.photoUrl
   const distance = peer?.distance
 
@@ -212,12 +213,19 @@ function ChatConversationPage() {
             </View>
             <View style={styles.headerTextContainer}>
               <Text style={styles.headerTitle}>{name}</Text>
-              <View style={styles.headerMeta}>
+              {distance != null && <View style={styles.headerMeta}>
                 <View style={styles.distanceDot} />
                 <Text style={styles.distanceText}>{formatDistance(distance)}</Text>
-              </View>
+              </View>}
+              {peerLoading && <Text accessibilityLiveRegion="polite" style={styles.distanceText}>Cargando el perfil…</Text>}
             </View>
           </TouchableOpacity>
+
+          {peerError && (
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="No pudimos cargar el perfil. Reintentar" onPress={retryPeer}>
+              <Text style={styles.distanceText}>Reintentar</Text>
+            </TouchableOpacity>
+          )}
 
           <TouchableOpacity onPress={() => setShowOptionsMenu(true)} style={styles.optionsButton}>
             <MoreVertical color="#00FFB3" size={20} />

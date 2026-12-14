@@ -1,5 +1,15 @@
 {
   "chatPage": {
+    "directory": {
+      "open": "Search users",
+      "close": "Close search",
+      "placeholder": "Search by @username",
+      "loading": "Searching for users…",
+      "empty": "No users found.",
+      "error": "Could not search for users.",
+      "retry": "Try again",
+      "more": "Show more"
+    },
     "tabs": {
       "chats": "Chats",
       "requests": "Requests",
@@ -43,6 +53,11 @@
       "agoDays": "{count} days ago"
     },
     "conversation": {
+      "peerContext": {
+        "loading": "Loading profile…",
+        "error": "Could not load the profile.",
+        "retry": "Try again"
+      },
       "titleFallback": "Chat",
       "deleteConversation": "Delete conversation",
       "deleteMessage": "Delete message",

@@ -1,3 +1,6 @@
+import { SignalCard } from "../signals/signal-card.native"
+import { SignalBadge } from "../signals/signal-pulse.native"
+import { signalStyle } from "../radar/radar-motion"
 import { FeedbackDialog } from "../feedback/dialog.native"
 import type React from "react"
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Image } from "react-native"
@@ -6,11 +9,12 @@ import { LinearGradient } from "expo-linear-gradient"
 import Animated, { useAnimatedStyle, withSpring, useSharedValue } from "react-native-reanimated"
 import { useFriendRemoval } from "@radar/features/connection/use-friend-removal"
 import { useAuthStore } from "@radar/features/auth/use-auth-store"
-import type { IUserProfilePreview } from "@radar/types"
+import type { IRadarSignal, IUserProfilePreview } from "@radar/types"
 import { useConnectionStore } from "@radar/features"
 import { formatDistance } from "../../../lib/utils/format-distance"
 
 interface UserProfileModalNativeProps {
+  signal?: IRadarSignal
   user: IUserProfilePreview
   onClose: () => void
   onMessage: () => void
@@ -20,6 +24,7 @@ interface UserProfileModalNativeProps {
 
 export const UserProfileModalNative: React.FC<UserProfileModalNativeProps> = ({
   user,
+  signal,
   onClose,
   onMessage,
   sendConnection,
@@ -61,27 +66,29 @@ export const UserProfileModalNative: React.FC<UserProfileModalNativeProps> = ({
           </LinearGradient>
 
           <View style={styles.avatarContainer}>
-            <View style={styles.avatarLarge}>
+            <View style={[styles.avatarLarge, signal && { borderColor: signalStyle.violet }]}>
               {profile?.photoUrl ? (
-                <Image source={{ uri: profile.photoUrl }} style={styles.avatarImage} />
+                <Image source={{ uri: profile.photoUrl }} style={[styles.avatarImage, signal && { width: 112, height: 112 }]} />
               ) : (
                 <Text style={styles.avatarLargeText}>{name[0].toUpperCase()}</Text>
               )}
+              {signal && <View style={{ position: "absolute", top: 2, right: 2 }}><SignalBadge /></View>}
             </View>
           </View>
 
           <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
             <View style={styles.profileSection}>
-              <View style={styles.distanceBadge}>
+              {user.distance != null && <View style={styles.distanceBadge}>
                 <MapPin color="#00FFB3" size={16} />
                 <Text style={styles.distanceText}>{formatDistance(user.distance)}</Text>
-              </View>
+              </View>}
 
               <Text style={styles.profileName}>
-                {profile?.showAge && profile.age != null ? `${name}, ${profile.age}` : name}
+                {profile?.showAge === true && profile.age != null ? `${name}, ${profile.age}` : name}
               </Text>
 
-              {profile?.showLocation && (
+              {user.username && <Text style={styles.distanceText}>@{user.username}</Text>}
+              {profile?.showLocation && profile.province && (
                 <View style={styles.locationContainer}>
                   <MapPin color="#8B8B8B" size={16} />
                   <Text style={styles.locationText}>{profile.province || "Cerca"}</Text>
@@ -89,6 +96,7 @@ export const UserProfileModalNative: React.FC<UserProfileModalNativeProps> = ({
               )}
             </View>
 
+            {signal && <View style={styles.section}><SignalCard signal={signal} /></View>}
             {profile?.interests && profile.interests.length > 0 && (
               <View style={styles.section}>
                 <Text style={styles.sectionTitle}>Intereses</Text>

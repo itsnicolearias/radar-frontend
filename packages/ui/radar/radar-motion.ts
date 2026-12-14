@@ -48,3 +48,29 @@ export function useRadarDetections() {
     return true
   }, [])
 }
+
+export const signalStyle = {
+  violet: "#A875FF",
+  glow: "rgba(168, 117, 255, 0.5)",
+  wave: "rgba(168, 117, 255, 0.35)",
+  ink: "#000000",
+  card: "rgba(168, 117, 255, 0.08)",
+  pulseMs: 2000,
+  pulseMin: 0.35,
+  pulseMax: 0.75,
+  pulseScale: 1.05,
+  waveMs: 2400,
+  delays: [0, 1200],
+  waveScale: 1.6,
+  waveOpacity: 0.45,
+} as const
+
+// Keep visual sizing independent of the event projection's collision grid.
+export const eventMarker = {
+  diameter: Math.round(48 * 1.1),
+  iconSize: 28,
+  background: radarMotion.pink,
+  icon: "#FFFFFF",
+  glow: "0 0 8px rgba(255, 0, 92, 0.45), 0 0 16px rgba(255, 0, 92, 0.2)",
+  hoverGlow: "0 0 10px rgba(255, 0, 92, 0.55), 0 0 18px rgba(255, 0, 92, 0.25)",
+} as const

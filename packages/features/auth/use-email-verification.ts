@@ -14,13 +14,13 @@ export function useEmailVerification() {
     if (!pending || !token || refreshToken.current === token) return
 
     refreshToken.current = token
-    const previousVisibility = useAuthStore.getState().isVisible
+    const { isVisible: previousVisibility, visibilityUpdating } = useAuthStore.getState()
     try {
       const { User } = await profileService.getMyProfile()
       useAuthStore.setState((state) => {
         if (state.token !== token || !state.user || User?.userId !== state.user.userId) return state
         const hasServerVisibility = (typeof User.emailVerificationRequired === "boolean" || User.isVerified) &&
-          state.isVisible === previousVisibility
+          !visibilityUpdating && !state.visibilityUpdating && state.isVisible === previousVisibility
         const isVisible = hasServerVisibility ? User.isVisible ?? state.isVisible : state.isVisible
         return {
           isVisible,

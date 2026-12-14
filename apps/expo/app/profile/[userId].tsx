@@ -79,7 +79,7 @@ export default function UserProfileScreen() {
         </View>
 
         <Text style={styles.name}>
-          { profileData.Profile.showAge ? `${profileData.displayName}, ${profileData.Profile.age}` : profileData.displayName }
+          { profileData.Profile?.showAge === true && profileData.Profile.age != null ? `${profileData.displayName}, ${profileData.Profile.age}` : profileData.displayName }
 
         </Text>
         <Text style={styles.location}>{ profileData.Profile.showLocation && profileData.Profile?.province && profileData.Profile.country ?  `${profileData.Profile?.province}, ${profileData.Profile?.country}` : "Cerca" } </Text>

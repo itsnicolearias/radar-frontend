@@ -1,3 +1,7 @@
+import { SignalCard } from "../signals/signal-card.native"
+import { SignalBadge } from "../signals/signal-pulse.native"
+import { signalStyle } from "../radar/radar-motion"
+import type { SignalViewFeedback } from "./signal-view-feedback"
 import { FeedbackDialog } from "../feedback/dialog.native"
 import type React from "react"
 import { View, Text, TouchableOpacity, StyleSheet, Image } from "react-native"
@@ -8,6 +12,8 @@ import type { IRadarSignal } from "@radar/types"
 import { useConnectionStore } from "@radar/features"
 
 interface SignalDetailModalNativeProps {
+  viewFeedback?: SignalViewFeedback
+  isAuthor?: boolean
   signal: IRadarSignal
   onClose: () => void
   onRespond: (signal: IRadarSignal) => void
@@ -19,6 +25,8 @@ interface SignalDetailModalNativeProps {
 
 export const SignalDetailModalNative: React.FC<SignalDetailModalNativeProps> = ({
   signal,
+  isAuthor,
+  viewFeedback,
   onClose,
   onRespond,
   onViewProfile,
@@ -30,7 +38,7 @@ export const SignalDetailModalNative: React.FC<SignalDetailModalNativeProps> = (
   const connected = isUserConnected || false
   const { getLocalConnectionState, setLocalConnectionState, removeConnection } = useConnectionStore()
   
-  const localState = getLocalConnectionState(signal.Sender.userId)
+  const localState = getLocalConnectionState(signal.senderId)
   const isPending = localState === "pending" || isConnectionPending()
 
   const animatedStyle = useAnimatedStyle(() => ({
@@ -43,19 +51,8 @@ export const SignalDetailModalNative: React.FC<SignalDetailModalNativeProps> = (
         scale.value = withSpring(1)
       })
       sendConnection()
-      setLocalConnectionState(signal.Sender.userId, "pending")
+      setLocalConnectionState(signal.senderId, "pending")
     }
-  }
-
-  const getTimeAgo = () => {
-    const now = new Date()
-    const signalTime = new Date(signal.createdAt)
-    const diffMs = now.getTime() - signalTime.getTime()
-    const diffMins = Math.floor(diffMs / 60000)
-
-    if (diffMins < 60) return `Hace ${diffMins} min`
-    const diffHours = Math.floor(diffMins / 60)
-    return `Hace ${diffHours}h`
   }
 
   const formatDistance = (distance?: number) => {
@@ -67,13 +64,13 @@ export const SignalDetailModalNative: React.FC<SignalDetailModalNativeProps> = (
   return (
     <FeedbackDialog onClose={onClose} overlayStyle={styles.overlay} panelStyle={styles.modal}>
           <View style={styles.userInfo}>
-            <View style={styles.avatarContainer}>
+            <View style={[styles.avatar, !viewFeedback?.unavailable && { borderColor: signalStyle.violet }]}>
               {signal?.Sender?.Profile?.photoUrl ? (
                 <Image source={{ uri: signal?.Sender?.Profile?.photoUrl }} style={styles.avatarImage} />
               ) : (
-                <Text style={styles.avatarText}>{signal.Sender.displayName?.[0]?.toUpperCase() || "U"}</Text>
+                <Text style={styles.avatarText}>{signal.Sender?.displayName?.[0]?.toUpperCase() || "U"}</Text>
               )}
-              <View style={styles.onlineIndicator} />
+              {!viewFeedback?.unavailable && <View style={{ position: "absolute", top: -8, right: -8 }}><SignalBadge /></View>}
             </View>
 
             <View style={styles.userDetails}>
@@ -87,13 +84,10 @@ export const SignalDetailModalNative: React.FC<SignalDetailModalNativeProps> = (
           </View>
 
           <View style={styles.statusContainer}>
-            <View style={styles.statusBadge}>
-              <Text style={styles.statusText}>{signal.note}</Text>
-            </View>
-            <Text style={styles.timeAgo}>{getTimeAgo()}</Text>
+            <SignalCard signal={signal} feedback={viewFeedback} />
           </View>
 
-          <View style={styles.actions}>
+          {!isAuthor && !viewFeedback?.unavailable && <View style={styles.actions}>
             {connected ? (
               <TouchableOpacity style={styles.respondButton} onPress={() => onRespond(signal)}>
                 <LinearGradient
@@ -124,7 +118,7 @@ export const SignalDetailModalNative: React.FC<SignalDetailModalNativeProps> = (
               <User color="#C5C5C5" size={20} />
               <Text style={styles.profileButtonText}>Ver perfil</Text>
             </TouchableOpacity>
-          </View>
+          </View>}
 
           <TouchableOpacity onPress={onClose}>
             <Text style={styles.cancelText}>Cerrar</Text>
@@ -155,9 +149,6 @@ const styles = StyleSheet.create({
     width: "100%",
     marginBottom: 20,
   },
-  avatarContainer: {
-    position: "relative",
-  },
   avatar: {
     width: 56,
     height: 56,
@@ -166,23 +157,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     borderWidth: 2,
-    borderColor: "#FF005C",
+    borderColor: "#555",
   },
   avatarText: {
     fontSize: 20,
     fontWeight: "bold",
     color: "#000000",
-  },
-  onlineIndicator: {
-    position: "absolute",
-    bottom: 2,
-    right: 2,
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    backgroundColor: "#00FFB3",
-    borderWidth: 2,
-    borderColor: "#262626",
   },
   userDetails: {
     flex: 1,
@@ -199,8 +179,8 @@ const styles = StyleSheet.create({
     color: "#8B8B8B",
   },
   avatarImage: {
-    width: 60,
-    height: 60,
+    width: 52,
+    height: 52,
     borderRadius: 60,
   },
   closeButton: {
@@ -209,36 +189,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
-  statusContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    width: "100%",
-    marginBottom: 24,
-  },
-  statusBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    backgroundColor: "#1A1A1A",
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "rgba(255, 0, 92, 0.4)",
-  },
-  statusIcon: {
-    fontSize: 14,
-  },
-  statusText: {
-    color: "#f8f5f5",
-    fontSize: 12,
-    fontWeight: "600",
-  },
-  timeAgo: {
-    color: "#8B8B8B",
-    fontSize: 12,
-  },
+  statusContainer: { width: "100%", marginBottom: 24 },
   actions: {
     width: "100%",
     gap: 12,

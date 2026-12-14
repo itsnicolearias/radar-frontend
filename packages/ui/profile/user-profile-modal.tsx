@@ -1,12 +1,13 @@
 "use client";
 
+import { SignalBadge } from "../signals/signal-pulse"
+import { signalStyle } from "../radar/radar-motion"
 import { useFriendRemoval } from "@radar/features/connection/use-friend-removal"
 import { useAuthStore } from "@radar/features/auth/use-auth-store"
 import type { IUserProfilePreview } from "@radar/types";
 import { motion, useIsPresent } from "framer-motion";
 import { X, MapPin, MessageCircle, Heart, HeartOff, Clock } from "lucide-react";
-import type React from "react";
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useConnectionStore, useUIStore } from "@radar/features";
 import { FeedbackDialog } from "../feedback/dialog"
@@ -27,6 +28,7 @@ export function ModalPortal({ children }: { children: React.ReactNode }) {
 }
 
 interface UserProfileModalProps {
+  signalCard?: React.ReactNode
   user: IUserProfilePreview;
   onClose: () => void;
   onMessage: () => void;
@@ -50,6 +52,7 @@ interface UserProfileModalProps {
 
 export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   user,
+  signalCard,
   onClose,
   onMessage,
   sendConnection,
@@ -120,26 +123,28 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             </button>
 
             <div className="flex flex-col items-center">
-              <div className="w-24 h-24 rounded-full bg-white flex items-center justify-center text-black font-bold text-4xl mb-4 border-2 border-[#00FFB3] overflow-hidden">
+              <div style={{ borderColor: signalCard ? signalStyle.violet : undefined }} className="relative w-24 h-24 rounded-full bg-white flex items-center justify-center text-black font-bold text-4xl mb-4 border-2 border-[#00FFB3]">
                 {profile?.photoUrl ? (
-                  <img src={profile.photoUrl || "/placeholder.svg"} alt={name} className="w-full h-full object-cover" />
+                  <img src={profile.photoUrl || "/placeholder.svg"} alt={name} className="w-full h-full rounded-full object-cover" />
                 ) : (
                   <span>{name[0].toUpperCase()}</span>
                 )}
+                {signalCard && <span className="absolute right-0 top-0"><SignalBadge /></span>}
               </div>
-              <div className="flex items-center gap-2 text-white/90">
+              {user.distance != null && <div className="flex items-center gap-2 text-white/90">
                 <MapPin className="w-4 h-4 text-[#1DE3F2]" />
                 <span>{distanceText}</span>
-              </div>
+              </div>}
             </div>
           </div>
 
           <div className="p-6 space-y-6">
             <div>
               <h2 className="text-white font-bold text-2xl">
-                {profile?.showAge && profile.age ? `${name}, ${profile.age}` : name}
+                {profile?.showAge === true && profile.age != null ? `${name}, ${profile.age}` : name}
               </h2>
-              {profile?.showLocation && (
+              {user.username && <p className="mt-1 text-sm text-[#1DE3F2]">@{user.username}</p>}
+              {profile?.showLocation && profile.province && (
                 <p className="text-[#1DE3F2] flex items-center gap-1 mt-1">
                   <MapPin className="w-4 h-4" />
                   {profile.province || t.near}
@@ -147,6 +152,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
               )}
             </div>
 
+            {signalCard}
             {profile?.interests && profile.interests.length > 0 && (
               <div>
                 <h3 className="text-white font-semibold mb-3">{t.interests}</h3>
