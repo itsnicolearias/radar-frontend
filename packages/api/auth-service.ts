@@ -1,5 +1,5 @@
 import { axiosRequestor } from "../../lib/api/axios-client"
-import type { IAuthResponse, IUserResponse } from "@radar/types"
+import type { IAuthResponse, IResendVerificationEmailResponse, IUserResponse } from "@radar/types"
 
 export interface LoginInput {
   email?: string
@@ -23,6 +23,14 @@ export const authService = {
   async login(data: LoginInput): Promise<IAuthResponse> {
     const response = await axiosRequestor.post<IAuthResponse>("/auth/login", data)
     return response.data
+  },
+
+  async resendVerificationEmail(email: string): Promise<IResendVerificationEmailResponse> {
+    const response = await axiosRequestor.post<{ data: IResendVerificationEmailResponse }>(
+      "/auth/resend-verification",
+      { email },
+    )
+    return response.data.data
   },
 
   async getCurrentUser(): Promise<IUserResponse> {

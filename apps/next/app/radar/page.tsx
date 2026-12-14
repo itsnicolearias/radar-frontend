@@ -5,6 +5,7 @@ import { useSignalOpening } from "@radar/features/radar/use-signal-opening"
 import { signalViewFeedback } from "@radar/ui/signals/signal-view-feedback"
 import { RadarInvite } from "@radar/ui/radar/radar-invite"
 import { showFeedback } from "@radar/features/notifications/use-feedback-store"
+import { useEmailVerification } from "@radar/features/auth/use-email-verification"
 import { DialogPresence } from "@radar/ui/feedback/dialog"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
@@ -118,6 +119,7 @@ export default function RadarPage() {
   const router = useRouter()
   const locale = useLocale()
   const { user, token, isVisible, visibilityUpdating, toggleVisibility } = useAuthStore()
+  const { pending: emailPending, required: emailRequired, refresh: refreshEmail, resend, resendStatus } = useEmailVerification()
   const {
     nearbyUsers,
     nearbyEvents,
@@ -335,11 +337,23 @@ export default function RadarPage() {
   )
 
   useEffect(() => {
+    setShowWelcomeModal(emailPending && !user?.displayName)
+  }, [emailPending, token, user?.displayName])
 
-    if (user && user.isVerified === false && !user.displayName && !showWelcomeModal) {
-      setShowWelcomeModal(true)
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === "visible") void refreshEmail()
     }
-  }, [])
+    refresh()
+    document.addEventListener("visibilitychange", refresh)
+    window.addEventListener("focus", refresh)
+    window.addEventListener("pageshow", refresh)
+    return () => {
+      document.removeEventListener("visibilitychange", refresh)
+      window.removeEventListener("focus", refresh)
+      window.removeEventListener("pageshow", refresh)
+    }
+  }, [refreshEmail])
 
   const handleUserClick = async (nearbyUser: IRadarUser) => {
     setSelectedUser(nearbyUser)
@@ -454,6 +468,12 @@ export default function RadarPage() {
             </button>
           ))}
         </div>
+        {emailPending && (
+          <button type="button" onClick={() => setShowWelcomeModal(true)}
+            className="mt-3 text-sm text-[#00FFB3] underline">
+            {t("welcome.pending")}
+          </button>
+        )}
       </header>
 
       <AnimatePresence>
@@ -754,17 +774,20 @@ export default function RadarPage() {
       </DialogPresence>
 
       <DialogPresence>
-        {showWelcomeModal && (
+        {emailPending && showWelcomeModal && (
           <WelcomeModal
             isOpen={showWelcomeModal}
             onClose={() => setShowWelcomeModal(false)}
             userDisplayName={user?.displayName}
-            userEmailConfirmed={user?.isVerified}
+            onResend={() => void resend()}
+            isResending={resendStatus === "sending"}
+            resendMessage={resendStatus === "success" ? t("welcome.resendSuccess")
+              : resendStatus === "error" ? t("welcome.resendError") : undefined}
             labels={{
               title: t("welcome.title"),
-              description: t("welcome.description"),
               emailTitle: t("welcome.emailTitle"),
-              emailDescription: t("welcome.emailDescription"),
+              emailDescription: t(emailRequired ? "welcome.emailRequired" : "welcome.emailOptional"),
+              resendEmail: t("welcome.resendEmail"),
               nicknameTitle: t("welcome.nicknameTitle"),
               nicknameDescription: t("welcome.nicknameDescription"),
               confirmButton: t("welcome.confirmButton"),

@@ -7,6 +7,7 @@ export interface IUser {
   username?: string | null
   birthDate: Date | null
   isVerified: boolean
+  emailVerificationRequired?: boolean
   invisibleMode?: boolean
   radarInvitePending?: boolean
   isVisible?: boolean

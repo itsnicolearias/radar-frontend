@@ -6,6 +6,7 @@ import { signalViewFeedback } from "@radar/ui/signals/signal-view-feedback"
 import { RadarInvite } from "@radar/ui/radar/radar-invite.native"
 import { signalCopy } from "@radar/ui/signals/signal-copy"
 import { showFeedback } from "@radar/features/notifications/use-feedback-store"
+import { useEmailVerification } from "@radar/features/auth/use-email-verification"
 import { DialogPresence } from "@radar/ui/feedback/dialog.native"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { View, Text, StyleSheet, TouchableOpacity, Dimensions, AppState } from "react-native"
@@ -124,6 +125,7 @@ export default function RadarScreen() {
   const motionEnabled = useRadarMotionEnabled(focused)
   const claimDetection = useRadarDetections()
   const { user, token, isVisible, visibilityUpdating, toggleVisibility } = useAuthStore()
+  const { pending: emailPending, required: emailRequired, refresh: refreshEmail, resend, resendStatus } = useEmailVerification()
   const { setReplyingToSignal } = useChatStore()
   const {
     nearbyUsers,
@@ -315,10 +317,16 @@ export default function RadarScreen() {
   )
 
   useEffect(() => {
-    if (user && user.isVerified === false && !user.displayName && !showWelcomeModal) {
-      setShowWelcomeModal(true)
-    }
-  }, [])
+    setShowWelcomeModal(emailPending && !user?.displayName)
+  }, [emailPending, token, user?.displayName])
+
+  useFocusEffect(useCallback(() => {
+    void refreshEmail()
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") void refreshEmail()
+    })
+    return () => subscription.remove()
+  }, [refreshEmail]))
 
   const getRingPosition = (
     ringIndex: number,
@@ -470,6 +478,12 @@ export default function RadarScreen() {
           </TouchableOpacity>
         ))}
       </View>
+
+      {emailPending && (
+        <TouchableOpacity accessibilityRole="button" onPress={() => setShowWelcomeModal(true)}>
+          <Text style={styles.verificationLink}>Correo pendiente de verificación</Text>
+        </TouchableOpacity>
+      )}
 
       {isSearching && (
         <MotiView
@@ -712,12 +726,16 @@ export default function RadarScreen() {
       </DialogPresence>
 
       <DialogPresence>
-        {showWelcomeModal && (
+        {emailPending && showWelcomeModal && (
           <WelcomeModalNative
             isOpen={showWelcomeModal}
             onClose={() => setShowWelcomeModal(false)}
             userDisplayName={user?.displayName}
-            userEmailConfirmed={user?.isVerified}
+            emailVerificationRequired={emailRequired}
+            onResend={() => void resend()}
+            isResending={resendStatus === "sending"}
+            resendMessage={resendStatus === "success" ? "Enviamos un nuevo enlace de verificación a tu correo."
+              : resendStatus === "error" ? "No pudimos reenviar el correo. Vuelve a intentarlo en unos minutos." : undefined}
           />
         )}
       </DialogPresence>
@@ -726,6 +744,12 @@ export default function RadarScreen() {
 }
 
 const styles = StyleSheet.create({
+  verificationLink: {
+    alignSelf: "center",
+    padding: 8,
+    color: "#00FFB3",
+    textDecorationLine: "underline",
+  },
   container: {
     flex: 1,
     backgroundColor: "#000000",

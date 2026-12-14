@@ -65,7 +65,7 @@ interface AuthState {
   isVisible: boolean
   visibilityUpdating: boolean
   rehydrate: () => Promise<void>
-  setAuth: (user: Partial<IUser>, profile: IProfile | null, token: string) => void
+  setAuth: (user: Partial<IUser>, profile: IProfile | null, token: string) => Promise<void>
   setProfile: (profile: IProfile) => void
   setUser: (user: IUser) => void
   toggleVisibility: () => Promise<void>
@@ -106,11 +106,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       set({ user: null, profile: null, token: null, isAuthenticated: false, visibilityUpdating: false })
     }
   },
-  setAuth: (user, profile, token) => {
-    // guardamos token de forma asíncrona (fire-and-forget) para no romper callers
-    saveToken(token).catch(() => {
-      /* noop */
-    })
+  setAuth: async (user, profile, token) => {
+    await saveToken(token)
     set({ user, profile, token, isAuthenticated: true, visibilityUpdating: false, isVisible: user.isVisible ?? true })
   },
   setProfile: (profile) => set({ profile }),

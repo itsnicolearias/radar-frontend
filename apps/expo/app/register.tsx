@@ -44,7 +44,7 @@ export default function RegisterScreen() {
     setLoading(true)
     try {
       const response = await authService.register({ firstName, lastName, email, password })
-      setAuth(response.data.user, null, response.data.token)
+      await setAuth(response.data.user, null, response.data.token)
       router.replace("/radar")
     } catch (error) {
       Alert.alert("Error", "No se pudo crear la cuenta")
