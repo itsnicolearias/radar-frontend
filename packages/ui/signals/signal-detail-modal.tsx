@@ -16,6 +16,7 @@ interface SignalDetailModalProps {
   viewFeedback?: SignalViewFeedback
   isAuthor?: boolean
   signal: IRadarSignal;
+  age: string;
   onClose: () => void;
   onRespond: (signal: IRadarSignal) => void;
   onViewProfile: () => void;
@@ -33,6 +34,7 @@ interface SignalDetailModalProps {
 
 export const SignalDetailModal: React.FC<SignalDetailModalProps> = ({
   signal,
+  age,
   isAuthor,
   viewFeedback,
   onClose,
@@ -97,7 +99,7 @@ export const SignalDetailModal: React.FC<SignalDetailModalProps> = ({
           </p>
         </div>
 
-        <div className="mb-2"><SignalCard signal={signal} feedback={viewFeedback} /></div>
+        <div className="mb-2"><SignalCard signal={signal} age={age} feedback={viewFeedback} /></div>
 
         {!isAuthor && !viewFeedback?.unavailable && <div className="space-y-3">
           {connected ? (

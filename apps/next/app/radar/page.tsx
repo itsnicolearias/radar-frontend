@@ -1,5 +1,6 @@
 "use client"
 
+import { SignalCard } from "@radar/ui/signals/signal-card"
 import { SignalWaves } from "@radar/ui/signals/signal-pulse"
 import { useActiveSignals } from "@radar/features/radar/use-active-signals"
 import { useRadarVisibility } from "@radar/features/radar/use-radar-visibility"
@@ -11,6 +12,7 @@ import { useEmailVerification } from "@radar/features/auth/use-email-verificatio
 import { DialogPresence } from "@radar/ui/feedback/dialog"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
+import { useRelativeTime } from "../../i18n/use-relative-time"
 import { useLocale, useTranslations } from "next-intl"
 import {
   useUIStore,
@@ -115,6 +117,7 @@ function getMarkerPositionFromBearing(
 export default function RadarPage() {
   const t = useTranslations("dashboard.radar")
   const nav = useTranslations("dashboard.bottomNav")
+  const formatRelativeTime = useRelativeTime()
   const profileT = useTranslations("profilePage.userProfile")
   const router = useRouter()
   const locale = useLocale()
@@ -152,6 +155,7 @@ export default function RadarPage() {
     open: openSignal, close: closeSignal, closeFrom: closeSignalFrom,
   } = useSignalOpening()
   const { bySender, unavailable } = useActiveSignals(nearbySignals, selectedSignal)
+  const profileSignal = selectedUser && bySender.get(selectedUser.userId)
   const ownSignal = isVisible && user?.userId ? bySender.get(user.userId) : undefined
   const openRadarSignal = (signal: IRadarSignal | undefined) =>
     openSignal(signal, currentLocation ? { ...currentLocation, radius } : undefined)
@@ -696,6 +700,7 @@ export default function RadarPage() {
         {selectedSignal && (
           <SignalDetailModal
             signal={selectedSignal}
+            age={formatRelativeTime(selectedSignal.createdAt)}
             isAuthor={selectedSignal.senderId === user?.userId}
             viewFeedback={signalViewFeedback(selectedSignal.viewCount, signalLoading, unavailable ? "unavailable" : signalError, retrySignal, {
               count: (count) => t("signalViews.count", { count }),
@@ -725,7 +730,9 @@ export default function RadarPage() {
         {selectedUser && (
           <UserProfileModal
             user={selectedUser}
-            signal={bySender.get(selectedUser.userId)}
+            signalCard={profileSignal && (
+              <SignalCard signal={profileSignal} age={formatRelativeTime(profileSignal.createdAt)} />
+            )}
             onClose={() => setSelectedUser(null)}
             onMessage={() => router.push(`/chats/${selectedUser.userId}`)}
             sendConnection={() => handleConnect(selectedUser.userId)}

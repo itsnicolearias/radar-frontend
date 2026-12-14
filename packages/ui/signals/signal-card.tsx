@@ -1,15 +1,13 @@
 import { Radio } from "lucide-react"
-import { useTranslations } from "next-intl"
 import type { IRadarSignal } from "@radar/types"
 import { signalStyle as s } from "../radar/radar-motion"
 import type { SignalViewFeedback } from "./signal-view-feedback"
 
-export function SignalCard({ signal, feedback }: { signal: IRadarSignal; feedback?: SignalViewFeedback }) {
-  const t = useTranslations("chatPage.distance")
-  const minutes = Math.floor((Date.now() - new Date(signal.createdAt).getTime()) / 60000)
-  const hours = Math.floor(minutes / 60)
-  const age = minutes < 1 ? t("now") : minutes < 60 ? t("agoMinutes", { count: minutes })
-    : hours < 24 ? t("agoHours", { count: hours }) : hours < 48 ? t("yesterday") : t("agoDays", { count: Math.floor(hours / 24) })
+export function SignalCard({ signal, age, feedback }: {
+  signal: IRadarSignal
+  age: string
+  feedback?: SignalViewFeedback
+}) {
   const active = !feedback?.unavailable
 
   return (
