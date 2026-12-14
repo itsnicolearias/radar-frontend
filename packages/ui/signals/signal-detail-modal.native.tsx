@@ -1,3 +1,6 @@
+import { SignalCard } from "../signals/signal-card.native"
+import { SignalBadge } from "../signals/signal-pulse.native"
+import { signalStyle } from "../radar/radar-motion"
 import type { SignalViewFeedback } from "./signal-view-feedback"
 import { FeedbackDialog } from "../feedback/dialog.native"
 import type React from "react"
@@ -52,17 +55,6 @@ export const SignalDetailModalNative: React.FC<SignalDetailModalNativeProps> = (
     }
   }
 
-  const getTimeAgo = () => {
-    const now = new Date()
-    const signalTime = new Date(signal.createdAt)
-    const diffMs = now.getTime() - signalTime.getTime()
-    const diffMins = Math.floor(diffMs / 60000)
-
-    if (diffMins < 60) return `Hace ${diffMins} min`
-    const diffHours = Math.floor(diffMins / 60)
-    return `Hace ${diffHours}h`
-  }
-
   const formatDistance = (distance?: number) => {
     if (!distance) return "Cerca"
     if (distance < 1000) return `${Math.round(distance)}m`
@@ -72,13 +64,13 @@ export const SignalDetailModalNative: React.FC<SignalDetailModalNativeProps> = (
   return (
     <FeedbackDialog onClose={onClose} overlayStyle={styles.overlay} panelStyle={styles.modal}>
           <View style={styles.userInfo}>
-            <View style={styles.avatarContainer}>
+            <View style={[styles.avatar, !viewFeedback?.unavailable && { borderColor: signalStyle.violet }]}>
               {signal?.Sender?.Profile?.photoUrl ? (
                 <Image source={{ uri: signal?.Sender?.Profile?.photoUrl }} style={styles.avatarImage} />
               ) : (
                 <Text style={styles.avatarText}>{signal.Sender?.displayName?.[0]?.toUpperCase() || "U"}</Text>
               )}
-              <View style={styles.onlineIndicator} />
+              {!viewFeedback?.unavailable && <View style={{ position: "absolute", top: -8, right: -8 }}><SignalBadge /></View>}
             </View>
 
             <View style={styles.userDetails}>
@@ -92,16 +84,7 @@ export const SignalDetailModalNative: React.FC<SignalDetailModalNativeProps> = (
           </View>
 
           <View style={styles.statusContainer}>
-            <View style={styles.statusBadge}>
-              <Text style={styles.statusText}>{signal.note}</Text>
-            </View>
-            <Text style={styles.timeAgo}>{getTimeAgo()}</Text>
-            {viewFeedback?.text && <Text accessibilityLiveRegion="polite" style={styles.timeAgo}>{viewFeedback.text}</Text>}
-            {viewFeedback?.retry && (
-              <TouchableOpacity accessibilityRole="button" onPress={viewFeedback.retry}>
-                <Text style={styles.timeAgo}>{viewFeedback.retryLabel}</Text>
-              </TouchableOpacity>
-            )}
+            <SignalCard signal={signal} feedback={viewFeedback} />
           </View>
 
           {!isAuthor && !viewFeedback?.unavailable && <View style={styles.actions}>
@@ -166,9 +149,6 @@ const styles = StyleSheet.create({
     width: "100%",
     marginBottom: 20,
   },
-  avatarContainer: {
-    position: "relative",
-  },
   avatar: {
     width: 56,
     height: 56,
@@ -177,23 +157,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     borderWidth: 2,
-    borderColor: "#FF005C",
+    borderColor: "#555",
   },
   avatarText: {
     fontSize: 20,
     fontWeight: "bold",
     color: "#000000",
-  },
-  onlineIndicator: {
-    position: "absolute",
-    bottom: 2,
-    right: 2,
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    backgroundColor: "#00FFB3",
-    borderWidth: 2,
-    borderColor: "#262626",
   },
   userDetails: {
     flex: 1,
@@ -210,8 +179,8 @@ const styles = StyleSheet.create({
     color: "#8B8B8B",
   },
   avatarImage: {
-    width: 60,
-    height: 60,
+    width: 52,
+    height: 52,
     borderRadius: 60,
   },
   closeButton: {
@@ -220,36 +189,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
-  statusContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    width: "100%",
-    marginBottom: 24,
-  },
-  statusBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    backgroundColor: "#1A1A1A",
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "rgba(255, 0, 92, 0.4)",
-  },
-  statusIcon: {
-    fontSize: 14,
-  },
-  statusText: {
-    color: "#f8f5f5",
-    fontSize: 12,
-    fontWeight: "600",
-  },
-  timeAgo: {
-    color: "#8B8B8B",
-    fontSize: 12,
-  },
+  statusContainer: { width: "100%", marginBottom: 24 },
   actions: {
     width: "100%",
     gap: 12,

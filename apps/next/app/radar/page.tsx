@@ -1,5 +1,7 @@
 "use client"
 
+import { SignalWaves } from "@radar/ui/signals/signal-pulse"
+import { useActiveSignals } from "@radar/features/radar/use-active-signals"
 import { useRadarVisibility } from "@radar/features/radar/use-radar-visibility"
 import { useSignalOpening } from "@radar/features/radar/use-signal-opening"
 import { signalViewFeedback } from "@radar/ui/signals/signal-view-feedback"
@@ -11,6 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useLocale, useTranslations } from "next-intl"
 import {
+  useUIStore,
   useRadarStore,
   useSearchRadius,
   useSearchRadiusStore,
@@ -54,11 +57,9 @@ import { RadarEffects, useRadarMotionEnabled } from "../../../../packages/ui/rad
 import { useRadarDetections } from "../../../../packages/ui/radar/radar-motion"
 import { AnimatePresence, motion } from "framer-motion"
 import { Radio, MapPin, RefreshCcw } from "lucide-react"
-import { useUIStore } from "@radar/features"
 import { RadarCompass } from "../../../../packages/ui/radar/radar-compass"
 import { calculateBearing } from "../../../../lib/utils/calculate-bearing"
-import { resolveAllCollisions } from "../../../../lib/utils/collision-detection"
-import type { MarkerPosition } from "../../../../lib/utils/collision-detection"
+import { resolveAllCollisions, type MarkerPosition } from "../../../../lib/utils/collision-detection"
 
 /* =========================
    RADAR CONSTANTS
@@ -114,7 +115,6 @@ function getMarkerPositionFromBearing(
 export default function RadarPage() {
   const t = useTranslations("dashboard.radar")
   const nav = useTranslations("dashboard.bottomNav")
-  const chatDistanceT = useTranslations("chatPage.distance")
   const profileT = useTranslations("profilePage.userProfile")
   const router = useRouter()
   const locale = useLocale()
@@ -151,7 +151,8 @@ export default function RadarPage() {
     selected: selectedSignal, error: signalError, loading: signalLoading, retry: retrySignal,
     open: openSignal, close: closeSignal, closeFrom: closeSignalFrom,
   } = useSignalOpening()
-  const ownSignal = isVisible ? nearbySignals.find((signal) => signal.senderId === user?.userId) : undefined
+  const { bySender, unavailable } = useActiveSignals(nearbySignals, selectedSignal)
+  const ownSignal = isVisible && user?.userId ? bySender.get(user.userId) : undefined
   const openRadarSignal = (signal: IRadarSignal | undefined) =>
     openSignal(signal, currentLocation ? { ...currentLocation, radius } : undefined)
   const ownSignalControl = ownSignal && {
@@ -521,6 +522,7 @@ export default function RadarPage() {
           ))}
 
           {/* CENTER */}
+          {ownSignal && motionEnabled && <SignalWaves x={50} y={50} size={64} />}
           <CentralUserMarker
             signal={ownSignalControl}
             initial={user?.displayName?.[0]?.toUpperCase() || "U"}
@@ -581,12 +583,12 @@ export default function RadarPage() {
               return initialPositions.map((item) => {
                 const adjustedPos = positionMap.get(item.userId)
                 const finalPosition = adjustedPos || { x: item.x, y: item.y }
-                const hasSignal = nearbySignals.some((s) => s.senderId === item.user.userId)
-                const findSignal = nearbySignals.findLast((s) => s.senderId === item.user.userId)
+                const findSignal = bySender.get(item.user.userId)
                 const isNew = newMarkerIds.has(item.user.userId)
                 
                 return (
                   <div key={item.user.userId}>
+                    {findSignal && motionEnabled && <SignalWaves {...finalPosition} size={48} />}
                     {isNew && (
                       <motion.div
                         initial={motionEnabled ? { opacity: 0, scale: 0.5 } : false}
@@ -604,7 +606,7 @@ export default function RadarPage() {
                     <UserMarker
                       user={item.user}
                       position={finalPosition}
-                      hasSignal={hasSignal}
+                      hasSignal={!!findSignal}
                       onClick={() => handleUserClick(item.user)}
                       motionEnabled={motionEnabled}
                       claimDetection={claimDetection}
@@ -695,7 +697,7 @@ export default function RadarPage() {
           <SignalDetailModal
             signal={selectedSignal}
             isAuthor={selectedSignal.senderId === user?.userId}
-            viewFeedback={signalViewFeedback(selectedSignal.viewCount, signalLoading, signalError, retrySignal, {
+            viewFeedback={signalViewFeedback(selectedSignal.viewCount, signalLoading, unavailable ? "unavailable" : signalError, retrySignal, {
               count: (count) => t("signalViews.count", { count }),
               loading: t("signalViews.loading"),
               unavailable: t("signalViews.unavailable"),
@@ -709,11 +711,6 @@ export default function RadarPage() {
             sendConnection={() => handleConnect(selectedSignal.senderId)}
             isConnectionPending={() => isTheConnectionPending(selectedSignal.senderId)}
             labels={{
-              now: chatDistanceT("now"),
-              agoMinutes: (count) => chatDistanceT("agoMinutes", { count }),
-              agoHours: (count) => chatDistanceT("agoHours", { count }),
-              yesterday: chatDistanceT("yesterday"),
-              agoDays: (count) => chatDistanceT("agoDays", { count }),
               respondSignal: t("respondSignal"),
               pending: t("pending"),
               sendRequest: t("sendRequest"),
@@ -728,6 +725,7 @@ export default function RadarPage() {
         {selectedUser && (
           <UserProfileModal
             user={selectedUser}
+            signal={bySender.get(selectedUser.userId)}
             onClose={() => setSelectedUser(null)}
             onMessage={() => router.push(`/chats/${selectedUser.userId}`)}
             sendConnection={() => handleConnect(selectedUser.userId)}

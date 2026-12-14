@@ -53,7 +53,12 @@ export function useSignalOpening() {
       }))
     } catch (error) {
       if (active.current === opening && useAuthStore.getState().token === token) {
-        setError(isUnavailable(error) ? "unavailable" : "retry")
+        if (isUnavailable(error)) {
+          useRadarStore.getState().removeNearbySignal(opening.signal.signalId)
+          setError("unavailable")
+        } else {
+          setError("retry")
+        }
       }
     } finally {
       if (active.current === opening) setLoading(false)

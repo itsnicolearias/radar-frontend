@@ -15,12 +15,12 @@ export const CentralUserMarkerNative: React.FC<CentralUserMarkerProps> = ({ init
   return (
     <View pointerEvents="box-none" style={styles.container}>
       <View pointerEvents="none">
-        {motionEnabled && <CentralUserEffectsNative />}
-        <LinearGradient colors={[r.green, r.cyan]} style={styles.gradient}>
+        {motionEnabled && !signal && <CentralUserEffectsNative />}
+        <LinearGradient colors={[r.green, r.cyan]} style={[styles.gradient, signal && styles.active]}>
           <Text style={styles.initial}>{initial}</Text>
         </LinearGradient>
       </View>
-      {signal && <SignalPulse {...signal} animated={motionEnabled} markerInset={17} />}
+      {signal && <SignalPulse {...signal} animated={motionEnabled} inset={13} />}
       <Text pointerEvents="none" style={styles.label}>Tú</Text>
     </View>
   )
@@ -48,6 +48,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 0 },
     elevation: 10,
   },
+  active: { borderColor: "transparent", shadowOpacity: 0, elevation: 0 },
   initial: {
     color: "#000000",
     fontSize: 18,

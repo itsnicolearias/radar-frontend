@@ -48,3 +48,19 @@ export function useRadarDetections() {
     return true
   }, [])
 }
+
+export const signalStyle = {
+  violet: "#A875FF",
+  glow: "rgba(168, 117, 255, 0.5)",
+  wave: "rgba(168, 117, 255, 0.35)",
+  ink: "#000000",
+  card: "rgba(168, 117, 255, 0.08)",
+  pulseMs: 2000,
+  pulseMin: 0.35,
+  pulseMax: 0.75,
+  pulseScale: 1.05,
+  waveMs: 2400,
+  delays: [0, 1200],
+  waveScale: 1.6,
+  waveOpacity: 0.45,
+} as const

@@ -20,10 +20,10 @@ export function CentralUserMarker({ initial, label, motionEnabled, signal }: Cen
       className="absolute left-1/2 top-1/2 size-16 -translate-x-1/2 -translate-y-1/2"
       style={{ pointerEvents: "none", zIndex: isModalOpen ? 0 : 20 }}
     >
-      {motionEnabled && <CentralUserEffects />}
+      {motionEnabled && !signal && <CentralUserEffects />}
       <div
         className="relative flex size-full items-center justify-center rounded-full border-2 bg-white text-lg font-bold text-black"
-        style={{ borderColor: r.green, boxShadow: `0 0 16px ${r.green}80` }}
+        style={signal ? { borderColor: "transparent" } : { borderColor: r.green, boxShadow: `0 0 16px ${r.green}80` }}
       >
         {initial}
       </div>

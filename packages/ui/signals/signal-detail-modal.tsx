@@ -1,5 +1,8 @@
 "use client";
 
+import { SignalCard } from "../signals/signal-card"
+import { SignalBadge } from "../signals/signal-pulse"
+import { signalStyle } from "../radar/radar-motion"
 import type { SignalViewFeedback } from "./signal-view-feedback"
 import { motion, useIsPresent } from "framer-motion";
 import { MessageCircle, User, Heart, Clock } from "lucide-react";
@@ -20,11 +23,6 @@ interface SignalDetailModalProps {
   sendConnection?: () => void;
   isConnectionPending: () => boolean;
   labels?: {
-    now: string;
-    agoMinutes: (count: number) => string;
-    agoHours: (count: number) => string;
-    yesterday: string;
-    agoDays: (count: number) => string;
     respondSignal: string;
     pending: string;
     sendRequest: string;
@@ -52,11 +50,6 @@ export const SignalDetailModal: React.FC<SignalDetailModalProps> = ({
   const { getLocalConnectionState, setLocalConnectionState } = useConnectionStore();
 
   const t = labels ?? {
-    now: "Ahora",
-    agoMinutes: (count: number) => `Hace ${count}m`,
-    agoHours: (count: number) => `Hace ${count}h`,
-    yesterday: "Ayer",
-    agoDays: (count: number) => `Hace ${count} dias`,
     respondSignal: "Responder senal",
     pending: "Pendiente",
     sendRequest: "Enviar solicitud",
@@ -76,20 +69,6 @@ export const SignalDetailModal: React.FC<SignalDetailModalProps> = ({
     }
   };
 
-  const formatRelativeTime = (date: string | Date) => {
-    const now = new Date();
-    const diffMs = now.getTime() - new Date(date).getTime();
-    const diffMins = Math.floor(diffMs / 60000);
-    const diffHours = Math.floor(diffMins / 60);
-    const diffDays = Math.floor(diffHours / 24);
-
-    if (diffMins < 1) return t.now;
-    if (diffMins < 60) return t.agoMinutes(diffMins);
-    if (diffHours < 24) return t.agoHours(diffHours);
-    if (diffDays === 1) return t.yesterday;
-    return t.agoDays(diffDays);
-  };
-
   React.useEffect(() => {
     if (!present) return
     openModal();
@@ -103,14 +82,14 @@ export const SignalDetailModal: React.FC<SignalDetailModalProps> = ({
     >
         <div className="flex flex-col items-center mb-6">
           <div className="relative mb-3">
-            <div className="w-20 h-20 rounded-full bg-white flex items-center justify-center text-black font-bold text-2xl border-2 border-[#FF005C] overflow-hidden">
+            <div style={{ borderColor: viewFeedback?.unavailable ? "#555" : signalStyle.violet }} className="w-20 h-20 rounded-full bg-white flex items-center justify-center text-black font-bold text-2xl border-2 overflow-hidden">
               {signal.Sender?.Profile?.photoUrl ? (
                 <img src={signal.Sender?.Profile.photoUrl || "/placeholder.svg"} alt={signal.Sender?.displayName || "U"} className="w-full h-full object-cover" />
               ) : (
                 <span>{signal.Sender?.displayName?.[0]?.toUpperCase()}</span>
               )}
             </div>
-            <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-[#1DE3F2] border-2 border-[#0F2B33] rounded-full shadow-lg shadow-[#1DE3F2]/50" />
+            {!viewFeedback?.unavailable && <span className="absolute -right-1 -top-1"><SignalBadge /></span>}
           </div>
           <h3 className="text-white font-bold text-lg">{signal.Sender?.displayName}</h3>
           <p className="text-[#1DE3F2] text-sm flex items-center gap-1">
@@ -118,16 +97,7 @@ export const SignalDetailModal: React.FC<SignalDetailModalProps> = ({
           </p>
         </div>
 
-        <div className="bg-[#1A1A1A] rounded-2xl p-4 mb-2 border border-[#FF005C]/30">
-          <p className="text-white font-semibold text-center flex items-center justify-center gap-2">{signal.note}</p>
-          <p className="text-[#C5C5C5] text-xs text-center">{formatRelativeTime(signal.createdAt)}</p>
-          {viewFeedback?.text && <p role="status" className="mt-1 text-center text-xs text-[#1DE3F2]">{viewFeedback.text}</p>}
-          {viewFeedback?.retry && (
-            <button type="button" onClick={viewFeedback.retry} className="mt-2 w-full text-sm text-[#1DE3F2]">
-              {viewFeedback.retryLabel}
-            </button>
-          )}
-        </div>
+        <div className="mb-2"><SignalCard signal={signal} feedback={viewFeedback} /></div>
 
         {!isAuthor && !viewFeedback?.unavailable && <div className="space-y-3">
           {connected ? (

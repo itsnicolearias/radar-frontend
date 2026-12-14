@@ -1,5 +1,7 @@
 "use client"
 
+import { SignalWaves } from "@radar/ui/signals/signal-pulse.native"
+import { useActiveSignals } from "@radar/features/radar/use-active-signals"
 import { useRadarVisibility } from "@radar/features/radar/use-radar-visibility"
 import { useSignalOpening } from "@radar/features/radar/use-signal-opening"
 import { signalViewFeedback } from "@radar/ui/signals/signal-view-feedback"
@@ -8,7 +10,7 @@ import { signalCopy } from "@radar/ui/signals/signal-copy"
 import { showFeedback } from "@radar/features/notifications/use-feedback-store"
 import { useEmailVerification } from "@radar/features/auth/use-email-verification"
 import { DialogPresence } from "@radar/ui/feedback/dialog.native"
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { View, Text, StyleSheet, TouchableOpacity, Dimensions, AppState } from "react-native"
 import { LinearGradient } from "expo-linear-gradient"
 import { useFocusEffect, useRouter } from "expo-router"
@@ -37,8 +39,7 @@ import InvisibleBadge from "../../../packages/ui/components/invisible-badge.nati
 import { WelcomeModalNative } from "../../../packages/ui/modals/welcome-modal.native"
 import { RadarCompassNative } from "../../../packages/ui/radar/radar-compass.native"
 import { calculateBearing } from "../../../lib/utils/calculate-bearing"
-import { resolveAllCollisions } from "../../../lib/utils/collision-detection"
-import type { MarkerPosition } from "../../../lib/utils/collision-detection"
+import { resolveAllCollisions, type MarkerPosition } from "../../../lib/utils/collision-detection"
 
 const MAX_USERS_ON_RADAR = 15
 
@@ -148,7 +149,8 @@ export default function RadarScreen() {
     selected: selectedSignal, error: signalError, loading: signalLoading, retry: retrySignal,
     open: openSignal, close: closeSignal, closeFrom: closeSignalFrom,
   } = useSignalOpening()
-  const ownSignal = isVisible ? nearbySignals.find((signal) => signal.senderId === user?.userId) : undefined
+  const { bySender, unavailable } = useActiveSignals(nearbySignals, selectedSignal)
+  const ownSignal = isVisible && user?.userId ? bySender.get(user.userId) : undefined
   const openRadarSignal = (signal: IRadarSignal | undefined) =>
     openSignal(signal, currentLocation ? { ...currentLocation, radius } : undefined)
   const ownSignalControl = ownSignal && {
@@ -532,6 +534,7 @@ export default function RadarScreen() {
       })}
 
 
+      {ownSignal && motionEnabled && <SignalWaves x={center} y={center} size={64} />}
       <View
         pointerEvents="box-none"
         style={{
@@ -589,12 +592,12 @@ export default function RadarScreen() {
         return initialPositions.map((item) => {
           const adjustedPos = positionMap.get(item.user.userId)
           const finalPosition = clampAwayFromCenter(adjustedPos || { x: item.x, y: item.y })
-          const hasSignal = nearbySignals.some((s) => s.senderId === item.user.userId)
-          const findSignal = nearbySignals.find((s) => s.senderId === item.user.userId)
+          const findSignal = bySender.get(item.user.userId)
           const isNew = newMarkerIds.has(item.user.userId)
           
           return (
-            <View key={item.user.userId}>
+            <Fragment key={item.user.userId}>
+              {findSignal && motionEnabled && <SignalWaves {...finalPosition} size={48} />}
               {isNew && (
                 <MotiView
                   from={motionEnabled ? { opacity: 0, scale: 0.5 } : undefined}
@@ -614,16 +617,15 @@ export default function RadarScreen() {
               <UserMarkerNative
                 user={item.user}
                 position={finalPosition}
-                hasSignal={hasSignal}
+                hasSignal={!!findSignal}
                 onPress={() => handleSelectUser(item.user)}
                 motionEnabled={motionEnabled}
                 claimDetection={claimDetection}
                 selected={selectedUser?.userId === item.user.userId}
                 onSelectSignal={() => openRadarSignal(findSignal)}
                 signalLabel={signalCopy.open}
-                signalPosition={{ left: finalPosition.x < center, bottom: finalPosition.y > center }}
               />
-            </View>
+            </Fragment>
           )
         })
       })()}
@@ -687,7 +689,7 @@ export default function RadarScreen() {
           <SignalDetailModalNative
             signal={selectedSignal}
             isAuthor={selectedSignal.senderId === user?.userId}
-            viewFeedback={signalViewFeedback(selectedSignal.viewCount, signalLoading, signalError, retrySignal, signalCopy)}
+            viewFeedback={signalViewFeedback(selectedSignal.viewCount, signalLoading, unavailable ? "unavailable" : signalError, retrySignal, signalCopy)}
             onClose={closeSignal}
             onRespond={() => handleRespond(selectedSignal)}
             onViewProfile={() => handleViewProfile(selectedSignal.senderId)}
@@ -702,6 +704,7 @@ export default function RadarScreen() {
         {selectedUser && (
           <UserProfileModalNative
             user={selectedUser}
+            signal={bySender.get(selectedUser.userId)}
             onClose={() => setSelectedUser(null)}
             onMessage={() => handleMessageUser(selectedUser.userId)}
             sendConnection={() => handleConnect(selectedUser.userId)}
