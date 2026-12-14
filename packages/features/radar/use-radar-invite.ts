@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { radarService, userService } from "@radar/api"
 import { useAuthStore } from "../auth/use-auth-store"
-import { useRadarStore } from "./use-radar-store"
+import { isCurrentSearchLocation, useSearchLocation } from "./use-search-location"
 
 export const radarRegistrationUrl = "https://use-radar.vercel.app/es/register"
 const inviteRadius = 10_000
@@ -9,7 +9,7 @@ const inviteRadius = 10_000
 export function useRadarInvite(active: boolean, eventsRevision: number) {
   const token = useAuthStore((state) => state.token)
   const eligible = useAuthStore((state) => state.user?.radarInvitePending === true && state.user.isVerified)
-  const location = useRadarStore((state) => state.currentLocation)
+  const location = useSearchLocation()
   const [offeredToken, setOfferedToken] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
@@ -28,7 +28,7 @@ export function useRadarInvite(active: boolean, eventsRevision: number) {
     let stale = false
     void radarService.getNearby(location.latitude, location.longitude, inviteRadius, token, eventsRevision).then(async (result) => {
       if (stale || useAuthStore.getState().token !== token || !useAuthStore.getState().isVisible ||
-        useRadarStore.getState().currentLocation !== location) return
+        !isCurrentSearchLocation(location)) return
       if (result.users.length === 0) {
         setOfferedToken(token)
         setError(false)
