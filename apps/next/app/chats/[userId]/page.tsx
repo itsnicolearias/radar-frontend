@@ -2,13 +2,13 @@
 
 import { DialogPresence } from "@radar/ui/feedback/dialog"
 import { useEffect, useRef, useState, Suspense } from "react";
-import { useRouter, useParams, useSearchParams } from "next/navigation";
+import { useRouter, useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ArrowLeft, X, Send, Trash2, MoreVertical } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion"
 import { useReducedMotion } from "@radar/ui/feedback/use-reduced-motion";
 import { useChatStore, useAuthStore, useConnectionStore, useRadarStore } from "@radar/features";
-import { messageService, signalService, connectionService } from "@radar/api";
+import { messageService, connectionService } from "@radar/api";
 import type { IMessageResponse, IUserProfilePreview } from "@radar/types";
 import { UserProfileModal } from "@radar/ui";
 
@@ -26,8 +26,6 @@ function ChatConversationPage() {
   const router = useRouter();
   const params = useParams();
   const userId = typeof params.userId === "string" ? params.userId : "";
-  const searchParams = useSearchParams();
-  const signalId = searchParams.get("signalId");
 
   const { user } = useAuthStore();
   const { chats, messages, addMessage, setActivePeer, replyingToSignal, setReplyingToSignal, removeMessage, removeConversation } = useChatStore();
@@ -49,11 +47,6 @@ function ChatConversationPage() {
 
   const allMessages = [...(messages[userId] || []), ...optimisticMessages.filter((item) => item.receiverId === userId)];
   const userMessages = allMessages.filter((msg) => !msg.deletedFor?.includes(user?.userId ?? ""));
-
-  useEffect(() => {
-    if (!signalId) return;
-    signalService.getSignalById(signalId).catch((error) => console.error("[chat] Error fetching signal:", error));
-  }, [signalId]);
 
   useConversationHistory(userId, announceMessage);
 

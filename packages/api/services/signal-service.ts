@@ -6,12 +6,11 @@ export interface SendSignalInput {
 }
 
 export const signalService = {
-  async recordOpening(signalId: string, openingId: string, position?: { latitude: number; longitude: number; radius: number }): Promise<number> {
-    const { data } = await axiosRequestor.post<{ data: { viewCount: number } }>(
+  async recordOpening(signalId: string, openingId: string, position?: { latitude: number; longitude: number; radius: number }): Promise<void> {
+    await axiosRequestor.post(
       `/signals/${encodeURIComponent(signalId)}/views`,
       { openingId, position },
     )
-    return data.data.viewCount
   },
 
   async sendSignal(note?: string): Promise<IRadarSignal> {

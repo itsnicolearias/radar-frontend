@@ -18,7 +18,7 @@ function openingId() {
 
 function isUnavailable(error: unknown) {
   const status = (error as { response?: { status?: number } })?.response?.status
-  return status === 403 || status === 404 || status === 410
+  return status === 404 || status === 410
 }
 
 export function useSignalOpening() {
@@ -36,13 +36,16 @@ export function useSignalOpening() {
 
   async function record(opening: Opening) {
     const token = useAuthStore.getState().token
+    const isAuthor = opening.signal.senderId === useAuthStore.getState().user?.userId
     setError(null)
-    setLoading(true)
+    setLoading(isAuthor)
     try {
-      const isAuthor = opening.signal.senderId === useAuthStore.getState().user?.userId
-      const viewCount = isAuthor
-        ? (await signalService.getSignalById(opening.signal.signalId)).viewCount
-        : await signalService.recordOpening(opening.signal.signalId, opening.id, opening.position)
+      if (!isAuthor) {
+        // Recording an opening is independent of the author's private view count.
+        await signalService.recordOpening(opening.signal.signalId, opening.id, opening.position)
+        return
+      }
+      const { viewCount } = await signalService.getSignalById(opening.signal.signalId)
       if (active.current !== opening || useAuthStore.getState().token !== token) return
       if (typeof viewCount !== "number" || !Number.isSafeInteger(viewCount) || viewCount < 0) return
       setSelected({ ...opening.signal, viewCount })
@@ -56,7 +59,7 @@ export function useSignalOpening() {
         if (isUnavailable(error)) {
           useRadarStore.getState().removeNearbySignal(opening.signal.signalId)
           setError("unavailable")
-        } else {
+        } else if (isAuthor) {
           setError("retry")
         }
       }
@@ -69,7 +72,7 @@ export function useSignalOpening() {
     if (!signal || active.current?.signal.signalId === signal.signalId) return
     const opening = { id: openingId(), signal, position }
     active.current = opening
-    setSelected(signal)
+    setSelected(signal.senderId === useAuthStore.getState().user?.userId ? signal : { ...signal, viewCount: undefined })
     void record(opening)
   }
 

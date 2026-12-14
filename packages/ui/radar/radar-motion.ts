@@ -64,3 +64,13 @@ export const signalStyle = {
   waveScale: 1.6,
   waveOpacity: 0.45,
 } as const
+
+// Keep visual sizing independent of the event projection's collision grid.
+export const eventMarker = {
+  diameter: Math.round(48 * 1.1),
+  iconSize: 28,
+  background: radarMotion.pink,
+  icon: "#FFFFFF",
+  glow: "0 0 8px rgba(255, 0, 92, 0.45), 0 0 16px rgba(255, 0, 92, 0.2)",
+  hoverGlow: "0 0 10px rgba(255, 0, 92, 0.55), 0 0 18px rgba(255, 0, 92, 0.25)",
+} as const
