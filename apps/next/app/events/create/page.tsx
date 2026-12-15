@@ -6,6 +6,7 @@ import { useLocale } from "next-intl"
 import { ArrowLeft } from "lucide-react"
 import { eventCategoryOptions, eventEditorMessages, useEventEditor, useEventForEdit, type EventEditorMessages } from "@radar/features"
 import type { IEventResponse } from "@radar/types"
+import { EventMedia } from "../../../../../packages/ui/events/event-metadata"
 import { LocationPicker } from "./location-picker"
 
 const inputClass = "w-full min-w-0 rounded-xl border border-[#00FFB3]/20 bg-[#1A3A4F] px-4 py-3 text-white outline-none focus:border-[#00FFB3]"
@@ -16,7 +17,7 @@ function EventForm({ event, labels, onSaved }: {
   onSaved: () => void
 }) {
   const locale = useLocale()
-  const { fields, change, location, timezone, errors, saving, save } = useEventEditor(event, onSaved)
+  const { fields, change, location, timezone, errors, saving, save, cover, selectCover } = useEventEditor(event, onSaved)
   const message = (field: string) => labels[errors[field] as keyof EventEditorMessages]
   const fieldError = (field: string) => message(field) && <span role="alert" className="text-sm text-red-300">{message(field)}</span>
 
@@ -33,6 +34,20 @@ function EventForm({ event, labels, onSaved }: {
           <textarea aria-label={labels.description} className={inputClass} rows={4} value={fields.description} onChange={(event) => change("description", event.target.value)} />
           {fieldError("description")}
         </label>
+        <div className="space-y-2 text-sm">
+          <label className="block space-y-2">
+            <span>{labels.cover}</span>
+            <input type="file" accept="image/jpeg,image/png,image/webp" className={inputClass}
+              onChange={({ currentTarget }) => {
+                if (currentTarget.files?.[0]) selectCover(currentTarget.files[0])
+                currentTarget.value = ""
+              }} />
+          </label>
+          {event?.imageUrl && <EventMedia title={event.title} url={event.imageUrl} />}
+          {cover && <p>{cover.name}</p>}
+          {(cover || errors.cover) && <button type="button" className="text-[#00FFB3]" onClick={() => selectCover()}>{labels.discardCover}</button>}
+          {fieldError("cover")}
+        </div>
         <LocationPicker location={location} labels={labels} error={message("location") || message("venueName")} />
         <label className="block space-y-2 text-sm">
           <span>{labels.category}</span>

@@ -17,6 +17,16 @@ export function normalizeEvent(event: IEventApiResponse): IEventResponse {
   }
 }
 
+export type EventCoverFile = File | { uri: string; name: string; type: string; size?: number }
+
+function eventForm(payload: IEventCreatePayload | IEventUpdatePayload, cover: EventCoverFile) {
+  const form = new FormData()
+  form.append("event", JSON.stringify(payload))
+  if ("uri" in cover) form.append("image", cover as unknown as Blob)
+  else form.append("image", cover)
+  return form
+}
+
 export const eventService = {
   async getAllEvents(params?: EventsListQuery, timeout?: number): Promise<IEventsListResponse> {
     const { data } = await axiosRequestor.get<{ rows: IEventApiResponse[]; count: number }>("/events", { params, timeout })
@@ -33,13 +43,18 @@ export const eventService = {
     return normalizeEvent(data)
   },
 
-  async createEvent(payload: IEventCreatePayload): Promise<IEventResponse> {
-    const { data } = await axiosRequestor.post<IEventApiResponse>("/events", payload)
+  async createEvent(payload: IEventCreatePayload, cover?: EventCoverFile): Promise<IEventResponse> {
+    const { data } = cover
+      ? await axiosRequestor.postForm<IEventApiResponse>("/events", eventForm(payload, cover))
+      : await axiosRequestor.post<IEventApiResponse>("/events", payload)
     return normalizeEvent(data)
   },
 
-  async updateEvent(eventId: string, payload: IEventUpdatePayload): Promise<IEventResponse> {
-    const { data } = await axiosRequestor.put<IEventApiResponse>(`/events/${encodeURIComponent(eventId)}`, payload)
+  async updateEvent(eventId: string, payload: IEventUpdatePayload, cover?: EventCoverFile): Promise<IEventResponse> {
+    const url = `/events/${encodeURIComponent(eventId)}`
+    const { data } = cover
+      ? await axiosRequestor.putForm<IEventApiResponse>(url, eventForm(payload, cover))
+      : await axiosRequestor.put<IEventApiResponse>(url, payload)
     return normalizeEvent(data)
   },
 

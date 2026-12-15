@@ -1,4 +1,5 @@
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native"
+import * as ImagePicker from "expo-image-picker"
+import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import { eventCategoryOptions, eventEditorMessages, useEventEditor, useEventForEdit, type EventEditorMessages } from "@radar/features"
 import type { IEventResponse } from "@radar/types"
@@ -11,9 +12,24 @@ function EventForm({ event, labels, locale, onSaved }: {
   locale: string
   onSaved: () => void
 }) {
-  const { fields, change, location, timezone, errors, saving, save } = useEventEditor(event, onSaved)
+  const { fields, change, location, timezone, errors, saving, save, cover, selectCover } = useEventEditor(event, onSaved)
   const message = (field: string) => labels[errors[field] as keyof EventEditorMessages]
   const fieldError = (field: string) => message(field) && <Text accessibilityRole="alert" style={styles.error}>{message(field)}</Text>
+
+  const coverUri = cover && "uri" in cover ? cover.uri : event?.imageUrl
+  async function pickCover() {
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.85 })
+      if (result.canceled) return
+      const asset = result.assets[0]
+      if (!asset) return
+      selectCover(asset.file ?? {
+        uri: asset.uri, name: asset.fileName ?? "cover.jpg", type: asset.mimeType ?? "image/jpeg", size: asset.fileSize,
+      })
+    } catch {
+      Alert.alert(labels.coverPickerFailed)
+    }
+  }
 
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
@@ -42,6 +58,17 @@ function EventForm({ event, labels, locale, onSaved }: {
           {fieldError(field)}
         </View>
       ))}
+      <View style={styles.field}>
+        <Text style={styles.label}>{labels.cover}</Text>
+        {coverUri && <Image source={{ uri: coverUri }} style={styles.cover} />}
+        <Pressable accessibilityRole="button" disabled={saving} style={styles.category} onPress={() => void pickCover()}>
+          <Text style={styles.label}>{labels.selectCover}</Text>
+        </Pressable>
+        {(cover || errors.cover) && <Pressable accessibilityRole="button" disabled={saving} onPress={() => selectCover()}>
+          <Text style={styles.label}>{labels.discardCover}</Text>
+        </Pressable>}
+        {fieldError("cover")}
+      </View>
       <LocationPicker location={location} disabled={saving} labels={labels} error={message("location") || message("venueName")} />
       {(["startDate", "endDate"] as const).map((field) => (
         <View key={field} style={styles.field}>
@@ -106,6 +133,7 @@ const styles = StyleSheet.create({
   categories: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   category: { borderWidth: 1, borderColor: "#30616C", borderRadius: 16, paddingHorizontal: 10, paddingVertical: 6 },
   selectedCategory: { borderColor: "#00FFB3", backgroundColor: "#215268" },
+  cover: { width: "100%", aspectRatio: 16 / 9, borderRadius: 12 },
   textArea: { minHeight: 100, textAlignVertical: "top" },
   caption: { color: "#CDD6DD", fontSize: 13 },
   error: { color: "#FF90BB", fontSize: 14 },
