@@ -34,7 +34,7 @@ export const UserMarkerNative: React.FC<UserMarkerProps> = ({
             <Text style={styles.userInitials}>{user.displayName?.[0]?.toUpperCase()}</Text>
           </Animated.View>
         </Pressable>
-        {feedback.selected && feedback.motionEnabled && <MarkerGlow color={hasSignal ? signalStyle.violet : r.green} radius={24} />}
+        {feedback.selected && feedback.motionEnabled && <MarkerGlow color={hasSignal ? signalStyle.halo : r.green} radius={24} />}
       </Animated.View>
       {hasSignal && <SignalPulse label={signalLabel} onPress={onSelectSignal} animated={feedback.motionEnabled} inset={18} />}
     </View>

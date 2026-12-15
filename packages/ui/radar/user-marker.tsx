@@ -30,7 +30,7 @@ export function UserMarker({ user, position, hasSignal, signalLabel, onClick, on
         pointerEvents: isModalOpen ? "none" : "auto",
       }}
     >
-      <MarkerMotion id={`user:${user.userId}`} color={hasSignal ? signalStyle.violet : r.green} {...feedback}>
+      <MarkerMotion id={`user:${user.userId}`} color={hasSignal ? signalStyle.halo : r.green} {...feedback}>
         <motion.button
           type="button"
           aria-label={user.displayName}

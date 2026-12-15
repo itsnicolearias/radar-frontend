@@ -4,8 +4,8 @@ import { Pressable, StyleSheet, View } from "react-native"
 import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withTiming } from "react-native-reanimated"
 import { signalStyle as s } from "../radar/radar-motion"
 
-export function SignalBadge() {
-  return <View style={styles.icon}><Radio size={15} color={s.ink} /></View>
+export function SignalBadge({ color = s.violet }: { color?: string }) {
+  return <View style={[styles.icon, { backgroundColor: color }]}><Radio size={15} color={s.ink} /></View>
 }
 
 function Wave({ delay }: { delay: number }) {
@@ -53,19 +53,19 @@ export function SignalPulse({ label, onPress, animated, inset }: {
       <View pointerEvents="none" style={[styles.ring, { inset }]} />
       {animated && <Glow inset={inset} />}
       <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.button}>
-        <SignalBadge />
+        <SignalBadge color={s.halo} />
       </Pressable>
     </>
   )
 }
 
 const styles = StyleSheet.create({
-  wave: { ...StyleSheet.absoluteFillObject, borderRadius: 40, borderWidth: 1, borderColor: s.wave },
+  wave: { ...StyleSheet.absoluteFillObject, borderRadius: 40, borderWidth: 1, borderColor: s.haloWave },
   ring: {
     position: "absolute",
-    borderRadius: 40, borderWidth: 2, borderColor: s.violet, boxShadow: `0 0 10px ${s.glow}`,
+    borderRadius: 40, borderWidth: 2, borderColor: s.halo, boxShadow: `0 0 10px ${s.glow}`,
   },
   glow: { borderColor: "transparent", boxShadow: `0 0 12px 3px ${s.glow}` },
   button: { position: "absolute", top: 0, right: 0, zIndex: 10, width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  icon: { width: 24, height: 24, borderRadius: 12, borderWidth: 1, borderColor: s.ink, backgroundColor: s.violet, alignItems: "center", justifyContent: "center" },
+  icon: { width: 24, height: 24, borderRadius: 12, borderWidth: 1, borderColor: s.ink, alignItems: "center", justifyContent: "center" },
 })
