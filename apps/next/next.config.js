@@ -44,6 +44,8 @@ const nextConfig = {
       ...(config.resolve.alias || {}),
       // Ensure web resolves RN imports to RNW
       "react-native$": "react-native-web",
+      // Only native builds use SecureStore. Next uses browser storage.
+      "expo-secure-store$": false,
     };
 
     // Prioritize web-specific entry points before generic TS/JS

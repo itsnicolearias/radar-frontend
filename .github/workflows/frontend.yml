@@ -1,0 +1,34 @@
+name: Frontend
+
+on:
+  pull_request:
+    branches: [production]
+    paths:
+      - "apps/**"
+      - "packages/**"
+      - "lib/**"
+      - "tests/**"
+      - "package*.json"
+      - ".github/workflows/frontend.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - run: node --test packages/*/*/*.test.mjs tests/phase-one.test.mjs
+      - run: node_modules/.bin/tsc --noEmit -p apps/next
+      - run: node_modules/.bin/tsc --noEmit -p apps/expo
+      - name: Exportar Android e iOS
+        working-directory: apps/expo
+        run: ../../node_modules/.bin/expo export --platform android --platform ios --max-workers 3 --output-dir "$RUNNER_TEMP/radar-export"
