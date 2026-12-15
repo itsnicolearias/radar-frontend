@@ -33,6 +33,17 @@ function EventForm({ event, labels, locale, onSaved }: {
 
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+      <View style={styles.field}>
+        <Text style={styles.label}>{labels.cover}</Text>
+        {coverUri && <Image source={{ uri: coverUri }} style={styles.cover} />}
+        <Pressable accessibilityRole="button" disabled={saving} style={styles.selectCover} onPress={() => void pickCover()}>
+          <Text style={styles.label}>{labels.selectCover}</Text>
+        </Pressable>
+        {(cover || errors.cover) && <Pressable accessibilityRole="button" disabled={saving} onPress={() => selectCover()}>
+          <Text style={styles.label}>{labels.discardCover}</Text>
+        </Pressable>}
+        {fieldError("cover")}
+      </View>
       {(["title", "description", "category"] as const).map((field) => (
         <View key={field} style={styles.field}>
           <Text style={styles.label}>{labels[field]}</Text>
@@ -58,17 +69,6 @@ function EventForm({ event, labels, locale, onSaved }: {
           {fieldError(field)}
         </View>
       ))}
-      <View style={styles.field}>
-        <Text style={styles.label}>{labels.cover}</Text>
-        {coverUri && <Image source={{ uri: coverUri }} style={styles.cover} />}
-        <Pressable accessibilityRole="button" disabled={saving} style={styles.category} onPress={() => void pickCover()}>
-          <Text style={styles.label}>{labels.selectCover}</Text>
-        </Pressable>
-        {(cover || errors.cover) && <Pressable accessibilityRole="button" disabled={saving} onPress={() => selectCover()}>
-          <Text style={styles.label}>{labels.discardCover}</Text>
-        </Pressable>}
-        {fieldError("cover")}
-      </View>
       <LocationPicker location={location} disabled={saving} labels={labels} error={message("location") || message("venueName")} />
       {(["startDate", "endDate"] as const).map((field) => (
         <View key={field} style={styles.field}>
@@ -133,6 +133,7 @@ const styles = StyleSheet.create({
   categories: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   category: { borderWidth: 1, borderColor: "#30616C", borderRadius: 16, paddingHorizontal: 10, paddingVertical: 6 },
   selectedCategory: { borderColor: "#00FFB3", backgroundColor: "#215268" },
+  selectCover: { alignSelf: "flex-start", paddingHorizontal: 16, paddingVertical: 10, borderRadius: 16, borderWidth: 1, borderColor: "#00FFB3" },
   cover: { width: "100%", aspectRatio: 16 / 9, borderRadius: 12 },
   textArea: { minHeight: 100, textAlignVertical: "top" },
   caption: { color: "#CDD6DD", fontSize: 13 },

@@ -69,9 +69,14 @@ export function eventPresentation(event: IEventResponse, locale = "es-AR") {
   const interestedCount = event.interestedCount ?? event.attendeesCount ??
     (event.interestedCount === null ? undefined : event.InterestedUsers?.length)
 
+  const verifiedLegacyImport = event.imageAuthorized == null && event.publicationStatus === "published" &&
+    (sourceType === "official" || sourceType === "external") &&
+    Number.isFinite(Date.parse(event.lastVerifiedAt ?? ""))
+  const imageAuthorized = event.imageAuthorized === true || verifiedLegacyImport
+
   return {
     badge,
-    imageUrl: event.imageAuthorized === true ? safeEventUrl(event.imageUrl)?.href : undefined,
+    imageUrl: imageAuthorized ? safeEventUrl(event.imageUrl)?.href : undefined,
     fields: [
       { key: "organizer", label: labels.organizer, value: organizer },
       { key: "source", label: labels.source, value: event.sourceName?.trim() || source?.hostname, href: source?.href },
