@@ -50,7 +50,9 @@
         "distance": "Distance:",
         "missing": "Not provided",
         "inProgress": "In progress",
-        "dateLocale": "en-US"
+        "dateLocale": "en-US",
+        "readMore": "Read more",
+        "readLess": "Read less"
       },
       "welcome": {
         "title": "Welcome to RADAR",

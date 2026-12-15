@@ -224,6 +224,8 @@ function EventsList() {
               inProgress: detail("eventDetail.inProgress"),
               close: detail("close"),
               dateLocale: detail("eventDetail.dateLocale"),
+              readMore: detail("eventDetail.readMore"),
+              readLess: detail("eventDetail.readLess"),
             }}
           />
         )}
