@@ -1,5 +1,5 @@
 import { FeedbackDialog } from "../feedback/dialog.native"
-import React from "react"
+import React, { useState } from "react"
 import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from "react-native"
 import { X } from "lucide-react-native"
 import type { IEventResponse } from "@radar/types"
@@ -8,7 +8,7 @@ import { canEditOwnEvent } from "../../features/events/event-source"
 import { useEventDetails } from "../../features/events/use-event-details"
 import { EventMedia, EventMetadata, EventSourceBadge } from "./event-metadata.native"
 import { eventPresentation } from "./event-presentation"
-import { eventDetailFields, eventDetailLabels } from "./event-detail-fields"
+import { eventDescriptionPreview, eventDetailFields, eventDetailLabels } from "./event-detail-fields"
 
 interface EventDetailModalProps {
   event: IEventResponse
@@ -17,6 +17,25 @@ interface EventDetailModalProps {
   editLabel?: string
   inProgress?: boolean
   loadDetails?: boolean
+}
+
+function EventDescription({ text }: { text: string }) {
+  const [expanded, setExpanded] = useState(false)
+  const preview = eventDescriptionPreview(text)
+
+  return (
+    <View>
+      <Text style={styles.description}>{expanded ? text : preview ?? text}</Text>
+      {preview && (
+        <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded }}
+          style={styles.descriptionToggle} onPress={() => setExpanded(!expanded)}>
+          <Text style={styles.descriptionToggleText}>
+            {expanded ? eventDetailLabels.readLess : eventDetailLabels.readMore}
+          </Text>
+        </TouchableOpacity>
+      )}
+    </View>
+  )
 }
 
 export const EventDetailModal: React.FC<EventDetailModalProps> = ({ event: summary, onClose, onEdit, editLabel = "Editar", inProgress, loadDetails = false }) => {
@@ -37,7 +56,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({ event: summa
             <View style={styles.summary}>
               <EventSourceBadge label={badge} />
               <EventMedia title={event.title} url={imageUrl} />
-              {event.description && <Text style={styles.description}>{event.description}</Text>}
+              {event.description?.trim() ? <EventDescription key={event.eventId} text={event.description.trim()} /> : null}
               <EventMetadata fields={fields} />
             </View>
             {eventDetailFields(event, eventDetailLabels).map(({ key, label, value }) => (
@@ -92,6 +111,8 @@ const styles = StyleSheet.create({
     fontSize: 16,
     lineHeight: 24,
   },
+  descriptionToggle: { alignSelf: "flex-start", paddingVertical: 10 },
+  descriptionToggleText: { color: "#00FFB3", fontWeight: "600" },
   inProgress: {
     color: "#FF9CBD",
     fontWeight: "600",

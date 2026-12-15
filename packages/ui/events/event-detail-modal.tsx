@@ -1,6 +1,6 @@
 "use client"
 
-import type React from "react"
+import { useId, useState, type FC } from "react"
 import { X } from "lucide-react"
 import type { IEventResponse } from "@radar/types"
 import { useAuthStore } from "../../features/auth/use-auth-store"
@@ -8,7 +8,7 @@ import { canEditOwnEvent } from "../../features/events/event-source"
 import { useEventDetails } from "../../features/events/use-event-details"
 import { EventMedia, EventMetadata, EventSourceBadge } from "./event-metadata"
 import { eventPresentation } from "./event-presentation"
-import { eventDetailFields, eventDetailLabels } from "./event-detail-fields"
+import { eventDescriptionPreview, eventDetailFields, eventDetailLabels } from "./event-detail-fields"
 import { FeedbackDialog } from "../feedback/dialog"
 
 interface EventDetailModalProps {
@@ -21,7 +21,28 @@ interface EventDetailModalProps {
   labels?: Partial<typeof eventDetailLabels>
 }
 
-export const EventDetailModal: React.FC<EventDetailModalProps> = ({ event: summary, onClose, onEdit, editLabel = "Editar", inProgress, loadDetails = false, labels }) => {
+function EventDescription({ text, labels }: { text: string; labels: typeof eventDetailLabels }) {
+  const id = useId()
+  const [expanded, setExpanded] = useState(false)
+  const preview = eventDescriptionPreview(text)
+
+  return (
+    <div>
+      <p id={id} className="whitespace-pre-line break-words text-[#C5C5C5] text-base leading-relaxed">
+        {expanded ? text : preview ?? text}
+      </p>
+      {preview && (
+        <button type="button" aria-expanded={expanded} aria-controls={id}
+          className="py-2 text-sm font-semibold text-[#00FFB3] hover:underline"
+          onClick={() => setExpanded(!expanded)}>
+          {expanded ? labels.readLess : labels.readMore}
+        </button>
+      )}
+    </div>
+  )
+}
+
+export const EventDetailModal: FC<EventDetailModalProps> = ({ event: summary, onClose, onEdit, editLabel = "Editar", inProgress, loadDetails = false, labels }) => {
   const copy = { ...eventDetailLabels, ...labels }
 
   const userId = useAuthStore((state) => state.user?.userId)
@@ -50,7 +71,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({ event: summa
         <div className="space-y-3">
           <EventSourceBadge label={badge} />
           <EventMedia title={event.title} url={imageUrl} />
-          {event.description && <p className="text-[#C5C5C5] text-base leading-relaxed">{event.description}</p>}
+          {event.description?.trim() && <EventDescription key={event.eventId} text={event.description.trim()} labels={copy} />}
           <EventMetadata fields={fields} />
         </div>
         <div className="mt-6 space-y-2">

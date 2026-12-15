@@ -307,6 +307,7 @@ export interface IEventResponse extends EventPlaceMetadata {
   Organizer?: { userId: string; displayName: string | null } | null
   imageUrl?: string | null
   imageAuthorized?: boolean | null
+  lastVerifiedAt?: string | null
   canEdit?: boolean | null
   canDelete?: boolean | null
   createdAt: string

@@ -773,6 +773,8 @@ export default function RadarPage() {
               inProgress: t("eventDetail.inProgress"),
               close: t("close"),
               dateLocale: t("eventDetail.dateLocale"),
+              readMore: t("eventDetail.readMore"),
+              readLess: t("eventDetail.readLess"),
             }}
           />
         )}
