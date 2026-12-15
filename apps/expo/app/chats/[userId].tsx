@@ -1,4 +1,5 @@
 "use client"
+import {proximityLabel} from "@radar/features/radar/proximity"
 
 import { DialogPresence } from "@radar/ui/feedback/dialog.native"
 import { useCallback, useState, useRef, Suspense } from "react"
@@ -115,7 +116,7 @@ function ChatConversationPage() {
   const { peer, loading: peerLoading, error: peerError, retry: retryPeer } = usePeerContext(userId, cachedPeer, focused)
   const name = peer?.displayName?.trim() || (peer?.username ? `@${peer.username}` : "Chat")
   const photoUrl = peer?.Profile?.photoUrl
-  const distance = peer?.distance
+  const distance = peer?.distanceBand
 
   const formatDistance = (distance?: number) => {
     if (!distance) return "Cerca"
@@ -130,13 +131,6 @@ function ChatConversationPage() {
     setShowProfileModal(true)
   }
 
-  const handleConnect = async (receiverId: string) => {
-    try {
-      await connectionService.createConnection(receiverId!)
-    } catch (error) {
-      console.error("[v0] Error:", error)
-    }
-  }
 
   const isTheConnectionPending = (userId: string): boolean => {
     const isPending = myPendingRequests.some((c) => c.receiverId === userId)
@@ -215,7 +209,7 @@ function ChatConversationPage() {
               <Text style={styles.headerTitle}>{name}</Text>
               {distance != null && <View style={styles.headerMeta}>
                 <View style={styles.distanceDot} />
-                <Text style={styles.distanceText}>{formatDistance(distance)}</Text>
+                <Text style={styles.distanceText}>{proximityLabel(peer,Intl.DateTimeFormat().resolvedOptions().locale.startsWith("en"))}</Text>
               </View>}
               {peerLoading && <Text accessibilityLiveRegion="polite" style={styles.distanceText}>Cargando el perfil…</Text>}
             </View>
@@ -346,7 +340,6 @@ function ChatConversationPage() {
             onMessage={() => {
               setShowProfileModal(false)
             }}
-            sendConnection={() => handleConnect(profileUser.userId)}
             isConnectionPending={() => isTheConnectionPending(profileUser.userId)}
           />
         )}
@@ -355,7 +348,9 @@ function ChatConversationPage() {
   )
 }
 
-export default function ChatConversationPageWithSuspense() {
+import {guarded} from "../../components/guard"
+export default guarded(ChatConversationPageWithSuspense)
+function ChatConversationPageWithSuspense() {
   return (
     <Suspense
       fallback={

@@ -12,6 +12,9 @@ export function canManageEvent(
   action: "canEdit" | "canDelete",
 ) {
   if (!event || !userId) return false
+  if (action === "canDelete" && event.sourceType === "official") return false
+  if (event.eventType === "plan")
+    return action === "canEdit" && event.canEdit !== false && event.myParticipation === "organizer"
   const permission = event[action]
   if (typeof permission === "boolean") return permission
 
@@ -19,5 +22,8 @@ export function canManageEvent(
 }
 
 export function canEditOwnEvent(event: IEventResponse | undefined, userId: string | undefined) {
-  return event?.userId === userId && canManageEvent(event, userId, "canEdit")
+  return (
+    (event?.userId === userId || event?.myParticipation === "organizer") &&
+    canManageEvent(event, userId, "canEdit")
+  )
 }

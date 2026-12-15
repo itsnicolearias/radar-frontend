@@ -1,8 +1,8 @@
 "use client";
 
-import type React from "react";
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import {destination} from "@radar/features/events/agenda"
+import React, { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { ArrowLeft, Eye, EyeOff } from "lucide-react";
@@ -11,7 +11,9 @@ import { authService } from "@radar/api";
 import { useAuthStore } from "@radar/features";
 import { type LoginInput, loginSchema } from "../../../../../packages/api/validations";
 
-export default function LoginPage() {
+export default function LoginPage(){return <Suspense><AuthForm/></Suspense>}
+function AuthForm(){
+  const next=destination(useSearchParams().get("next"))
   const t = useTranslations("auth.login");
   const common = useTranslations("auth.common");
   const locale = useLocale();
@@ -44,8 +46,8 @@ export default function LoginPage() {
     setIsLoading(true);
     try {
       const response = await authService.login(formData);
-      await setAuth(response.data.user, null, response.data.token);
-      router.push("/radar");
+      await setAuth(response.data.user, response.data.user.Profile??null, response.data.token);
+      router.replace("/"+locale+next);
     } catch (error: any) {
       setErrors({ email: error.response?.data?.message || t("errors.default") });
     } finally {
@@ -122,12 +124,13 @@ export default function LoginPage() {
                 {isLoading ? t("submitting") : t("submit")}
               </Button>
             </form>
+            <Link className="block text-center text-[#00FFB3]" href={"/"+locale+"/forgot-password"}>{locale==="en"?"Forgot my password":"Olvidé mi contraseña"}</Link>
 
             <div className="space-y-3">
               <p className="text-center text-sm text-[#C5C5C5]">
                 {t("noAccount")}{" "}
                 <Link
-                  href={`/${locale}/register`}
+                  href={`/${locale}/register?next=${encodeURIComponent(next)}`}
                   className="text-[#00FFB3] hover:text-[#1DE3F2] underline font-semibold transition-colors"
                 >
                   {t("goRegister")}

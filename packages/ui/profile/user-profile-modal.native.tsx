@@ -4,21 +4,23 @@ import { signalStyle } from "../radar/radar-motion"
 import { FeedbackDialog } from "../feedback/dialog.native"
 import type React from "react"
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Image } from "react-native"
-import { X, MessageCircle, MapPin, Heart, HeartOff, Clock } from "lucide-react-native"
+import { X, MessageCircle, MapPin, HeartOff } from "lucide-react-native"
 import { LinearGradient } from "expo-linear-gradient"
 import Animated, { useAnimatedStyle, withSpring, useSharedValue } from "react-native-reanimated"
 import { useFriendRemoval } from "@radar/features/connection/use-friend-removal"
 import { useAuthStore } from "@radar/features/auth/use-auth-store"
 import type { IRadarSignal, IUserProfilePreview } from "@radar/types"
-import { useConnectionStore } from "@radar/features"
+
 import { formatDistance } from "../../../lib/utils/format-distance"
 
+import {RequestButton} from "../signals/private-actions"
+import {interestLabel} from "@radar/features/auth/interests"
+import {proximityLabel} from "@radar/features/radar/proximity"
 interface UserProfileModalNativeProps {
   signal?: IRadarSignal
   user: IUserProfilePreview
   onClose: () => void
   onMessage: () => void
-  sendConnection: () => void
   isConnectionPending: () => boolean
 }
 
@@ -27,31 +29,15 @@ export const UserProfileModalNative: React.FC<UserProfileModalNativeProps> = ({
   signal,
   onClose,
   onMessage,
-  sendConnection,
   isConnectionPending,
 }) => {
   const scale = useSharedValue(1)
-  const { getLocalConnectionState, setLocalConnectionState } = useConnectionStore()
 
   const profile = user.Profile
   const name = user.displayName?.trim() || "Usuario"
-  const localState = getLocalConnectionState(user.userId)
   const viewerId = useAuthStore((state) => state.user?.userId)
   const { connected, removing, removalFailed, removeFriend } = useFriendRemoval(user.userId)
-  const isPending = localState === "pending" || isConnectionPending()
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-  }))
-
-  const handleSendConnection = () => {
-    scale.value = withSpring(1.1, {}, () => {
-      scale.value = withSpring(1)
-    })
-    setLocalConnectionState(user.userId, "pending")
-    sendConnection()
-  }
-
+  const en=(useAuthStore(s=>s.profile?.language)??Intl.DateTimeFormat().resolvedOptions().locale).startsWith("en")
   return (
     <FeedbackDialog onClose={onClose} overlayStyle={styles.overlay} panelStyle={styles.modal}>
           <LinearGradient
@@ -78,9 +64,9 @@ export const UserProfileModalNative: React.FC<UserProfileModalNativeProps> = ({
 
           <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
             <View style={styles.profileSection}>
-              {user.distance != null && <View style={styles.distanceBadge}>
+              {user.distanceBand != null && <View style={styles.distanceBadge}>
                 <MapPin color="#00FFB3" size={16} />
-                <Text style={styles.distanceText}>{formatDistance(user.distance)}</Text>
+                <Text style={styles.distanceText}>{proximityLabel(user,en)}</Text>
               </View>}
 
               <Text style={styles.profileName}>
@@ -99,11 +85,11 @@ export const UserProfileModalNative: React.FC<UserProfileModalNativeProps> = ({
             {signal && <View style={styles.section}><SignalCard signal={signal} /></View>}
             {profile?.interests && profile.interests.length > 0 && (
               <View style={styles.section}>
-                <Text style={styles.sectionTitle}>Intereses</Text>
+                <Text style={styles.sectionTitle}>{en?"Interests":"Intereses"}</Text>
                 <View style={styles.interestsGrid}>
                   {profile.interests.map((interest, index) => (
                     <View key={index} style={styles.interestChip}>
-                      <Text style={styles.interestText}>{interest}</Text>
+                      <Text style={styles.interestText}>{interestLabel(interest,en)}</Text>
                     </View>
                   ))}
                 </View>
@@ -112,7 +98,7 @@ export const UserProfileModalNative: React.FC<UserProfileModalNativeProps> = ({
 
             {profile?.bio && (
               <View style={styles.section}>
-                <Text style={styles.sectionTitle}>Sobre mí</Text>
+                <Text style={styles.sectionTitle}>{en?"About me":"Sobre mí"}</Text>
                 <Text style={styles.aboutText}>{profile.bio}</Text>
               </View>
             )}
@@ -135,20 +121,8 @@ export const UserProfileModalNative: React.FC<UserProfileModalNativeProps> = ({
                 <HeartOff color="#FF005C" size={20} />
                 <Text style={styles.deleteButtonText}>Eliminar amigo</Text>
               </TouchableOpacity>
-            ) : isPending ? (
-              <View style={styles.pendingButton}>
-                <Clock color="#EAB308" size={20} />
-                <Text style={styles.pendingButtonText}>Pendiente</Text>
-              </View>
-            ) : (
-              <Animated.View style={animatedStyle}>
-                <TouchableOpacity style={styles.sendRequestButton} onPress={handleSendConnection}>
-                  <Heart color="#FF005C" size={20} />
-                  <Text style={styles.sendRequestText}>Enviar solicitud</Text>
-                </TouchableOpacity>
-              </Animated.View>
-            )}
-            {removalFailed && (
+            ) : <RequestButton id={user.userId} pending={isConnectionPending()} en={en}/>}
+              {removalFailed && (
               <Text accessibilityRole="alert" style={styles.deleteButtonText}>No se pudo eliminar al amigo. Volvé a intentarlo.</Text>
             )}
           </ScrollView>

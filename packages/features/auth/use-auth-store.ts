@@ -1,6 +1,8 @@
+import { useConnectionStore } from "../connection/use-connection-store"
+import { useChatStore } from "../chat/use-chat-store"
 import { create } from "zustand"
 import type { IUser, IProfile } from "@radar/types"
-import { userService } from "@radar/api"
+import { userService, authService } from "@radar/api"
 
 // helpers de storage (lazy require para no romper web bundle)
 let SecureStore: any = null
@@ -57,7 +59,12 @@ async function removeToken() {
   await saveToken(null)
 }
 
+export function visible(user?: Partial<IUser> | null) {
+  return user?.invisibleMode !== true && user?.isVisible !== false
+}
 interface AuthState {
+  hydrated: boolean
+  refreshProfile: () => Promise<void>
   user: Partial<IUser> | null
   profile: IProfile | null
   token: string | null
@@ -77,6 +84,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   profile: null,
   token: null,
   isAuthenticated: false,
+  hydrated: false,
+  refreshProfile: async () => {
+    const token = get().token
+    if (!token) return
+    const { profileService } = await import("@radar/api")
+    const profile = await profileService.getMyProfile()
+    if (get().token === token) set({ profile })
+  },
   isVisible: true,
   visibilityUpdating: false,
   rehydrate: async () => {
@@ -95,7 +110,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         profile: (response as unknown as IProfile) ?? null,
         token,
         isAuthenticated: true,
-        isVisible: (response?.User?.isVisible ?? true),
+        isVisible: visible(response.User),
       })
     } catch (error) {
       try {
@@ -104,41 +119,60 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         // ignore
       }
       set({ user: null, profile: null, token: null, isAuthenticated: false, visibilityUpdating: false })
+    } finally {
+      set({ hydrated: true })
     }
   },
   setAuth: async (user, profile, token) => {
     await saveToken(token)
-    set({ user, profile, token, isAuthenticated: true, visibilityUpdating: false, isVisible: user.isVisible ?? true })
+    set({
+      user,
+      profile: profile ?? user.Profile ?? null,
+      token,
+      hydrated: true,
+      isAuthenticated: true,
+      visibilityUpdating: false,
+      isVisible: visible(user),
+    })
+    if (!profile && !user.Profile)
+      await get()
+        .refreshProfile()
+        .catch(() => {})
   },
   setProfile: (profile) => set({ profile }),
-  setUser: (user) => set({ user }),
+  setUser: (user) => set({ user, isVisible: visible(user) }),
   toggleVisibility: async () => {
     const { isVisible: previous, token, visibilityUpdating } = get()
     if (!token || visibilityUpdating) return
     set({ isVisible: !previous, visibilityUpdating: true })
 
-    function synchronize(isVisible: boolean) {
-      set((state) => state.token === token ? {
-        isVisible,
-        visibilityUpdating: false,
-        user: state.user ? { ...state.user, isVisible } : null,
-      } : state)
+    function synchronize(isVisible: boolean, invisibleMode = !isVisible) {
+      set((state) =>
+        state.token === token
+          ? {
+              isVisible,
+              visibilityUpdating: false,
+              user: state.user ? { ...state.user, isVisible, invisibleMode } : null,
+            }
+          : state,
+      )
     }
 
     try {
       const { isVisible } = await userService.toggleVisibility({ isVisible: !previous })
-      synchronize(isVisible)
-    } catch (error) {
-      console.error("Error toggling visibility:", error)
+      synchronize(isVisible, previous)
+    } catch {
       try {
         const user = await userService.getSelf()
-        synchronize(user.isVisible ?? previous)
+        synchronize(visible(user), user.invisibleMode)
       } catch {
         synchronize(previous)
       }
     }
   },
   logout: () => {
+    const token = get().token
+    if (token) void authService.logout(token).catch(() => {})
     // limpieza local (fire-and-forget)
     removeToken().catch(() => {
       /* noop */
@@ -146,6 +180,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ user: null, profile: null, token: null, isAuthenticated: false, visibilityUpdating: false })
   },
 }))
+
+useAuthStore.subscribe((current, previous) => {
+  if (previous.token && previous.token !== current.token) {
+    useConnectionStore.getState().reset()
+    useChatStore.getState().reset()
+  }
+})
 
 // Listen for global logout events (dispatched por axios interceptors)
 import { onLogout } from "../../common/event-bus"

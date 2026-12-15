@@ -1,4 +1,5 @@
 // src/lib/axiosClient.ts
+import {sanitizeLocation} from "../../packages/features/radar/proximity"
 import axios from "axios"
 import { emitLogout } from "../../packages/common/event-bus"
 import { API_BASE_URL } from "@radar/config"
@@ -60,7 +61,7 @@ axiosRequestor.interceptors.request.use(
   async (config) => {
     try {
       const token = await getToken()
-      if (token && config.headers) {
+      if (token && config.headers && !config.headers.Authorization && !["/auth/login","/auth/register","/auth/forgot-password","/auth/reset-password"].includes(config.url??"")) {
         config.headers.Authorization = `Bearer ${token}`
       }
     } catch (e) {
@@ -75,9 +76,9 @@ axiosRequestor.interceptors.request.use(
 
 // Response interceptor for error handling
 axiosRequestor.interceptors.response.use(
-  (response) => response,
+  (response) => {sanitizeLocation(response.data);return response},
   async (error) => {
-    if (error?.response?.status === 401) {
+    if (error?.response?.status === 401 && error.config?.headers?.Authorization && error.config.headers.Authorization === "Bearer "+await getToken()) {
       try {
         await removeToken()
       } catch (e) {

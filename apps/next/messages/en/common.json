@@ -178,7 +178,7 @@
           "paragraphs": ["Radar does not require users to share personal information."],
           "bullets": [
             "Each user decides what information is public.",
-            "Real names are never visible to other users.",
+            "Choose a nickname you want to share publicly.",
             "Only display names (nicknames) are shown.",
             "You can edit or stop sharing information at any time.",
             "Radar offers Invisible Mode so you can avoid being detected by other users."
@@ -187,7 +187,7 @@
         {
           "title": "5. Connections and messages",
           "paragraphs": [
-            "Only users you decide to connect with can message you.",
+            "You may receive private messages without a prior connection.",
             "Radar does not actively monitor private messages, but it may act in response to reports or misuse."
           ]
         },

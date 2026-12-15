@@ -178,7 +178,7 @@
           "paragraphs": ["Radar no obliga a sus usuarios a compartir informacion personal."],
           "bullets": [
             "Cada usuario decide que informacion hacer publica.",
-            "El nombre real nunca es visible para otros usuarios.",
+            "Elegí un apodo que quieras compartir públicamente.",
             "Solo se muestra el nombre visible (apodo).",
             "Puedes modificar o dejar de compartir informacion en cualquier momento.",
             "Radar ofrece un Modo Invisible que permite no ser detectado por otros usuarios."
@@ -187,7 +187,7 @@
         {
           "title": "5. Conexiones y mensajes",
           "paragraphs": [
-            "Solo los usuarios con los que decidas conectar podran enviarte mensajes.",
+            "Podés recibir mensajes privados sin una conexión previa.",
             "Radar no revisa de forma activa los mensajes privados, pero se reserva el derecho de actuar ante denuncias o usos indebidos."
           ]
         },

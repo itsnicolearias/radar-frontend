@@ -12,7 +12,7 @@ export function useActiveSignals(signals: IRadarSignal[], selected: IRadarSignal
     const current = Math.max(now, Date.now())
     for (const signal of signals) {
       const created = new Date(signal.createdAt).getTime()
-      const expiry = created + lifetime
+      const expiry = signal.expiresAt?Date.parse(signal.expiresAt):created + lifetime
       if (!Number.isFinite(expiry) || expiry <= current) continue
       nextExpiry = Math.min(nextExpiry, expiry)
       const previous = bySender.get(signal.senderId)

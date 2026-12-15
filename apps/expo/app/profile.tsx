@@ -1,28 +1,58 @@
 "use client"
 
+import { normalizeInterests } from "@radar/features/auth/interests"
+import { AccountSettings } from "@radar/ui/profile/account"
 import { useShowAge } from "@radar/features/auth/use-show-age"
 import { showFeedback } from "@radar/features/notifications/use-feedback-store"
 import { useState, useEffect } from "react"
 import { View, Text, ScrollView, TextInput, TouchableOpacity, StyleSheet, Image, Alert } from "react-native"
-import { ArrowLeft, Settings, Eye, EyeOff, LogOut, Crown, Zap, Check, MapPin, Radio } from "lucide-react-native"
+import {
+  ArrowLeft,
+  Settings,
+  Eye,
+  EyeOff,
+  LogOut,
+  Crown,
+  Zap,
+  Check,
+  MapPin,
+  Radio,
+} from "lucide-react-native"
 import { useAuthStore } from "@radar/features"
 import { profileService, uploadService } from "@radar/api"
 import { BottomNavNative } from "../../../packages/ui/navigation/bottom-nav.native"
 import { useRouter } from "expo-router"
 import * as ImagePicker from "expo-image-picker"
 
-export default function ProfileScreen() {
+import { guarded } from "../components/guard"
+export default guarded(ProfileScreen)
+import InterestsSelector from "@radar/ui/components/interest-selector"
+import * as Notifications from "expo-notifications"
+function ProfileScreen() {
+  const { user, profile, refreshProfile } = useAuthStore()
+  return profile ? (
+    <ProfileForm key={user?.userId} />
+  ) : (
+    <Text style={{ color: "white" }} onPress={refreshProfile}>
+      Reintentar / Retry
+    </Text>
+  )
+}
+function ProfileForm() {
+  const en = (
+    useAuthStore((s) => s.profile?.language) ?? Intl.DateTimeFormat().resolvedOptions().locale
+  ).startsWith("en")
   const { user, profile, setProfile, setUser, logout } = useAuthStore()
   const router = useRouter()
 
-  const [displayName, setDisplayName] = useState(user?.displayName || "")
+  const [displayName, setDisplayName] = useState(user?.displayName || user?.firstName || "")
   const [firstName, setFirstName] = useState(user?.firstName || "")
   const [lastName, setLastName] = useState(user?.lastName || "")
   const [bio, setBio] = useState(profile?.bio || "")
   const [age, setAge] = useState(String(profile?.age || ""))
   const [country, setCountry] = useState(profile?.country || "")
   const [province, setProvince] = useState(profile?.province || "")
-  const [interests, setInterests] = useState<string[]>(profile?.interests || [])
+  const [interests, setInterests] = useState<string[]>(normalizeInterests(profile?.interests))
 
   const { showAge, toggleShowAge } = useShowAge(profile?.showAge)
   const [showLocation, setShowLocation] = useState(profile?.showLocation ?? true)
@@ -68,16 +98,20 @@ export default function ProfileScreen() {
         setProfile({ ...profile, photoUrl })
       }
 
-      showFeedback("Foto actualizada correctamente", "success")
+      showFeedback(en ? "Photo updated" : "Foto actualizada correctamente", "success")
     } catch (error) {
-      console.error("[v0] Error uploading photo:", error)
-      showFeedback("No se pudo subir la foto", "error")
+      console.error("[v0] Error uploading photo:")
+      showFeedback(en ? "Could not upload photo" : "No se pudo subir la foto", "error")
     } finally {
       setUploading(false)
     }
   }
 
   const handleSave = async () => {
+    if (!displayName.trim()) {
+      showFeedback(en ? "Enter a nickname" : "Ingresá un apodo", "error")
+      return
+    }
     setIsSaving(true)
 
     try {
@@ -92,7 +126,7 @@ export default function ProfileScreen() {
           showLocation,
         },
         User: {
-          displayName,
+          displayName: displayName.trim(),
           firstName,
           lastName,
         },
@@ -105,10 +139,11 @@ export default function ProfileScreen() {
         setProfile({ ...profile, ...(response.data.Profile as any) })
       }
 
-      showFeedback("Perfil actualizado correctamente", "success")
+      await useAuthStore.getState().refreshProfile()
+      showFeedback(en ? "Profile updated" : "Perfil actualizado correctamente", "success")
     } catch (error) {
-      console.error("[v0] Error saving profile:", error)
-      showFeedback("No se pudo guardar el perfil", "error")
+      console.error("[v0] Error saving profile:")
+      showFeedback(en ? "Could not save profile" : "No se pudo guardar el perfil", "error")
     } finally {
       setIsSaving(false)
     }
@@ -133,7 +168,7 @@ export default function ProfileScreen() {
           <ArrowLeft size={22} color="white" />
         </TouchableOpacity>
 
-        <Text style={styles.headerTitle}>Mi Perfil</Text>
+        <Text style={styles.headerTitle}>{en ? "My profile" : "Mi Perfil"}</Text>
 
         <TouchableOpacity style={styles.headerBtn}>
           <Settings size={22} color="white" />
@@ -141,6 +176,7 @@ export default function ProfileScreen() {
       </View>
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20 }}>
+        <AccountSettings en={en} notify={() => Notifications.requestPermissionsAsync()} />
         <View style={styles.avatarWrapper}>
           {profile?.photoUrl ? (
             <Image source={{ uri: profile.photoUrl }} style={styles.avatar} />
@@ -151,7 +187,15 @@ export default function ProfileScreen() {
           )}
 
           <TouchableOpacity onPress={handlePhotoUpload} disabled={uploading}>
-            <Text style={styles.changePhoto}>{uploading ? "Subiendo..." : "Cambiar foto de perfil"}</Text>
+            <Text style={styles.changePhoto}>
+              {uploading
+                ? en
+                  ? "Uploading…"
+                  : "Subiendo..."
+                : en
+                ? "Change profile photo"
+                : "Cambiar foto de perfil"}
+            </Text>
           </TouchableOpacity>
         </View>
 
@@ -159,38 +203,46 @@ export default function ProfileScreen() {
           <View style={styles.planRow}>
             <View style={styles.planLeft}>
               <Zap size={20} color="#00FFB3" />
-              <Text style={styles.planTitle}>Plan Free</Text>
+              <Text style={styles.planTitle}>{en ? "Free plan" : "Plan Free"}</Text>
             </View>
           </View>
 
           <View style={styles.planBenefit}>
             <MapPin size={16} color="#C5C5C5" />
-            <Text style={styles.planBenefitText}>Radio del radar: 10 km</Text>
+            <Text style={styles.planBenefitText}>{en ? "10 km radar range" : "Radio del radar: 10 km"}</Text>
           </View>
 
           <View style={styles.planBenefit}>
             <Radio size={16} color="#C5C5C5" />
-            <Text style={styles.planBenefitText}>Señales: 1 cada 24h</Text>
+            <Text style={styles.planBenefitText}>
+              {en ? "One signal every 24 hours" : "Señales: 1 cada 24h"}
+            </Text>
           </View>
 
           <View style={styles.planBenefit}>
             <Check size={16} color="#C5C5C5" />
-            <Text style={styles.planBenefitText}>Ver últimos 3 visitantes</Text>
+            <Text style={styles.planBenefitText}>
+              {en ? "See last 3 visitors" : "Ver últimos 3 visitantes"}
+            </Text>
           </View>
 
           <TouchableOpacity style={styles.upgradeBtn}>
             <Crown size={18} color="white" />
-            <Text style={styles.upgradeBtnText}>Actualizar a Premium</Text>
+            <Text style={styles.upgradeBtnText}>{en ? "Upgrade to Premium" : "Actualizar a Premium"}</Text>
           </TouchableOpacity>
         </View>
 
         {user?.username && <Text style={{ color: "#1DE3F2", marginBottom: 12 }}>@{user.username}</Text>}
-        <ProfileField label="Nombre visible *" value={displayName} onChange={setDisplayName} />
-        <ProfileField label="Nombre *" value={firstName} onChange={setFirstName} />
-        <ProfileField label="Apellido *" value={lastName} onChange={setLastName} />
+        <ProfileField
+          label={en ? "Nickname *" : "Nombre visible *"}
+          value={displayName}
+          onChange={setDisplayName}
+        />
+        <ProfileField label={en ? "First name *" : "Nombre *"} value={firstName} onChange={setFirstName} />
+        <ProfileField label={en ? "Last name *" : "Apellido *"} value={lastName} onChange={setLastName} />
 
         <ProfileField
-          label="Edad"
+          label={en ? "Age" : "Edad"}
           value={age}
           onChange={setAge}
           type="numeric"
@@ -200,10 +252,10 @@ export default function ProfileScreen() {
           }}
         />
 
-        <ProfileField label="País" value={country} onChange={setCountry} />
+        <ProfileField label={en ? "Country" : "País"} value={country} onChange={setCountry} />
 
         <ProfileField
-          label="Provincia"
+          label={en ? "Province" : "Provincia"}
           value={province}
           onChange={setProvince}
           privacy={{
@@ -212,35 +264,25 @@ export default function ProfileScreen() {
           }}
         />
 
-        <ProfileField label="Biografía" value={bio} onChange={setBio} multiline />
+        <ProfileField label={en ? "Bio" : "Biografía"} value={bio} onChange={setBio} multiline />
 
-        <Text style={styles.sectionTitle}>Intereses</Text>
-        <View style={styles.interestsGrid}>
-          {["Música", "Café", "Arte", "Running", "Fotografía", "Viajes", "Cine", "Gaming", "Deportes", "Lectura"].map(
-            (item) => {
-              const active = interests.includes(item)
-              return (
-                <TouchableOpacity
-                  key={item}
-                  onPress={() => toggleInterest(item)}
-                  style={[styles.interestBadge, active && styles.interestBadgeActive]}
-                >
-                  <Text style={[styles.interestText, active && styles.interestTextActive]}>{item}</Text>
-                </TouchableOpacity>
-              )
-            },
-          )}
-        </View>
-
+        <InterestsSelector
+          en={en}
+          label={en ? "Interests" : "Intereses"}
+          selected={interests}
+          onToggle={toggleInterest}
+        />
         <TouchableOpacity onPress={handleLogout} style={styles.logoutBtn}>
           <LogOut size={20} color="#C5C5C5" />
-          <Text style={styles.logoutText}>Cerrar sesión</Text>
+          <Text style={styles.logoutText}>{en ? "Log out" : "Cerrar sesión"}</Text>
         </TouchableOpacity>
       </ScrollView>
 
       <View style={styles.footer}>
         <TouchableOpacity onPress={handleSave} style={styles.saveBtn} disabled={isSaving}>
-          <Text style={styles.saveBtnText}>{isSaving ? "Guardando..." : "Guardar cambios"}</Text>
+          <Text style={styles.saveBtnText}>
+            {isSaving ? (en ? "Saving…" : "Guardando...") : en ? "Save changes" : "Guardar cambios"}
+          </Text>
         </TouchableOpacity>
       </View>
       <BottomNavNative
@@ -273,6 +315,9 @@ function ProfileField({
     onToggle: () => void
   }
 }) {
+  const en = (
+    useAuthStore((s) => s.profile?.language) ?? Intl.DateTimeFormat().resolvedOptions().locale
+  ).startsWith("en")
   return (
     <View style={{ marginBottom: 20 }}>
       <View style={styles.fieldHeader}>
@@ -281,7 +326,7 @@ function ProfileField({
         {privacy && (
           <TouchableOpacity style={styles.privacyBtn} onPress={privacy.onToggle}>
             {privacy.visible ? <Eye size={18} color="#00FFB3" /> : <EyeOff size={18} color="#197387" />}
-            <Text style={styles.privacyText}>{privacy.visible ? "Visible" : "Oculto"}</Text>
+            <Text style={styles.privacyText}>{privacy.visible ? "Visible" : en ? "Hidden" : "Oculto"}</Text>
           </TouchableOpacity>
         )}
       </View>

@@ -1,10 +1,12 @@
 "use client";
 
+import {normalizeInterests} from "@radar/features/auth/interests"
+import {AccountSettings} from "@radar/ui/profile/account"
 import { useShowAge } from "@radar/features/auth/use-show-age"
 import { showFeedback } from "@radar/features/notifications/use-feedback-store"
 import { useState } from "react";
 import { ArrowLeft, Settings, LogOut } from "lucide-react";
-import { useTranslations } from "next-intl";
+import {useLocale,useTranslations} from "next-intl";
 import { useAuthStore } from "@radar/features";
 import PlanCard from "@radar/ui/components/plan-card";
 import ProfileField from "@radar/ui/components/profile-field";
@@ -14,20 +16,25 @@ import { profileService } from "@radar/api";
 import { BottomNav } from "@radar/ui";
 import { useRouter } from "next/navigation";
 
-export default function ProfilePage() {
+export default function ProfilePage(){
+ const {user,profile,refreshProfile}=useAuthStore()
+ return profile?<ProfileForm key={user?.userId}/>:<button onClick={refreshProfile}>Reintentar / Retry</button>
+}
+function ProfileForm(){
+ const en=useLocale()==="en"
   const t = useTranslations("profilePage");
   const nav = useTranslations("dashboard.bottomNav");
   const { user, profile, setProfile, setUser, logout } = useAuthStore();
   const router = useRouter();
 
-  const [displayName, setDisplayName] = useState(user?.displayName || "");
+  const [displayName, setDisplayName] = useState(user?.displayName || user?.firstName || "");
   const [firstName, setFirstName] = useState(user?.firstName || "");
   const [lastName, setLastName] = useState(user?.lastName || "");
   const [bio, setBio] = useState(profile?.bio || "");
   const [age, setAge] = useState(profile?.age || "");
   const [country, setCountry] = useState(profile?.country || "");
   const [province, setProvince] = useState(profile?.province || "");
-  const [interests, setInterests] = useState<string[]>(profile?.interests || []);
+  const [interests, setInterests] = useState<string[]>(normalizeInterests(profile?.interests));
 
   const { showAge, toggleShowAge } = useShowAge(profile?.showAge);
   const [showLocation, setShowLocation] = useState(profile?.showLocation ?? true);
@@ -42,7 +49,7 @@ export default function ProfilePage() {
         setProfile({ ...profile, photoUrl });
       }
     } catch (error) {
-      console.error("[profile] Error updating photo:", error);
+      console.error("[profile] Error updating photo:");
     }
   };
 
@@ -52,6 +59,7 @@ export default function ProfilePage() {
   };
 
   const handleSave = async () => {
+    if(!displayName.trim()){showFeedback(en?"Enter a nickname":"Ingresá un apodo","error");return}
     setIsSaving(true);
 
     try {
@@ -71,29 +79,30 @@ export default function ProfilePage() {
       const response = await profileService.updateMyProfile({
         Profile: profilePayload,
         User: {
-          displayName,
+          displayName:displayName.trim(),
           firstName,
           lastName,
         },
       });
 
-      if (response?.data?.User) {
+      if(response?.data?.User){
         setUser({ ...user, ...(response.data.User as any) });
       }
       if (response?.data) {
         setProfile({ ...profile, ...response.data.Profile });
       }
 
+      await useAuthStore.getState().refreshProfile()
       showFeedback(t("alerts.saved"), "success");
     } catch (error) {
-      console.error("[profile] Error saving profile:", error);
+      console.error("[profile] Error saving profile:");
       showFeedback(t("alerts.saveError"), "error");
     } finally {
       setIsSaving(false);
     }
   };
 
-  const interestOptions = t.raw("interestOptions") as string[];
+
 
   return (
     <div className="min-h-screen bg-black flex flex-col relative overflow-hidden">
@@ -107,9 +116,9 @@ export default function ProfilePage() {
 
       <div className="bg-[#1A1A1A]/40 backdrop-blur-xl p-6 pb-8 border-b border-[#00FFB3]/20 relative z-10">
         <div className="flex items-center justify-between">
-          <a href="/radar" className="w-10 h-10 rounded-full border border-[#00FFB3]/30 flex items-center justify-center bg-[#101010] hover:scale-110 transition">
+          <button onClick={()=>window.location.search.includes("welcome=1")?router.back():router.push("/radar")} className="w-10 h-10 rounded-full border border-[#00FFB3]/30 flex items-center justify-center bg-[#101010] hover:scale-110 transition">
             <ArrowLeft className="w-5 h-5 text-white" />
-          </a>
+          </button>
 
           <h2 className="text-white text-center flex-1 -ml-10">{t("title")}</h2>
 
@@ -120,6 +129,7 @@ export default function ProfilePage() {
       </div>
 
       <div className="flex-1 overflow-y-auto p-6 space-y-6 relative z-10 scrollbar-hide">
+        <AccountSettings en={en} notify={()=>window.Notification?.requestPermission()??Promise.resolve()}/>
         <AvatarBlock src={profile?.photoUrl} initials={`${user?.firstName?.[0] || ""}${user?.lastName?.[0] || ""}`} onUpload={handlePhotoUpload} />
 
         <PlanCard
@@ -171,7 +181,7 @@ export default function ProfilePage() {
         <InterestsSelector
           selected={interests}
           label={t("fields.interests")}
-          options={interestOptions}
+          en={en}
           onToggle={(name) => {
             setInterests((prev) => (prev.includes(name) ? prev.filter((i) => i !== name) : [...prev, name]));
           }}

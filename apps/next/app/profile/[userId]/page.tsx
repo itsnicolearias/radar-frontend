@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter, useParams } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale,useTranslations } from "next-intl";
 import { ArrowLeft } from "lucide-react";
 import { ProfileCard } from "@radar/ui";
 import { useConnectionStore, useAuthStore, useRadarStore } from "@radar/features";
@@ -10,6 +10,9 @@ import { connectionService, profileViewService } from "@radar/api";
 import { useFriendRemoval } from "@radar/features/connection/use-friend-removal";
 import type { IRadarUser } from "@radar/types";
 
+import {RequestButton} from "@radar/ui/signals/private-actions"
+import {interestLabel} from "@radar/features/auth/interests"
+import {proximityLabel} from "@radar/features/radar/proximity"
 export default function UserProfilePage() {
   const t = useTranslations("profilePage.userProfile");
   const router = useRouter();
@@ -50,17 +53,7 @@ export default function UserProfilePage() {
     findUser();
   }, [userId, user, nearbyUsers]);
 
-  const handleConnect = async () => {
-    setIsLoading(true);
-    try {
-      await connectionService.createConnection(userId);
-    } catch (error) {
-      console.error("[profile-user] Error sending connection request:", error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
+  const en=useLocale()==="en"
   const handleMessage = () => {
     router.push(`/chats/${userId}`);
   };
@@ -87,11 +80,11 @@ export default function UserProfilePage() {
           name={profileData.displayName!}
           age={profileData.Profile?.age!}
           location={`${profileData.Profile?.province}, ${profileData.Profile?.country}`}
-          distance={profileData.distance}
+
           bio={profileData.Profile?.bio!}
-          interests={profileData.Profile?.interests!}
+          interests={profileData.Profile?.interests?.map(i=>interestLabel(i,en))}
           isConnected={connected}
-          onConnect={handleConnect}
+
           onMessage={canMessage ? handleMessage : undefined}
           onDeleteConnection={removeFriend}
           showAge={profileData.Profile?.showAge}
@@ -107,6 +100,8 @@ export default function UserProfilePage() {
             remove: t("remove"),
           }}
         />
+        {profileData.distanceBand&&<p className="text-[#00FFB3]">{proximityLabel(profileData,en)}</p>}
+        {!connected&&<RequestButton id={userId} pending={isPending} en={en}/>}
         {removalFailed && <p role="alert" className="mt-2 text-red-300">{t("removeFriendError")}</p>}
       </div>
     </div>

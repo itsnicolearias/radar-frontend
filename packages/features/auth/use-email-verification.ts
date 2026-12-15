@@ -21,7 +21,7 @@ export function useEmailVerification() {
         if (state.token !== token || !state.user || User?.userId !== state.user.userId) return state
         const hasServerVisibility = (typeof User.emailVerificationRequired === "boolean" || User.isVerified) &&
           !visibilityUpdating && !state.visibilityUpdating && state.isVisible === previousVisibility
-        const isVisible = hasServerVisibility ? User.isVisible ?? state.isVisible : state.isVisible
+        const isVisible = hasServerVisibility && !state.user.invisibleMode && !User.invisibleMode ? User.isVisible ?? state.isVisible : state.isVisible && !User.invisibleMode
         return {
           isVisible,
           user: {

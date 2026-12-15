@@ -2,13 +2,13 @@ import type React from "react";
 import type { Metadata } from "next";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale } from "next-intl/server";
-import { Analytics } from "@vercel/analytics/next";
+
 import { Providers } from "./providers";
 import { defaultLocale, type AppLocale } from "../i18n/config";
 import { getLocaleMessages } from "../i18n/messages";
 import "./globals.css";
 
-const siteUrl = "https://use-radar.vercel.app";
+const siteUrl = process.env.NEXT_PUBLIC_APP_URL || "https://use-radar.vercel.app";
 const socialImage = "/radar-og.png";
 
 export const metadata: Metadata = {
@@ -54,7 +54,7 @@ export default async function RootLayout({
         <NextIntlClientProvider locale={locale} messages={messages}>
           <Providers>{children}</Providers>
         </NextIntlClientProvider>
-        <Analytics />
+
         <div id="modal-root" />
       </body>
     </html>

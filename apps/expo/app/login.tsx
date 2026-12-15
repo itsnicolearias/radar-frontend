@@ -1,14 +1,26 @@
 "use client"
 
-import { View, Text, TextInput, Pressable, StyleSheet, Alert, TouchableOpacity } from "react-native"
+import {
+  ScrollView,
+  View,
+  Text,
+  TextInput,
+  Pressable,
+  StyleSheet,
+  Alert,
+  TouchableOpacity,
+} from "react-native"
 import { useState } from "react"
-import { useRouter } from "expo-router"
+import { destination } from "@radar/features/events/agenda"
+import { useLocalSearchParams, useRouter } from "expo-router"
 import { authService } from "@radar/api"
 import { useAuthStore } from "@radar/features"
 import { ArrowLeft, Eye, EyeOff } from "lucide-react-native"
 
 export default function LoginScreen() {
   const router = useRouter()
+  const next = destination(useLocalSearchParams().next)
+  const en = Intl.DateTimeFormat().resolvedOptions().locale.startsWith("en")
   const setAuth = useAuthStore((state) => state.setAuth)
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
@@ -17,7 +29,7 @@ export default function LoginScreen() {
 
   const handleLogin = async () => {
     if (!email || !password) {
-      Alert.alert("Error", "Por favor completa todos los campos")
+      Alert.alert("Error", en ? "Please complete all fields" : "Por favor completa todos los campos")
       return
     }
 
@@ -26,23 +38,29 @@ export default function LoginScreen() {
       const response = await authService.login({ email, password })
 
       await setAuth(response.data.user, response.data.user.Profile!, response.data.token)
-      router.replace("/radar")
+      router.replace(next as never)
     } catch (error) {
-      Alert.alert("Error", "Credenciales inválidas")
+      Alert.alert("Error", en ? "Invalid credentials" : "Credenciales inválidas")
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <View style={styles.container}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={{ flexGrow: 1, paddingBottom: 40 }}
+      keyboardShouldPersistTaps="handled"
+    >
       <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
         <ArrowLeft size={24} color="#00FFB3" />
       </TouchableOpacity>
 
       <View style={styles.content}>
-        <Text style={styles.title}>Iniciar sesión</Text>
-        <Text style={styles.subtitle}>Ingresá a tu cuenta de Radar</Text>
+        <Text style={styles.title}>{en ? "Log in" : "Iniciar sesión"}</Text>
+        <Text style={styles.subtitle}>
+          {en ? "Log in to your Radar account" : "Ingresá a tu cuenta de Radar"}
+        </Text>
 
         <View style={styles.form}>
           <TextInput
@@ -58,7 +76,7 @@ export default function LoginScreen() {
           <View style={styles.passwordContainer}>
             <TextInput
               style={styles.passwordInput}
-              placeholder="Contraseña"
+              placeholder={en ? "Password" : "Contraseña"}
               placeholderTextColor="#64748B"
               value={password}
               onChangeText={setPassword}
@@ -70,11 +88,19 @@ export default function LoginScreen() {
           </View>
 
           <Pressable style={styles.button} onPress={handleLogin} disabled={loading}>
-            <Text style={styles.buttonText}>{loading ? "Cargando..." : "Iniciar sesión"}</Text>
+            <Text style={styles.buttonText}>
+              {loading ? (en ? "Loading…" : "Cargando...") : en ? "Log in" : "Iniciar sesión"}
+            </Text>
+          </Pressable>
+          <Pressable onPress={() => router.push("/forgot-password")}>
+            <Text style={{ color: "#00FFB3" }}>{en ? "Forgot my password" : "Olvidé mi contraseña"}</Text>
+          </Pressable>
+          <Pressable onPress={() => router.push({ pathname: "/register", params: { next } })}>
+            <Text style={{ color: "#00FFB3" }}>{en ? "Sign up" : "Registrarme"}</Text>
           </Pressable>
         </View>
       </View>
-    </View>
+    </ScrollView>
   )
 }
 

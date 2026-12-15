@@ -1,5 +1,14 @@
 import { axiosRequestor } from "../../../lib/api/axios-client"
-import type { IEventApiResponse, IEventResponse, IEventCreatePayload, IEventUpdatePayload, IEventsListResponse, EventsListQuery } from "@radar/types"
+import { groupInvitation } from "../validations"
+import type {
+  Participation,
+  IEventApiResponse,
+  IEventResponse,
+  IEventCreatePayload,
+  IEventUpdatePayload,
+  IEventsListResponse,
+  EventsListQuery,
+} from "@radar/types"
 
 function decimal(value: string | number | null | undefined): number | null {
   if (value == null || (typeof value === "string" && !value.trim())) return null
@@ -8,8 +17,13 @@ function decimal(value: string | number | null | undefined): number | null {
 }
 
 export function normalizeEvent(event: IEventApiResponse): IEventResponse {
+  const { whatsappGroupUrl, participants, ...activity } = event as IEventApiResponse & {
+    whatsappGroupUrl?: unknown
+    participants?: unknown
+  }
   return {
-    ...event,
+    ...activity,
+    eventType: event.eventType ?? "event",
     latitude: decimal(event.latitude),
     longitude: decimal(event.longitude),
     price: decimal(event.price),
@@ -17,15 +31,45 @@ export function normalizeEvent(event: IEventApiResponse): IEventResponse {
   }
 }
 
-export const eventService = {
-  async getAllEvents(params?: EventsListQuery, timeout?: number): Promise<IEventsListResponse> {
-    const { data } = await axiosRequestor.get<{ rows: IEventApiResponse[]; count: number }>("/events", { params, timeout })
-    return { rows: data.rows.map(normalizeEvent), count: data.count }
-  },
+const path = (id: string) => "/events/" + encodeURIComponent(id)
 
-  async getOwnActiveEvents(userId: string): Promise<IEventResponse[]> {
-    const { data } = await axiosRequestor.get<IEventApiResponse[]>("/events", { params: { all: true } })
-    return data.filter((event) => event.userId === userId).map(normalizeEvent)
+export const eventService = {
+  async participation(id: string, join: boolean) {
+    const { data } = await axiosRequestor.request<Participation>({
+      url: path(id) + "/join",
+      method: join ? "POST" : "DELETE",
+    })
+    const { participantCount, spotsLeft, availability, myParticipation, hasWhatsAppGroup } = data
+    return { participantCount, spotsLeft, availability, myParticipation, hasWhatsAppGroup }
+  },
+  async cancel(id: string) {
+    await axiosRequestor.post(path(id) + "/cancel")
+  },
+  async report(id: string, reason: string) {
+    await axiosRequestor.post(path(id) + "/report", { reason })
+  },
+  async participants(id: string) {
+    type Member = { displayName: string; photoUrl?: string }
+    const { data } = await axiosRequestor.get<Member[] | { rows: Member[] }>(path(id) + "/participants")
+    return (Array.isArray(data) ? data : data.rows).map(({ displayName, photoUrl }) => ({
+      displayName,
+      photoUrl,
+    }))
+  },
+  async openGroup(id: string, open: (url: string) => void | Promise<unknown>) {
+    const { data } = await axiosRequestor.get<{ url: string }>(path(id) + "/whatsapp", {
+      headers: { "Cache-Control": "no-store" },
+    })
+    const url = groupInvitation.safeParse(data.url)
+    if (!url.success) throw new Error("Invalid invitation")
+    await open(url.data)
+  },
+  async getAllEvents(params?: EventsListQuery, timeout?: number): Promise<IEventsListResponse> {
+    const { data } = await axiosRequestor.get<{ rows: IEventApiResponse[]; count: number }>("/events", {
+      params,
+      timeout,
+    })
+    return { rows: data.rows.map(normalizeEvent), count: data.count }
   },
 
   async getEventById(eventId: string): Promise<IEventResponse> {
@@ -39,7 +83,10 @@ export const eventService = {
   },
 
   async updateEvent(eventId: string, payload: IEventUpdatePayload): Promise<IEventResponse> {
-    const { data } = await axiosRequestor.put<IEventApiResponse>(`/events/${encodeURIComponent(eventId)}`, payload)
+    const { data } = await axiosRequestor.put<IEventApiResponse>(
+      `/events/${encodeURIComponent(eventId)}`,
+      payload,
+    )
     return normalizeEvent(data)
   },
 

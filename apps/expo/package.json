@@ -10,6 +10,7 @@
     "check-images": "node scripts/check-images.js"
   },
   "dependencies": {
+    "@expo/metro-runtime": "~6.1.2",
     "@radar/api": "*",
     "@radar/config": "*",
     "@radar/features": "*",
@@ -22,6 +23,7 @@
     "expo-dev-client": "~6.0.20",
     "expo-image-picker": "~17.0.10",
     "expo-linear-gradient": "^15.0.7",
+    "expo-linking": "~8.0.11",
     "expo-location": "~19.0.7",
     "expo-notifications": "~0.32.12",
     "expo-router": "~6.0.14",

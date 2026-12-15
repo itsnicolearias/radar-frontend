@@ -19,6 +19,12 @@ export interface ToggleVisibilityInput {
 }
 
 export const userService = {
+  async completeOnboarding() {
+    await axiosRequestor.patch("/users/onboarding/complete")
+  },
+  async clearPresence(token: string) {
+    await axiosRequestor.delete("/users/location", { headers: { Authorization: "Bearer " + token } })
+  },
   async getSelf(): Promise<IUserResponse> {
     const { data } = await axiosRequestor.get<{ data: IUserResponse }>("/users")
     return data.data

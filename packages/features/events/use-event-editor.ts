@@ -1,3 +1,5 @@
+import { invalidateEvents } from "./use-events-list"
+import { groupInvitation } from "../../api/validations"
 import { useRef, useState } from "react"
 import { eventSchema, eventService, eventUpdateSchema, placeErrorStatus } from "@radar/api"
 import type { EventWriteFields, IEventResponse } from "@radar/types"
@@ -21,16 +23,29 @@ function initialFields(event?: IEventResponse) {
   }
 }
 
-export function useEventEditor(event: IEventResponse | undefined, onSaved: () => void) {
+export function useEventEditor(
+  event: IEventResponse | undefined,
+  onSaved: () => void,
+  plan = event?.eventType === "plan",
+) {
   const saveOwnedEvent = useEventsStore((state) => state.saveOwnedEvent)
   const location = useEventLocation(event)
-  const [initial] = useState(() => initialFields(event))
+  const [initial] = useState(() => ({
+    ...initialFields(event),
+    ...(!event && plan ? { maxAttendees: "2" } : {}),
+    imageUrl: event?.imageUrl ?? "",
+    zone: event?.zone ?? "",
+    whatsappGroupUrl: "",
+    removeGroup: false,
+  }))
   const [values, setFields] = useState(initial)
   const [editedDates, setEditedDates] = useState({ startDate: false, endDate: false })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const inFlight = useRef(false)
   const [saving, setSaving] = useState(false)
-  const timezone = eventTimezone(location.confirmed?.timezone ?? (location.changed ? undefined : event?.timezone))
+  const timezone = eventTimezone(
+    location.confirmed?.timezone ?? (location.changed ? undefined : event?.timezone),
+  )
   const originalDate = (field: "startDate" | "endDate") => {
     const original = event?.[field]
     return original ? formatEventDate(new Date(original), timezone) : ""
@@ -55,6 +70,14 @@ export function useEventEditor(event: IEventResponse | undefined, onSaved: () =>
 
   function buildPayload() {
     const payload: Partial<EventWriteFields> = {}
+    if (!event) payload.eventType = plan ? "plan" : "event"
+    if (changed("imageUrl") && (event || fields.imageUrl.trim()))
+      payload.imageUrl = fields.imageUrl.trim() || null
+    if (changed("zone") && (event || fields.zone.trim())) payload.zone = fields.zone.trim() || null
+    if (plan) {
+      if (fields.removeGroup) payload.whatsappGroupUrl = null
+      else if (fields.whatsappGroupUrl.trim()) payload.whatsappGroupUrl = fields.whatsappGroupUrl.trim()
+    }
     if (changed("title")) payload.title = fields.title
     if (changed("description")) payload.description = fields.description
     if (changed("category") && (event || fields.category.trim())) payload.category = fields.category
@@ -93,6 +116,13 @@ export function useEventEditor(event: IEventResponse | undefined, onSaved: () =>
       ? { mode: "edit" as const, result: eventUpdateSchema.safeParse(payload) }
       : { mode: "create" as const, result: eventSchema.safeParse(payload) }
     const nextErrors: Record<string, string> = {}
+    if (plan) {
+      const capacity = Number(fields.maxAttendees)
+      if (!Number.isInteger(capacity) || capacity < 2) nextErrors.maxAttendees = "planCapacity"
+      else if (capacity < (event?.participantCount ?? 0)) nextErrors.maxAttendees = "CAPACITY_BELOW_CONFIRMED"
+      if (payload.whatsappGroupUrl && !groupInvitation.safeParse(payload.whatsappGroupUrl).success)
+        nextErrors.whatsappGroupUrl = "invalidGroup"
+    }
     if ((!event || location.changed) && !location.confirmed) nextErrors.location = "unconfirmedLocation"
 
     if (event && (payload.startDate !== undefined || payload.endDate !== undefined)) {
@@ -127,16 +157,36 @@ export function useEventEditor(event: IEventResponse | undefined, onSaved: () =>
     setSaving(true)
     setErrors({})
     try {
-      const saved = submission.mode === "edit" && event
-        ? await eventService.updateEvent(event.eventId, submission.result.data)
-        : submission.mode === "create" ? await eventService.createEvent(submission.result.data) : undefined
+      const saved =
+        submission.mode === "edit" && event
+          ? await eventService.updateEvent(event.eventId, submission.result.data)
+          : submission.mode === "create"
+          ? await eventService.createEvent(submission.result.data)
+          : undefined
       if (saved && token === useAuthStore.getState().token) {
         saveOwnedEvent(saved)
         onSaved()
       }
     } catch (error) {
       const status = placeErrorStatus(error)
-      if ((!event || location.changed) && (status === 409 || status === 404) && location.recoverPlace(status)) return
+      const code = (error as { response?: { data?: { code?: string } } }).response?.data?.code
+      if (status === 409) {
+        invalidateEvents()
+        if (code) {
+          setErrors({
+            save: ["PLAN_FULL", "PLAN_CLOSED", "ACTIVE_PLAN_LIMIT", "CAPACITY_BELOW_CONFIRMED"].includes(code)
+              ? code
+              : "saveFailed",
+          })
+          return
+        }
+      }
+      if (status === 403) {
+        setErrors({ save: "forbidden" })
+        return
+      }
+      if ((!event || location.changed) && (status === 409 || status === 404) && location.recoverPlace(status))
+        return
       if (status === 429) location.registerRateLimit(error)
       setErrors({ save: status === 429 ? "placeRateLimited" : "saveFailed" })
     } finally {

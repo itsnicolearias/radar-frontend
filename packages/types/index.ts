@@ -9,6 +9,7 @@ export interface IUser {
   isVerified: boolean
   emailVerificationRequired?: boolean
   invisibleMode?: boolean
+  onboardingCompletedAt?: string | null
   radarInvitePending?: boolean
   isVisible?: boolean
   lastLatitude?: number | string | null
@@ -112,6 +113,7 @@ export interface UpdateProfileResponse {
   data?: UpdateProfileApi
 }
 export interface IProfile {
+  language?: string
   profileId?: string
   userId?: string
   photoUrl: string | null
@@ -148,18 +150,28 @@ export interface IDeleteProfileResponse {
   message: string
 }
 
-export interface IRadarSignal {
+export interface Proximity {
+  expiresAt?: string
+  rank?: number
+  distanceBand?: { min: number; max: number }
+  sector?: "N" | "NE" | "E" | "SE" | "S" | "SW" | "W" | "NW" | null
+}
+export interface IRadarSignal extends Proximity {
+  expiresAt?: string
   signalId: string
   senderId: string
   note?: string
   viewCount?: number
   createdAt: Date
   updatedAt: Date
-  distance: number
+  distance?: number
   Sender?: IUserProfilePreview | null
 }
 
 export interface IRadarNearbyResponse {
+  nextCursor?: string | null
+  hasMore?: boolean
+  total?: number
   users: IRadarUser[]
   events: IEventResponse[]
   signals: IRadarSignal[]
@@ -182,10 +194,8 @@ export interface IUpdateUserResponse {
 }
 
 export interface IUpdateLocationResponse {
-  userId: string
-  latitude: number | null
-  longitude: number | null
-  lastSeenAt: Date
+  renewAfterSeconds: number
+  ttlSeconds: number
 }
 
 export interface IToggleVisibilityResponse {
@@ -235,7 +245,7 @@ export interface IProfileViewResponse {
   } | null
 }
 
-export interface IRadarUser {
+export interface IRadarUser extends Proximity {
   userId: string
   firstName: string
   lastName: string
@@ -244,10 +254,8 @@ export interface IRadarUser {
   username?: string | null
   birthDate: Date | null
   isVerified: boolean
-  lastLatitude: number | null
-  lastLongitude: number | null
   lastSeenAt: Date | null
-  distance: number
+  distance?: number
   Profile: {
     photoUrl: string | null
     bio: string | null
@@ -260,7 +268,8 @@ export interface IRadarUser {
   }
 }
 
-export type IUserProfilePreview = Pick<IRadarUser, "userId"> &
+export type IUserProfilePreview = Proximity &
+  Pick<IRadarUser, "userId"> &
   Partial<Pick<IRadarUser, "displayName" | "distance" | "username">> & {
     Profile?: Partial<IRadarUser["Profile"]> | null
   }
@@ -282,7 +291,23 @@ export interface EventPlaceMetadata {
 
 export type EventSourceType = "user" | "community" | "official" | "external"
 
-export interface IEventResponse extends EventPlaceMetadata {
+export type ActivityType = "plan" | "event"
+export interface Participation {
+  participantCount?: number
+  spotsLeft?: number
+  hasWhatsAppGroup?: boolean
+  availability?: "open" | "full"
+  myParticipation?: "none" | "joined" | "organizer"
+}
+export interface IEventResponse extends EventPlaceMetadata, Participation {
+  eventType?: ActivityType
+  zone?: string | null
+  nextSession?: string
+  interestCount?: number
+  isInterested?: boolean
+  scheduleType?: "continuous" | "daily" | "specific" | "unknown"
+  schedule?: { sessions: { startsAt: string; endsAt: string }[]; startDay?: string; endDay?: string } | null
+  rank?: number
   locationSource?: "geocoded" | "manual" | null
   eventId: string
   userId: string | null
@@ -328,6 +353,10 @@ export type IEventApiResponse = Omit<IEventResponse, "latitude" | "longitude" | 
 }
 
 export interface EventWriteFields {
+  imageUrl?: string | null
+  eventType?: ActivityType
+  zone?: string | null
+  whatsappGroupUrl?: string | null
   title: string
   description?: string
   venueName?: string | null
@@ -344,23 +373,26 @@ export interface PlaceCoordinates {
   longitude: number
 }
 
-export type EventLocationWrite = {
-  locationSource: "geocoded"
-  locationConfirmed: true
-  placeId: string
-  confirmedCoordinates: PlaceCoordinates
-} | (PlaceCoordinates & {
-  locationSource: "manual"
-  locationConfirmed: true
-  location: string
-  city: string
-  province: string
-  countryCode: string
-  timezone: string
-})
+export type EventLocationWrite =
+  | {
+      locationSource: "geocoded"
+      locationConfirmed: true
+      placeId: string
+      confirmedCoordinates: PlaceCoordinates
+    }
+  | (PlaceCoordinates & {
+      locationSource: "manual"
+      locationConfirmed: true
+      location: string
+      city: string
+      province: string
+      countryCode: string
+      timezone: string
+    })
 
 export type IEventCreatePayload = EventWriteFields & EventLocationWrite
-export type IEventUpdatePayload = Partial<EventWriteFields> & (EventLocationWrite | { locationSource?: never })
+export type IEventUpdatePayload = Partial<EventWriteFields> &
+  (EventLocationWrite | { locationSource?: never })
 
 export interface EventPlaceSearch {
   address: string
@@ -386,10 +418,19 @@ export interface GeocodedPlace extends EventPlace {
   precision: "approximate" | "exact"
 }
 
-export type EventsListQuery = { page?: number; limit?: number } & (
-  | (PlaceCoordinates & { radius: number })
-  | { latitude?: never; longitude?: never; radius?: never }
-)
+export type EventsListQuery = {
+  scope?: "organized" | "joined"
+  eventType?: ActivityType
+  city?: string
+  zone?: string
+  day?: string
+  from?: string
+  to?: string
+  availability?: "open" | "full"
+  category?: string
+  page?: number
+  limit?: number
+} & ((PlaceCoordinates & { radius: number }) | { latitude?: never; longitude?: never; radius?: never })
 
 export interface IEventsListResponse {
   rows: IEventResponse[]
@@ -398,12 +439,13 @@ export interface IEventsListResponse {
 
 export type SocketEvents = {
   "update-location": { latitude: number; longitude: number }
-  "send-message": { receiverId: string; content: string }
+  "send-message": { receiverId: string; content: string; signalId?: string }
   "connection-request": { receiverId: string }
   "connection-accepted": { connectionId: string }
   typing: { receiverId: string }
   "stop-typing": { receiverId: string }
-  "location-updated": { userId: string; latitude: number; longitude: number }
+  "radar:changed": void
+  "events:changed": void
   "new-message": MessageSocketEvent
   "new-connection-request": IConnectionResponse
   "connection-request-accepted": IConnectionResponse

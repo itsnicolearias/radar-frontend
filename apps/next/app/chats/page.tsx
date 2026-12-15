@@ -1,4 +1,5 @@
-"use client";
+"use client"
+import {proximityLabel} from "@radar/features/radar/proximity";
 
 import { acceptConnection } from "@radar/features/connection/accept-connection"
 import { useDirectoryProfile } from "@radar/features/connection/use-directory-profile"
@@ -195,7 +196,7 @@ export default function ChatsPage() {
                       {chat.lastMessage && <p className="text-sm text-[#C5C5C5] truncate">{chat.lastMessage.content}</p>}
                       <div className="flex items-center gap-1 mt-1">
                         <div className="w-2 h-2 bg-[#1DE3F2] rounded-full" />
-                        <span className="text-xs text-[#1DE3F2]">{formatDistance(chat.user.distance)}</span>
+                        <span className="text-xs text-[#1DE3F2]">{proximityLabel(chat.user,typeof document!=="undefined"&&document.documentElement.lang==="en")}</span>
                       </div>
                     </div>
                   </div>
@@ -260,7 +261,7 @@ export default function ChatsPage() {
                           </h3>
                           <div className="flex items-center gap-1 mt-1">
                             <div className="w-2 h-2 bg-[#1DE3F2] rounded-full" />
-                            <span className="text-xs text-[#1DE3F2]">{formatDistance(request.Sender?.distance)}</span>
+                            <span className="text-xs text-[#1DE3F2]">{proximityLabel(request.Sender,typeof document!=="undefined"&&document.documentElement.lang==="en")}</span>
                           </div>
                         </div>
                       </div>
@@ -384,7 +385,7 @@ export default function ChatsPage() {
                           <h3 className="font-semibold text-white">{connectedUser.displayName}</h3>
                           <div className="flex items-center gap-1 mt-1">
                             <div className="w-2 h-2 bg-[#1DE3F2] rounded-full" />
-                            <span className="text-xs text-[#1DE3F2]">{formatDistance(connectedUser.distance)}</span>
+                            <span className="text-xs text-[#1DE3F2]">{proximityLabel(connectedUser,typeof document!=="undefined"&&document.documentElement.lang==="en")}</span>
                           </div>
                         </div>
                       </div>
@@ -415,13 +416,7 @@ export default function ChatsPage() {
               setSelectedUser(null);
               router.push(`/chats/${selectedUser.userId}`);
             }}
-            sendConnection={async () => {
-              try {
-                await connectionService.createConnection(selectedUser.userId);
-              } catch (error) {
-                console.error("[chats] Error sending connection:", error);
-              }
-            }}
+
             isConnectionPending={() => isConnectionPending(selectedUser.userId)}
             labels={{
               near: profileT("near"),

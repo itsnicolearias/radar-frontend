@@ -1,4 +1,5 @@
-"use client";
+"use client"
+import {proximityLabel} from "@radar/features/radar/proximity";
 
 import { DialogPresence } from "@radar/ui/feedback/dialog"
 import { useEffect, useRef, useState, Suspense } from "react";
@@ -101,7 +102,7 @@ function ChatConversationPage() {
   const { peer, loading: peerLoading, error: peerError, retry: retryPeer } = usePeerContext(userId, cachedPeer)
   const name = peer?.displayName?.trim() || (peer?.username ? `@${peer.username}` : t("titleFallback"));
   const photoUrl = peer?.Profile?.photoUrl;
-  const distance = peer?.distance;
+  const distance = peer?.distanceBand;
 
   const formatDistanceLabel = (value?: number) => {
     if (!value) return distanceT("near");
@@ -171,7 +172,7 @@ function ChatConversationPage() {
             <h2 className="font-semibold text-white text-left">{name}</h2>
             {distance != null && <div className="flex items-center gap-1">
               <div className="w-2 h-2 bg-[#1DE3F2] rounded-full" />
-              <span className="text-xs text-[#1DE3F2]">{formatDistanceLabel(distance)}</span>
+              <span className="text-xs text-[#1DE3F2]">{proximityLabel(peer,typeof document!=="undefined"&&document.documentElement.lang==="en")}</span>
             </div>}
             {peerLoading && <p role="status" className="text-xs text-white/65">{t("peerContext.loading")}</p>}
           </div>
@@ -291,7 +292,6 @@ function ChatConversationPage() {
             user={profileUser}
             onClose={() => setShowProfileModal(false)}
             onMessage={() => setShowProfileModal(false)}
-            sendConnection={() => connectionService.createConnection(profileUser.userId)}
             isConnectionPending={() => isConnectionPending(profileUser.userId)}
             labels={{
               near: profileT("near"),

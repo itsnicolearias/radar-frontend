@@ -1,14 +1,26 @@
 "use client"
 
-import { View, Text, TextInput, Pressable, StyleSheet, Alert, ScrollView, TouchableOpacity } from "react-native"
+import {
+  View,
+  Text,
+  TextInput,
+  Pressable,
+  StyleSheet,
+  Alert,
+  ScrollView,
+  TouchableOpacity,
+} from "react-native"
 import { useState } from "react"
-import { useRouter } from "expo-router"
+import { destination } from "@radar/features/events/agenda"
+import { useLocalSearchParams, useRouter } from "expo-router"
 import { authService } from "@radar/api"
 import { useAuthStore } from "@radar/features"
 import { ArrowLeft, Eye, EyeOff } from "lucide-react-native"
 
 export default function RegisterScreen() {
   const router = useRouter()
+  const next = destination(useLocalSearchParams().next)
+  const en = Intl.DateTimeFormat().resolvedOptions().locale.startsWith("en")
   const setAuth = useAuthStore((state) => state.setAuth)
   const [firstName, setFirstName] = useState("")
   const [lastName, setLastName] = useState("")
@@ -22,32 +34,44 @@ export default function RegisterScreen() {
 
   const handleRegister = async () => {
     if (!firstName || !lastName || !email || !password || !confirmPassword) {
-      Alert.alert("Error", "Por favor completa todos los campos")
+      Alert.alert("Error", en ? "Please complete all fields" : "Por favor completa todos los campos")
       return
     }
 
     if (!acceptedTerms) {
-      Alert.alert("Error", "Debés aceptar los términos y condiciones para continuar")
+      Alert.alert(
+        "Error",
+        en ? "Accept the terms to continue" : "Debés aceptar los términos y condiciones para continuar",
+      )
       return
     }
 
     if (password !== confirmPassword) {
-      Alert.alert("Error", "Las contraseñas no coinciden")
+      Alert.alert("Error", en ? "Passwords do not match" : "Las contraseñas no coinciden")
       return
     }
 
     if (password.length < 8) {
-      Alert.alert("Error", "La contraseña debe tener al menos 8 caracteres")
+      Alert.alert(
+        "Error",
+        en ? "Use at least 8 characters" : "La contraseña debe tener al menos 8 caracteres",
+      )
       return
     }
 
     setLoading(true)
     try {
-      const response = await authService.register({ firstName, lastName, email, password })
-      await setAuth(response.data.user, null, response.data.token)
-      router.replace("/radar")
+      const response = await authService.register({
+        language: en ? "en" : "es",
+        firstName,
+        lastName,
+        email,
+        password,
+      })
+      await setAuth(response.data.user, response.data.user.Profile ?? null, response.data.token)
+      router.replace(next as never)
     } catch (error) {
-      Alert.alert("Error", "No se pudo crear la cuenta")
+      Alert.alert("Error", en ? "Could not create account" : "No se pudo crear la cuenta")
     } finally {
       setLoading(false)
     }
@@ -59,13 +83,15 @@ export default function RegisterScreen() {
         <ArrowLeft size={24} color="#00FFB3" />
       </TouchableOpacity>
 
-      <Text style={styles.title}>Crear cuenta</Text>
-      <Text style={styles.subtitle}>Unite a Radar y empezá a conectar</Text>
+      <Text style={styles.title}>{en ? "Create account" : "Crear cuenta"}</Text>
+      <Text style={styles.subtitle}>
+        {en ? "Join Radar and start connecting" : "Unite a Radar y empezá a conectar"}
+      </Text>
 
       <View style={styles.form}>
         <TextInput
           style={styles.input}
-          placeholder="Nombre"
+          placeholder={en ? "First name" : "Nombre"}
           placeholderTextColor="#64748B"
           value={firstName}
           onChangeText={setFirstName}
@@ -73,7 +99,7 @@ export default function RegisterScreen() {
 
         <TextInput
           style={styles.input}
-          placeholder="Apellido"
+          placeholder={en ? "Last name" : "Apellido"}
           placeholderTextColor="#64748B"
           value={lastName}
           onChangeText={setLastName}
@@ -92,7 +118,7 @@ export default function RegisterScreen() {
         <View style={styles.passwordContainer}>
           <TextInput
             style={styles.passwordInput}
-            placeholder="Contraseña"
+            placeholder={en ? "Password" : "Contraseña"}
             placeholderTextColor="#64748B"
             value={password}
             onChangeText={setPassword}
@@ -106,38 +132,50 @@ export default function RegisterScreen() {
         <View style={styles.passwordContainer}>
           <TextInput
             style={styles.passwordInput}
-            placeholder="Confirmar contraseña"
+            placeholder={en ? "Confirm password" : "Confirmar contraseña"}
             placeholderTextColor="#64748B"
             value={confirmPassword}
             onChangeText={setConfirmPassword}
             secureTextEntry={!showConfirmPassword}
           />
-          <TouchableOpacity style={styles.eyeButton} onPress={() => setShowConfirmPassword(!showConfirmPassword)}>
+          <TouchableOpacity
+            style={styles.eyeButton}
+            onPress={() => setShowConfirmPassword(!showConfirmPassword)}
+          >
             {showConfirmPassword ? <Eye size={20} color="#C5C5C5" /> : <EyeOff size={20} color="#C5C5C5" />}
           </TouchableOpacity>
         </View>
 
-        <TouchableOpacity style={styles.checkboxContainer} onPress={() => setAcceptedTerms(!acceptedTerms)}>
+        <TouchableOpacity
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: acceptedTerms }}
+          style={styles.checkboxContainer}
+          onPress={() => setAcceptedTerms(!acceptedTerms)}
+        >
           <View style={[styles.checkbox, acceptedTerms && styles.checkboxChecked]}>
             {acceptedTerms && <Text style={styles.checkmark}>✓</Text>}
           </View>
           <View style={styles.checkboxTextContainer}>
             <Text style={styles.checkboxText}>
-              Al crear una cuenta, confirmo que soy mayor de 18 años y acepto los{" "}
+              {en
+                ? "By creating an account, I confirm I’m over 18 and accept Radar’s "
+                : "Al crear una cuenta, confirmo que soy mayor de 18 años y acepto los "}
             </Text>
             <TouchableOpacity onPress={() => router.push("/terms-conditions")}>
-              <Text style={styles.link}>Términos y Condiciones</Text>
+              <Text style={styles.link}>{en ? "Terms and conditions" : "Términos y Condiciones"}</Text>
             </TouchableOpacity>
-            <Text style={styles.checkboxText}> y la </Text>
+            <Text style={styles.checkboxText}>{en ? " and " : " y la "}</Text>
             <TouchableOpacity onPress={() => router.push("/privacy-policy")}>
-              <Text style={styles.link}>Política de Privacidad</Text>
+              <Text style={styles.link}>{en ? "Privacy policy" : "Política de Privacidad"}</Text>
             </TouchableOpacity>
-            <Text style={styles.checkboxText}> de Radar.</Text>
+            <Text style={styles.checkboxText}>{en ? "." : " de Radar."}</Text>
           </View>
         </TouchableOpacity>
 
         <Pressable style={styles.button} onPress={handleRegister} disabled={loading}>
-          <Text style={styles.buttonText}>{loading ? "Cargando..." : "Registrarme"}</Text>
+          <Text style={styles.buttonText}>
+            {loading ? (en ? "Loading…" : "Cargando...") : en ? "Sign up" : "Registrarme"}
+          </Text>
         </Pressable>
       </View>
     </ScrollView>

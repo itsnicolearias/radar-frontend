@@ -20,7 +20,6 @@ interface RadarState {
   setCurrentLocation: (location: { latitude: number; longitude: number } | null) => void
   addNearbyUser: (user: IRadarUser) => void
   removeNearbyUser: (userId: string) => void
-  updateUserLocation: (userId: string, latitude: number, longitude: number) => void
   setLoading: (loading: boolean) => void
   setError: (error: string | null) => void
   reset: () => void
@@ -81,14 +80,6 @@ export const useRadarStore = create<RadarState>()(
     removeNearbyUser: (userId) =>
       set((state) => {
         state.nearbyUsers = state.nearbyUsers.filter((u) => u.userId !== userId)
-      }),
-    updateUserLocation: (userId, latitude, longitude) =>
-      set((state) => {
-        const user = state.nearbyUsers.find((u) => u.userId === userId)
-        if (user) {
-          user.lastLatitude = latitude
-          user.lastLongitude = longitude
-        }
       }),
     setLoading: (loading) =>
       set((state) => {

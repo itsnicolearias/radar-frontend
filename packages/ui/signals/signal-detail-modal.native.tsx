@@ -1,15 +1,17 @@
+import {proximityLabel} from "@radar/features/radar/proximity"
+import {PrivateReply,RequestButton} from "./private-actions"
 import { SignalCard } from "../signals/signal-card.native"
 import { SignalBadge } from "../signals/signal-pulse.native"
 import { signalStyle } from "../radar/radar-motion"
 import type { SignalViewFeedback } from "./signal-view-feedback"
 import { FeedbackDialog } from "../feedback/dialog.native"
 import type React from "react"
-import { View, Text, TouchableOpacity, StyleSheet, Image } from "react-native"
-import { X, MessageCircle, User, Heart, Clock } from "lucide-react-native"
-import { LinearGradient } from "expo-linear-gradient"
-import Animated, { useAnimatedStyle, withSpring, useSharedValue } from "react-native-reanimated"
+import { ScrollView,KeyboardAvoidingView,Platform,View, Text, TouchableOpacity, StyleSheet, Image } from "react-native"
+import { X, User } from "lucide-react-native"
+
+
 import type { IRadarSignal } from "@radar/types"
-import { useConnectionStore } from "@radar/features"
+import {useAuthStore} from "@radar/features/auth/use-auth-store"
 
 interface SignalDetailModalNativeProps {
   viewFeedback?: SignalViewFeedback
@@ -19,7 +21,6 @@ interface SignalDetailModalNativeProps {
   onRespond: (signal: IRadarSignal) => void
   onViewProfile: () => void
   isUserConnected?: boolean
-  sendConnection?: () => void
   isConnectionPending: () =>  boolean
 }
 
@@ -31,38 +32,13 @@ export const SignalDetailModalNative: React.FC<SignalDetailModalNativeProps> = (
   onRespond,
   onViewProfile,
   isUserConnected,
-  sendConnection,
   isConnectionPending,
 }) => {
-  const scale = useSharedValue(1)
-  const connected = isUserConnected || false
-  const { getLocalConnectionState, setLocalConnectionState, removeConnection } = useConnectionStore()
-  
-  const localState = getLocalConnectionState(signal.senderId)
-  const isPending = localState === "pending" || isConnectionPending()
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-  }))
-
-  const handleSendConnection = () => {
-    if (sendConnection) {
-      scale.value = withSpring(1.1, {}, () => {
-        scale.value = withSpring(1)
-      })
-      sendConnection()
-      setLocalConnectionState(signal.senderId, "pending")
-    }
-  }
-
-  const formatDistance = (distance?: number) => {
-    if (!distance) return "Cerca"
-    if (distance < 1000) return `${Math.round(distance)}m`
-    return `${(distance / 1000).toFixed(1)}km`
-  }
-
+  const connected=!!isUserConnected
+  const en=(useAuthStore(s=>s.profile?.language)??Intl.DateTimeFormat().resolvedOptions().locale).startsWith("en")
   return (
     <FeedbackDialog onClose={onClose} overlayStyle={styles.overlay} panelStyle={styles.modal}>
+          <KeyboardAvoidingView style={{width:"100%"}} behavior={Platform.OS==="ios"?"padding":undefined}><ScrollView keyboardShouldPersistTaps="handled">
           <View style={styles.userInfo}>
             <View style={[styles.avatar, !viewFeedback?.unavailable && { borderColor: signalStyle.violet }]}>
               {signal?.Sender?.Profile?.photoUrl ? (
@@ -75,7 +51,7 @@ export const SignalDetailModalNative: React.FC<SignalDetailModalNativeProps> = (
 
             <View style={styles.userDetails}>
               <Text style={styles.userName}>{signal.Sender?.displayName}</Text>
-              <Text style={styles.distance}>{formatDistance(signal.distance)}</Text>
+              <Text style={styles.distance}>{proximityLabel(signal,en)}</Text>
             </View>
 
             <TouchableOpacity onPress={onClose} style={styles.closeButton}>
@@ -88,42 +64,18 @@ export const SignalDetailModalNative: React.FC<SignalDetailModalNativeProps> = (
           </View>
 
           {!isAuthor && !viewFeedback?.unavailable && <View style={styles.actions}>
-            {connected ? (
-              <TouchableOpacity style={styles.respondButton} onPress={() => onRespond(signal)}>
-                <LinearGradient
-                  colors={["#00FFB3", "#1DE3F2"]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={styles.respondButtonGradient}
-                >
-                  <MessageCircle color="#000000" size={20} />
-                  <Text style={styles.respondButtonText}>Responder señal</Text>
-                </LinearGradient>
-              </TouchableOpacity>
-             ) : isPending ? (
-              <View style={styles.pendingButton}>
-                <Clock color="#EAB308" size={20} />
-                <Text style={styles.pendingButtonText}>Pendiente</Text>
-              </View>
-            ) : (
-              <Animated.View style={animatedStyle}>
-                <TouchableOpacity style={styles.sendRequestButton} onPress={handleSendConnection}>
-                  <Heart color="#FF005C" size={20} />
-                  <Text style={styles.sendRequestText}>Enviar solicitud</Text>
-                </TouchableOpacity>
-              </Animated.View>
-            )}
-
-            <TouchableOpacity style={styles.profileButton} onPress={onViewProfile}>
+            <PrivateReply key={signal.signalId} signal={signal} en={en} open={()=>onRespond(signal)}/>
+          {!connected&&<RequestButton id={signal.senderId} pending={isConnectionPending()} en={en}/>}
+          <TouchableOpacity style={styles.profileButton} onPress={onViewProfile}>
               <User color="#C5C5C5" size={20} />
-              <Text style={styles.profileButtonText}>Ver perfil</Text>
+              <Text style={styles.profileButtonText}>{en?"View profile":"Ver perfil"}</Text>
             </TouchableOpacity>
           </View>}
 
           <TouchableOpacity onPress={onClose}>
-            <Text style={styles.cancelText}>Cerrar</Text>
+            <Text style={styles.cancelText}>{en?"Close":"Cerrar"}</Text>
           </TouchableOpacity>
-    </FeedbackDialog>
+    </ScrollView></KeyboardAvoidingView></FeedbackDialog>
   )
 }
 
@@ -137,7 +89,7 @@ const styles = StyleSheet.create({
   },
   modal: {
     width: "100%",
-    maxWidth: 360,
+    maxWidth: 360,maxHeight:"92%",
     backgroundColor: "rgba(38, 38, 38, 0.98)",
     borderRadius: 24,
     padding: 24,

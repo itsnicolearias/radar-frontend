@@ -1,5 +1,6 @@
 "use client";
 
+import {activityNotice,privacyNotice} from "@radar/ui/legal"
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
@@ -37,6 +38,7 @@ export default function PrivacyPage() {
             </h1>
             <p className="text-[#C5C5C5]">{t("updatedAt")}</p>
           </header>
+          <p>{activityNotice(locale==="en")}</p><p>{privacyNotice(locale==="en")}</p>
 
           <section className="space-y-6 text-[#C5C5C5] leading-relaxed">
             {sections.map((section, idx) => (

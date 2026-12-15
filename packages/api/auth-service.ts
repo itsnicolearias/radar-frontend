@@ -15,11 +15,20 @@ export interface RegisterInput {
 }
 
 export const authService = {
+  async forgotPassword(email: string) {
+    await axiosRequestor.post("/auth/forgot-password", { email })
+  },
+  async resetPassword(token: string, password: string) {
+    await axiosRequestor.post("/auth/reset-password", { token, newPassword: password })
+  },
   async register(data: RegisterInput): Promise<IAuthResponse> {
     const response = await axiosRequestor.post<IAuthResponse>("/auth/register", data)
     return response.data
   },
 
+  async logout(token: string) {
+    await axiosRequestor.post("/auth/logout", {}, { headers: { Authorization: "Bearer " + token } })
+  },
   async login(data: LoginInput): Promise<IAuthResponse> {
     const response = await axiosRequestor.post<IAuthResponse>("/auth/login", data)
     return response.data
