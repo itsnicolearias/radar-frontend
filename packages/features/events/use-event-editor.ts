@@ -1,5 +1,5 @@
 import { useRef, useState } from "react"
-import { eventSchema, eventService, eventUpdateSchema, placeErrorStatus } from "@radar/api"
+import { eventSchema, eventService, eventUpdateSchema, placeErrorStatus, type EventCoverFile } from "@radar/api"
 import type { EventWriteFields, IEventResponse } from "@radar/types"
 import { useAuthStore } from "../auth/use-auth-store"
 import { canEditOwnEvent } from "./event-source"
@@ -30,6 +30,7 @@ export function useEventEditor(event: IEventResponse | undefined, onSaved: () =>
   const [errors, setErrors] = useState<Record<string, string>>({})
   const inFlight = useRef(false)
   const [saving, setSaving] = useState(false)
+  const [cover, setCover] = useState<EventCoverFile>()
   const timezone = eventTimezone(location.confirmed?.timezone ?? (location.changed ? undefined : event?.timezone))
   const originalDate = (field: "startDate" | "endDate") => {
     const original = event?.[field]
@@ -77,8 +78,15 @@ export function useEventEditor(event: IEventResponse | undefined, onSaved: () =>
     return { ...payload, ...(!event || location.changed ? location.locationPayload() : undefined) }
   }
 
+  function selectCover(file?: EventCoverFile) {
+    const invalid = file && (!["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
+      (file.size ?? 0) > 5 * 1024 * 1024)
+    setCover(invalid ? undefined : file)
+    setErrors((previous) => ({ ...previous, cover: invalid ? "invalidCover" : "" }))
+  }
+
   async function save() {
-    if (inFlight.current || location.busy) return
+    if (inFlight.current || location.busy || errors.cover) return
     if (event && !canEditOwnEvent(event, useAuthStore.getState().user?.userId)) {
       setErrors({ save: "saveFailed" })
       return
@@ -117,7 +125,7 @@ export function useEventEditor(event: IEventResponse | undefined, onSaved: () =>
       setErrors(nextErrors)
       return
     }
-    if (submission.mode === "edit" && !Object.keys(payload).length) {
+    if (submission.mode === "edit" && !Object.keys(payload).length && !cover) {
       onSaved()
       return
     }
@@ -128,8 +136,8 @@ export function useEventEditor(event: IEventResponse | undefined, onSaved: () =>
     setErrors({})
     try {
       const saved = submission.mode === "edit" && event
-        ? await eventService.updateEvent(event.eventId, submission.result.data)
-        : submission.mode === "create" ? await eventService.createEvent(submission.result.data) : undefined
+        ? await eventService.updateEvent(event.eventId, submission.result.data, cover)
+        : submission.mode === "create" ? await eventService.createEvent(submission.result.data, cover) : undefined
       if (saved && token === useAuthStore.getState().token) {
         saveOwnedEvent(saved)
         onSaved()
@@ -138,12 +146,14 @@ export function useEventEditor(event: IEventResponse | undefined, onSaved: () =>
       const status = placeErrorStatus(error)
       if ((!event || location.changed) && (status === 409 || status === 404) && location.recoverPlace(status)) return
       if (status === 429) location.registerRateLimit(error)
-      setErrors({ save: status === 429 ? "placeRateLimited" : "saveFailed" })
+      setErrors(status === 413 && cover
+        ? { cover: "invalidCover" }
+        : { save: status === 429 ? "placeRateLimited" : "saveFailed" })
     } finally {
       inFlight.current = false
       setSaving(false)
     }
   }
 
-  return { fields, change, location, timezone, errors, saving, save }
+  return { fields, change, location, timezone, errors, saving, save, cover, selectCover }
 }
