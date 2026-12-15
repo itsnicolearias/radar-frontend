@@ -375,7 +375,8 @@ export default function RadarPage() {
     : scan.range + (partial ? (en ? " loaded · more may exist" : " cargados · puede haber más") : "")
   const controls = (
     <Stack>
-      <Stack row>
+      {/* Filtro por tipo desactivado. El radar muestra todas las categorías. */}
+      {/* <Stack row>
         {scan.options.map((o) => (
           <Action
             key={o.key}
@@ -384,7 +385,7 @@ export default function RadarPage() {
             onPress={() => scan.select(o.key)}
           />
         ))}
-      </Stack>
+      </Stack> */}
       {scan.items && (
         <Stack panel>
           {scan.items.map((m) => (
@@ -449,8 +450,8 @@ export default function RadarPage() {
 
       {!isVisible && <InvisibleBadge label={t("invisibleBadge")} />}
 
-      <div className="min-h-0 overflow-y-auto flex-1">
-        <div className="mx-auto max-w-xl p-3">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <div className="mx-auto w-full max-w-xl shrink-0 p-3">
           {!isVisible && <VisibilityNotice en={en} />}
           {isVisible && !currentLocation && (
             <LocationPrompt en={en} agenda={() => router.push("/" + locale + "/events")} />
@@ -543,7 +544,7 @@ export default function RadarPage() {
           </motion.div>
         </div>
         {currentLocation && isVisible && (
-          <div className="flex items-center gap-3 justify-around p-3 mx-auto max-w-md">
+          <div className="mx-auto flex w-full max-w-md shrink-0 items-center justify-around gap-3 p-3">
             <button
               aria-label={t("sendSignal.title")}
               onClick={() => setIsSendSignalModalOpen(true)}

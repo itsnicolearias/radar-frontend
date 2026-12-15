@@ -50,14 +50,16 @@ function Activity({
   const [notice, say] = useState("")
   const full = e.availability === "full"
   const type = plan ? "Plan" : en ? "Event" : "Evento"
+  const planCard = plan && !detail
+  const accent = planCard ? "plan" : "event"
   return (
     <Stack panel>
       {imageUrl ? (
         <EventMedia title={e.title} url={imageUrl} />
       ) : (
-        <Cover plan={plan} category={category || type} />
+        <Cover plan={planCard} category={category || type} />
       )}
-      <Copy kind={plan ? "plan" : "event"}>
+      <Copy kind={accent}>
         {[type, badge, imageUrl && category, !e.isPublic && (en ? "Private" : "Privado")]
           .filter(Boolean)
           .join(" · ")}
@@ -75,7 +77,7 @@ function Activity({
         </Copy>
       )}
       {plan && (
-        <Copy kind="plan">
+        <Copy kind={accent}>
           {e.participantCount} {en ? "of" : "de"} {e.maxAttendees} ·{" "}
           {full
             ? en

@@ -258,6 +258,14 @@ try {
   await click("Activar ubicación")
   await visible("1–10 / 27")
   await page.waitForTimeout(950)
+  const markerStyle = (button) => ({
+    background: getComputedStyle(button).backgroundColor,
+    icon: button.querySelector("svg")?.innerHTML,
+    size: [button.offsetWidth, button.offsetHeight],
+  })
+  const planMarker = await btn("Plan · Mates en la Costanera").evaluate(markerStyle)
+  assert.ok(planMarker.icon)
+  assert.deepEqual(planMarker, await btn("Feria municipal de prueba").evaluate(markerStyle))
   await shot("radar")
   await click("Explorar más")
   await visible("11–20 / 27")
@@ -265,11 +273,9 @@ try {
   await visible("21–27 / 27")
   await click("Explorar más")
   await visible("1–10 / 27")
-  await click("Planes")
-  await visible("1–1 / 1")
-  await click("Señales")
-  await visible("1–1 / 1")
-  await click("Luna")
+  for (const name of ["Todos", "Personas", "Señales", "Eventos", "Planes"])
+    assert.equal(await btn(name).and(page.locator("button[aria-pressed]")).count(), 0)
+  await click("Abrir señal")
   await visible("Respuesta privada")
   await page.route("**/api/connections", (r) => r.fulfill({ status: 503, json: {} }), { times: 1 })
   await click("Enviar solicitud")
@@ -334,14 +340,14 @@ try {
   console.log("existing login and invalid redirect OK")
   await page.evaluate(() => (window.allowGPS = true))
   await click("Activar ubicación")
-  await click("Personas")
+  await btn("Explorar más").waitFor()
   const revoked = page.waitForResponse(
     (r) => r.url().endsWith("/users/location") && r.request().method() === "DELETE",
   )
   await page.context().clearPermissions()
   await revoked
   await page.getByText(/Habilitá la ubicación|Permiso denegado/).first().waitFor()
-  assert.equal(await btn("Personas").count(), 0)
+  assert.equal(await btn("Explorar más").count(), 0)
   console.log("browser permission revocation OK")
   assert.deepEqual(errors, [])
 } catch (err) {

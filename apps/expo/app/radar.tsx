@@ -367,7 +367,8 @@ function RadarScreen() {
     : scan.range + (partial ? (en ? " loaded · more may exist" : " cargados · puede haber más") : "")
   const controls = (
     <Stack>
-      <Stack row>
+      {/* Filtro por tipo desactivado. El radar muestra todas las categorías. */}
+      {/* <Stack row>
         {scan.options.map((o) => (
           <Action
             key={o.key}
@@ -376,7 +377,7 @@ function RadarScreen() {
             onPress={() => scan.select(o.key)}
           />
         ))}
-      </Stack>
+      </Stack> */}
       {scan.items && (
         <Stack panel>
           {scan.items.map((m) => (
