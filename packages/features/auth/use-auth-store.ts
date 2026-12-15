@@ -90,7 +90,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     if (!token) return
     const { profileService } = await import("@radar/api")
     const profile = await profileService.getMyProfile()
-    if (get().token === token) set({ profile })
+    set((state) => {
+      if (state.token !== token) return state
+      const user = { ...state.user, ...profile.User }
+      return { user, profile, isVisible: visible(user) }
+    })
   },
   isVisible: true,
   visibilityUpdating: false,

@@ -3,6 +3,7 @@ export type ActionProps = {
   label: string
   onPress: () => void
   selected?: boolean
+  expanded?: boolean
   primary?: boolean
   disabled?: boolean
   danger?: boolean

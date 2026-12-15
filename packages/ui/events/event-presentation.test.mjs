@@ -61,6 +61,20 @@ test("source and ticket URLs require absolute HTTPS with no credentials", () => 
   assert.equal(result.imageUrl, "https://example.com/cartel.png")
 })
 
+test("shows existing approved covers from legacy APIs and respects an explicit rejection", () => {
+  const value = {
+    sourceType: "official", publicationStatus: "published", lastVerifiedAt: "2026-12-14T15:30:00Z",
+    imageUrl: "https://agenda.santafeciudad.gov.ar/uploads/cover.webp",
+  }
+  assert.equal(eventPresentation(value).imageUrl, value.imageUrl)
+  assert.equal(eventPresentation({ ...value, sourceType: "external" }).imageUrl, value.imageUrl)
+  assert.equal(eventPresentation({ ...value, lastVerifiedAt: null }).imageUrl, undefined)
+  assert.equal(eventPresentation({ ...value, publicationStatus: "draft" }).imageUrl, undefined)
+  assert.equal(eventPresentation({ ...value, sourceType: "user" }).imageUrl, undefined)
+  assert.equal(eventPresentation({ ...value, imageAuthorized: false }).imageUrl, undefined)
+  assert.equal(eventPresentation({ ...value, imageUrl: null }).imageUrl, undefined)
+})
+
 test("events returned by the API with sourceType user are editable by their owner", () => {
   const event = { userId: "owner", sourceType: "user" }
   assert.equal(canEditOwnEvent(event, "owner"), true)

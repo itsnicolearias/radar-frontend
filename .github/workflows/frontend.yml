@@ -2,7 +2,7 @@ name: Frontend
 
 on:
   pull_request:
-    branches: [production]
+    branches: [production, phase-2]
     paths:
       - "apps/**"
       - "packages/**"

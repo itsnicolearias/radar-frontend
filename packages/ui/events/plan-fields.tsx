@@ -6,13 +6,17 @@ type Props = {
   plan: boolean
   group?: boolean
 }
-export function PlanFields({ editor: { fields: f, change, errors }, labels: l, plan, group }: Props) {
+export function PlanFields({ editor: { fields: f, change, errors, cover }, labels: l, plan, group }: Props) {
   return (
     <Stack>
       <Field label={l.zone} value={f.zone} change={(text) => change("zone", text)} />
       {errors.zone && <Copy kind="notice">{l.invalidZone}</Copy>}
-      <Field label={l.image} value={f.imageUrl} change={(text) => change("imageUrl", text)} />
-      {errors.imageUrl && <Copy kind="notice">{l.invalidImage}</Copy>}
+      {!cover && (
+        <>
+          <Field label={l.image} value={f.imageUrl} change={(text) => change("imageUrl", text)} />
+          {errors.imageUrl && <Copy kind="notice">{l.invalidImage}</Copy>}
+        </>
+      )}
       <Copy kind="muted">{l.publicPlace}</Copy>
       {plan && (
         <>

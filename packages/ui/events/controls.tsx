@@ -2,13 +2,14 @@
 import { useLayoutEffect, useRef } from "react"
 import { Users, CalendarDays } from "lucide-react"
 import type { ActionProps, FieldProps, StackProps, CopyProps, FrameProps } from "./controls.types"
-export function Action({ label, onPress, selected, primary, danger, disabled }: ActionProps) {
+export function Action({ label, onPress, selected, expanded, primary, danger, disabled }: ActionProps) {
   return (
     <button
       type="button"
       onClick={onPress}
       disabled={disabled}
       aria-pressed={selected}
+      aria-expanded={expanded}
       className={
         "rounded-full min-h-10 px-4 py-2 font-semibold text-sm disabled:opacity-60 border transition hover:brightness-125 " +
         (primary || selected

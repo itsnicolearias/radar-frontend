@@ -203,3 +203,52 @@ test("cardinal directions and collisions preserve radius, controls and clusters"
     for (const { position: q } of groups.slice(i + 1)) assert.ok(Math.hypot(p.x - q.x, p.y - q.y) >= 60)
   }
 })
+
+test("refreshProfile synchronizes onboarding and ignores a previous session's late reply", async (t) => {
+  const { useAuthStore } = await import("../packages/features/auth/use-auth-store.ts")
+  const { profileService } = await import("@radar/api")
+  const original = useAuthStore.getState()
+  t.after(() => useAuthStore.setState(original, true))
+  const initial = { userId: "first", displayName: null, onboardingCompletedAt: null, isVerified: true }
+  useAuthStore.setState({ token: "session-a", user: initial })
+  const updated = {
+    User: { userId: "first", displayName: "Sol", onboardingCompletedAt: "2026-01-01T12:00:00Z", invisibleMode: true },
+  }
+  const getProfile = t.mock.method(profileService, "getMyProfile", async () => updated)
+  await useAuthStore.getState().refreshProfile()
+  const state = useAuthStore.getState()
+  assert.deepEqual(state.user, { ...initial, ...updated.User })
+  assert.equal(state.profile, updated)
+  assert.equal(state.isVisible, false)
+
+  const pending = Promise.withResolvers()
+  const started = Promise.withResolvers()
+  getProfile.mock.mockImplementation(() => {
+    started.resolve()
+    return pending.promise
+  })
+  const refresh = state.refreshProfile()
+  await started.promise
+  useAuthStore.setState({ token: "session-b", user: { userId: "second" }, profile: null, isVisible: true })
+  const second = useAuthStore.getState()
+  pending.resolve(updated)
+  await refresh
+  assert.equal(useAuthStore.getState(), second)
+})
+
+test("cover uploads preserve plan fields and support a cover-only update", async (t) => {
+  const { eventService } = await import("../packages/api/services/event-service.ts")
+  const { axiosRequestor } = await import("../lib/api/axios-client.ts")
+  const create = t.mock.method(axiosRequestor, "postForm", async () => ({ data: plan }))
+  const update = t.mock.method(axiosRequestor, "putForm", async () => ({ data: plan }))
+  const cover = new File(["fixture"], "cover.jpg", { type: "image/jpeg" })
+  const fields = { eventType: "plan", maxAttendees: 3, title: "Mates" }
+  await eventService.createEvent(fields, cover)
+  await eventService.updateEvent(plan.eventId, {}, cover)
+  for (const [request, path, payload] of [[create, "/events", fields], [update, "/events/" + plan.eventId, {}]]) {
+    const [url, form] = request.mock.calls[0].arguments
+    assert.equal(url, path)
+    assert.deepEqual(JSON.parse(form.get("event")), payload)
+    assert.equal(form.get("image").name, cover.name)
+  }
+})

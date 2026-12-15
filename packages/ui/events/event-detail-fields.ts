@@ -11,7 +11,19 @@ export const eventDetailLabels = {
   missing: "Sin informar",
   inProgress: "En curso",
   close: "Cerrar",
+  readMore: "Leer más",
+  readLess: "Leer menos",
   dateLocale: "es-AR",
+}
+
+export function eventDescriptionPreview(description: string) {
+  const compact = description.replace(/\s+/g, " ")
+  const prefix = compact.match(/^.{300}/u)?.[0]
+  if (!prefix || prefix.length === compact.length) return undefined
+
+  const endsAtWordBoundary = prefix.endsWith(" ") || compact[prefix.length] === " "
+  const excerpt = endsAtWordBoundary ? prefix.trimEnd() : prefix.replace(/ \S*$/, "")
+  return `${excerpt}…`
 }
 
 export function formatEventDate(value: string | null, locale: string, timezone?: string | null) {

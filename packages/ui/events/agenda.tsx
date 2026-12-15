@@ -20,7 +20,7 @@ import {
 } from "./controls"
 import { EventMedia, EventMetadata } from "./event-metadata"
 import { eventPresentation, safeEventUrl } from "./event-presentation"
-import { formatEventDistance } from "./event-detail-fields"
+import { eventDescriptionPreview, formatEventDistance } from "./event-detail-fields"
 import { activityNotice } from "../legal"
 
 type Props = {
@@ -48,6 +48,8 @@ function Activity({
     eventCategoryOptions(locale).find((c) => matchesEventCategory(e.category, c.value))?.label ?? e.category
   const data = publicShare(e, locale)
   const [notice, say] = useState("")
+  const [expanded, setExpanded] = useState(false)
+  const excerpt = detail && e.description ? eventDescriptionPreview(e.description) : undefined
   const full = e.availability === "full"
   const type = plan ? "Plan" : en ? "Event" : "Evento"
   const planCard = plan && !detail
@@ -72,9 +74,20 @@ function Activity({
           .join(" · ")}
       </Copy>
       {e.description && (
-        <Copy>
-          {!detail && e.description.length > 140 ? e.description.slice(0, 140) + "…" : e.description}
-        </Copy>
+        <>
+          <Copy>
+            {!detail && e.description.length > 140
+              ? e.description.slice(0, 140) + "…"
+              : excerpt && !expanded ? excerpt : e.description}
+          </Copy>
+          {excerpt && (
+            <Action
+              expanded={expanded}
+              label={expanded ? (en ? "Read less" : "Leer menos") : (en ? "Read more" : "Leer más")}
+              onPress={() => setExpanded((open) => !open)}
+            />
+          )}
+        </>
       )}
       {plan && (
         <Copy kind={accent}>

@@ -16,12 +16,12 @@ import DateTimePicker from "@react-native-community/datetimepicker"
 import { Users, CalendarDays } from "lucide-react-native"
 import { formatEventDate } from "@radar/features/events/event-dates"
 import type { ActionProps, FieldProps, StackProps, CopyProps, FrameProps } from "./controls.types"
-export function Action({ label, onPress, selected, primary, danger, disabled }: ActionProps) {
+export function Action({ label, onPress, selected, expanded, primary, danger, disabled }: ActionProps) {
   const filled = primary || selected
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ selected, disabled }}
+      accessibilityState={{ selected, expanded, disabled }}
       onPress={onPress}
       disabled={disabled}
       style={({ pressed }) => ({

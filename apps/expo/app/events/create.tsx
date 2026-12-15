@@ -1,13 +1,5 @@
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  TextInput,
-  View,
-} from "react-native"
+import * as ImagePicker from "expo-image-picker"
+import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import { PlanFields, Preview } from "@radar/ui/events/plan-fields"
 import {
@@ -36,7 +28,7 @@ function EventForm({
   onSaved: () => void
 }) {
   const editor = useEventEditor(event, onSaved, plan)
-  const { fields, change, location, timezone, errors, saving, save } = editor
+  const { fields, change, location, timezone, errors, saving, save, cover, selectCover } = editor
   const message = (field: string) => labels[errors[field] as keyof EventEditorMessages]
   const fieldError = (field: string) =>
     message(field) && (
@@ -45,8 +37,34 @@ function EventForm({
       </Text>
     )
 
+  const coverUri = cover && "uri" in cover ? cover.uri : event?.imageUrl
+  async function pickCover() {
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.85 })
+      if (result.canceled) return
+      const asset = result.assets[0]
+      if (!asset) return
+      selectCover(asset.file ?? {
+        uri: asset.uri, name: asset.fileName ?? "cover.jpg", type: asset.mimeType ?? "image/jpeg", size: asset.fileSize,
+      })
+    } catch {
+      Alert.alert(labels.coverPickerFailed)
+    }
+  }
+
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+      <View style={styles.field}>
+        <Text style={styles.label}>{labels.cover}</Text>
+        {coverUri && <Image source={{ uri: coverUri }} style={styles.cover} />}
+        <Pressable accessibilityRole="button" disabled={saving} style={styles.selectCover} onPress={() => void pickCover()}>
+          <Text style={styles.label}>{labels.selectCover}</Text>
+        </Pressable>
+        {(cover || errors.cover) && <Pressable accessibilityRole="button" disabled={saving} onPress={() => selectCover()}>
+          <Text style={styles.label}>{labels.discardCover}</Text>
+        </Pressable>}
+        {fieldError("cover")}
+      </View>
       {(["title", "description", "category"] as const).map((field) => (
         <View key={field} style={styles.field}>
           <Text style={styles.label}>{labels[field]}</Text>
@@ -227,6 +245,8 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   selectedCategory: { borderColor: "#00FFB3", backgroundColor: "#215268" },
+  selectCover: { alignSelf: "flex-start", paddingHorizontal: 16, paddingVertical: 10, borderRadius: 16, borderWidth: 1, borderColor: "#00FFB3" },
+  cover: { width: "100%", aspectRatio: 16 / 9, borderRadius: 12 },
   textArea: { minHeight: 100, textAlignVertical: "top" },
   caption: { color: "#CDD6DD", fontSize: 13 },
   error: { color: "#FF90BB", fontSize: 14 },
