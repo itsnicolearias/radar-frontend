@@ -50,7 +50,7 @@ export function GoogleAuth({ children, disabled }: { children: ReactNode; disabl
               <>
                 <Text style={styles.text}>{labels.link}</Text>
                 <Text style={styles.text}>{link.email}</Text>
-                <TextInput style={styles.input} value={auth.password} onChangeText={auth.setPassword} secureTextEntry
+                <TextInput style={styles.input} value={auth.password} onChangeText={auth.setPassword} maxLength={1024} secureTextEntry
                   autoComplete="current-password" accessibilityLabel={labels.password} placeholder={labels.password} placeholderTextColor="#C5C5C5" />
               </>
             )}
@@ -58,7 +58,7 @@ export function GoogleAuth({ children, disabled }: { children: ReactNode; disabl
               <>
                 <Text style={styles.text}>{labels.register}</Text>
                 {registration.missingFields.map((field) => (
-                  <TextInput key={field} style={styles.input} accessibilityLabel={labels[field]}
+                  <TextInput key={field} maxLength={100} style={styles.input} accessibilityLabel={labels[field]}
                     placeholder={labels[field]} placeholderTextColor="#C5C5C5" value={auth.names[field]}
                     onChangeText={(value) => auth.setNames({ ...auth.names, [field]: value })} />
                 ))}

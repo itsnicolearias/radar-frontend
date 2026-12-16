@@ -141,7 +141,7 @@ export function GoogleAuth({ children, disabled }: { children: ReactNode; disabl
                 <p className="break-all text-sm text-[#C5C5C5]">{link.email}</p>
                 <label className="block space-y-2">
                   <span>{labels.password}</span>
-                  <Input className="h-12" type="password" autoComplete="current-password" required autoFocus
+                  <Input className="h-12" type="password" maxLength={1024} autoComplete="current-password" required autoFocus
                     value={auth.password} onChange={(event) => auth.setPassword(event.target.value)} />
                 </label>
               </>
@@ -152,7 +152,7 @@ export function GoogleAuth({ children, disabled }: { children: ReactNode; disabl
                 {registration.missingFields.map((field) => (
                   <label key={field} className="block space-y-2">
                     <span>{labels[field]}</span>
-                    <Input className="h-12" required minLength={2} autoComplete={field === "firstName" ? "given-name" : "family-name"}
+                    <Input className="h-12" required maxLength={100} autoComplete={field === "firstName" ? "given-name" : "family-name"}
                       value={auth.names[field]} onChange={(e) => auth.setNames({ ...auth.names, [field]: e.target.value })} />
                   </label>
                 ))}

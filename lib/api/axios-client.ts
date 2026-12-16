@@ -61,7 +61,7 @@ const authRequests = new Set(["/auth/google", "/auth/google/link", "/auth/login"
 // Request interceptor - supports async token retrieval
 axiosRequestor.interceptors.request.use(
   async (config) => {
-    if (authRequests.has(config.url ?? "")) return config
+    if (config.headers.Authorization || authRequests.has(config.url ?? "")) return config
     try {
       const token = await getToken()
       if (token && config.headers) {
@@ -83,6 +83,9 @@ axiosRequestor.interceptors.response.use(
   async (error) => {
     if (error?.response?.status === 401 && !authRequests.has(error.config?.url)) {
       try {
+        // A profile lookup can use a new JWT before it becomes the stored session.
+        const token = await getToken()
+        if (error.config?.headers?.Authorization !== `Bearer ${token}`) return Promise.reject(error)
         await removeToken()
       } catch (e) {
         // ignore

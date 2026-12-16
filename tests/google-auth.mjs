@@ -13,7 +13,7 @@ const sdk = `
       button.style.cssText = "height:40px;color:black;background:white;border-radius:24px;width:" + options.width + "px"
       button.onclick = () => {
         options.click_listener()
-        if (!window.holdPopup) window.options.callback({ credential: "google-test-credential" })
+        if (!window.holdPopup) window.options.callback({ credential: window.testCredential })
       }
       container.append(button)
     },
@@ -28,11 +28,14 @@ try {
     const errors = []
     page.on("pageerror", (error) => errors.push(error.message))
     let scenario = "new"
-    let mismatch = false
+    const claims = { email: "test@example.org", given_name: "Ángela" }
+    const idToken = "test." + Buffer.from(JSON.stringify(claims)).toString("base64url") + ".signature"
+    await page.addInitScript((credential) => { window.testCredential = credential }, idToken)
     const requests = []
     const sockets = []
-    const user = { userId: "1", email: "test@example.org", isVerified: true, displayName: null, isVisible: false }
+    const user = { userId: "1", email: "test@example.org", isVerified: true, displayName: null }
     const success = (token) => ({ success: true, data: { user, token } })
+    const failure = (status, code) => ({ status, json: { success: false, code, message: "Error" } })
     await context.routeWebSocket("**/socket.io/*", (socket) => {
       socket.send('0{"sid":"auth-test","upgrades":[],"pingInterval":25000,"pingTimeout":20000,"maxPayload":1000000}')
       socket.onMessage((frame) => {
@@ -50,23 +53,25 @@ try {
       const data = request.postDataJSON()
       requests.push({ path, data, authorization: request.headers().authorization })
       if (path === "/auth/google") {
-        if (scenario === "error") return route.fulfill({ status: 500, json: { message: "internal" } })
+        if (typeof scenario === "number") return route.fulfill(failure(scenario))
         if (scenario === "new" && !data.acceptedTerms) {
-          return route.fulfill({ status: 428, json: { code: "GOOGLE_REGISTRATION_REQUIRED", missingFields: ["lastName"] } })
+          return route.fulfill(failure(422, "TERMS_REQUIRED"))
         }
-        if (scenario === "link") {
-          return route.fulfill({ status: 409, json: { code: "GOOGLE_LINK_REQUIRED", email: user.email } })
-        }
-        return route.fulfill({ json: success("radar-" + scenario) })
+        if (scenario === "incomplete") return route.fulfill(failure(422, "REGISTRATION_INCOMPLETE"))
+        if (scenario === "conflict") return route.fulfill(failure(409, "GOOGLE_IDENTITY_CONFLICT"))
+        if (scenario === "link") return route.fulfill(failure(409, "GOOGLE_LINK_REQUIRED"))
+        const json = success("radar-" + scenario)
+        json.data.isNewUser = scenario === "new"
+        return route.fulfill({ status: json.data.isNewUser ? 201 : 200, json })
       }
-      if (path === "/auth/login" && data.password === "incorrect") return route.fulfill({ status: 401, json: {} })
+      if (path === "/auth/login" && data.password === "incorrect") return route.fulfill({ status: 400, json: {} })
       if (path === "/auth/login" || path === "/auth/register") return route.fulfill({ json: success("radar-password") })
       if (path === "/auth/google/link") {
-        const linked = success("radar-linked")
-        if (mismatch) linked.data.user = { ...user, userId: "unexpected" }
-        return route.fulfill({ json: linked })
+        if (scenario === "unverified") return route.fulfill(failure(403, "EMAIL_VERIFICATION_REQUIRED"))
+        return route.fulfill({ json: { success: true, data: { linked: scenario !== "refused" } } })
       }
-      return route.fulfill({ json: path === "/profile" ? { data: { User: user } } : { data: [], count: 0 } })
+      const User = { ...user, userId: scenario === "mismatch" ? "unexpected" : user.userId, isVisible: false }
+      return route.fulfill({ json: path === "/profile" ? { success: true, data: { User } } : { data: [], count: 0 } })
     })
 
     const stored = () => page.evaluate(() => localStorage.getItem("radar_token"))
@@ -94,22 +99,32 @@ try {
     assert.equal(await stored(), null)
     const create = page.getByRole("button", { name: "Crear cuenta" })
     await expect(create).toBeDisabled()
-    await page.getByRole("textbox", { name: "Apellido" }).fill("Test")
+    await expect(page.getByRole("textbox", { name: "Nombre" })).toHaveCount(0)
+    await page.getByRole("textbox", { name: "Apellido" }).fill("Q")
     await expect(create).toBeDisabled()
     await page.getByRole("checkbox").check()
+    scenario = "incomplete"
+    await create.click()
+    await expect(page.getByText(/Completá los datos/)).toBeVisible()
+    assert.equal(await stored(), null)
+    scenario = "new"
     await create.click()
     await page.waitForURL("**/es/radar")
     assert.deepEqual(requests.filter(({ path }) => path === "/auth/google").map(({ data }) => data), [
-      { idToken: "google-test-credential", language: "es", acceptedTerms: false },
-      { idToken: "google-test-credential", language: "es", acceptedTerms: true, lastName: "Test" },
+      { idToken, language: "es", acceptedTerms: false },
+      { idToken, language: "es", acceptedTerms: true, lastName: "Q" },
+      { idToken, language: "es", acceptedTerms: true, lastName: "Q" },
     ])
     assert.equal(await stored(), "radar-new")
     await expect(page.getByText("Elige tu apodo")).toBeVisible()
     await expect(page.getByText(/Confirma tu email|Correo pendiente/)).toHaveCount(0)
     await expect.poll(() => sockets).toContain("radar-new")
     await page.getByText("Continuar al radar").click()
+    await expect(page.getByText("Modo invisible activado")).toBeVisible()
+    const profiles = () => requests.filter((r) => r.path === "/profile" && r.authorization === "Bearer radar-new").length
+    assert.equal(profiles(), 1)
     await page.reload()
-    await expect.poll(() => requests.some((r) => r.path === "/profile" && r.authorization === "Bearer radar-new")).toBe(true)
+    await expect.poll(profiles).toBe(2)
     await expect(page.getByText("Modo invisible activado")).toBeVisible()
     await expect(page.getByText("Elige tu apodo")).toHaveCount(0)
     await page.goto(app + "/es/profile")
@@ -127,26 +142,44 @@ try {
     await expect(page.getByText(/couldn’t verify/)).toBeVisible()
     assert.equal(await stored(), null)
     assert.equal(requests.filter((r) => r.path === "/auth/google/link").length, 0)
-    mismatch = true
+    scenario = "unverified"
+    await password.fill("test-password")
+    await link.click()
+    await expect(page.getByText(/Verify your Radar email/)).toBeVisible()
+    assert.equal(await stored(), null)
+    scenario = "refused"
     await password.fill("test-password")
     await link.click()
     await expect(page.getByText(/couldn’t complete sign-in/)).toBeVisible()
     assert.equal(await stored(), null)
-    mismatch = false
+    scenario = "link"
     await google.click()
     await password.fill("test-password")
     await link.click()
     await page.waitForURL("**/en/radar")
-    assert.equal(await stored(), "radar-linked")
+    assert.equal(await stored(), "radar-password")
     assert.deepEqual(requests.find((r) => r.path === "/auth/google/link"), {
-      path: "/auth/google/link", data: { idToken: "google-test-credential" }, authorization: "Bearer radar-password",
+      path: "/auth/google/link", data: { idToken, password: "test-password" }, authorization: "Bearer radar-password",
     })
 
     await page.evaluate(() => localStorage.clear())
-    scenario = "error"
     await visit("/es/login")
+    for (const [status, message] of [
+      [401, /El acceso expiró/], [429, /demasiados intentos/],
+      [503, /Google no está disponible/], [500, /No pudimos completar/],
+    ]) {
+      scenario = status
+      await google.click()
+      await expect(page.getByText(message)).toBeVisible()
+      assert.equal(await stored(), null)
+    }
+    scenario = "conflict"
+    await google.click()
+    await expect(page.getByText(/otro vínculo/)).toBeVisible()
+    scenario = "mismatch"
     await google.click()
     await expect(page.getByText(/No pudimos completar/)).toBeVisible()
+    assert.equal(await stored(), null)
     scenario = "returning"
     user.userId = "2"
     await google.click()
@@ -154,7 +187,7 @@ try {
     await expect(page.getByText(/Elige tu apodo|Correo pendiente/)).toHaveCount(0)
     assert.equal(await stored(), "radar-returning")
     await expect.poll(() => sockets).toContain("radar-returning")
-    assert.ok(!await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]).includes("google-test-credential")))
+    assert.ok(!await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]).includes(window.testCredential)))
 
     await page.evaluate(() => localStorage.clear())
     scenario = "blocked"

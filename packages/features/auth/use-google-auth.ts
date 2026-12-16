@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { IAuthResponse } from "@radar/types"
 import { isAxiosError } from "axios"
-import { authService, registerSchema, type GoogleChallenge } from "@radar/api"
+import { authService, googleName, profileService, type GoogleChallenge } from "@radar/api"
 import { useAuthStore } from "./use-auth-store"
 import { googleMessages } from "./google-messages"
 
@@ -43,11 +43,11 @@ export function useGoogleAuth(locale: string, onSuccess: () => void) {
     return () => clearTimeout(timeout)
   }, [challenge, labels, reset])
 
-  const registration = challenge?.code === "GOOGLE_REGISTRATION_REQUIRED" ? challenge : null
+  const registration = challenge && "missingFields" in challenge ? challenge : null
   const link = challenge?.code === "GOOGLE_LINK_REQUIRED" ? challenge : null
   const ready = registration
-    ? accepted && registration.missingFields.every((field) => registerSchema.shape[field].safeParse(names[field].trim()).success)
-    : !!link && password.length > 0
+    ? accepted && registration.missingFields.every((field) => googleName.safeParse(names[field].trim()).success)
+    : !!link && password.length > 0 && password.length <= 1024
 
   async function submit(getCredential?: () => Promise<string | null>) {
     if (!active.current || locked.current || (!getCredential && !ready)) return
@@ -71,9 +71,8 @@ export function useGoogleAuth(locale: string, onSuccess: () => void) {
         if (!login.success || !login.data.token || login.data.user.email.toLowerCase() !== link.email.toLowerCase()) {
           return reset(labels.failed)
         }
-        const linked = await authService.linkGoogle(idToken, login.data.token)
-        if (linked.data.user.userId !== login.data.user.userId) return reset(labels.failed)
-        await finish(linked, false)
+        await authService.linkGoogle(idToken, password, login.data.token)
+        await finish(login, false)
       } else {
         const fields = registration?.missingFields.map((field) => [field, names[field].trim()]) ?? []
         const result = await authService.googleLogin({
@@ -81,14 +80,26 @@ export function useGoogleAuth(locale: string, onSuccess: () => void) {
         })
         if (!active.current) return
         if ("code" in result) {
+          if (result.code === "TERMS_REQUIRED") setAccepted(false)
+          if (result.code === "REGISTRATION_INCOMPLETE") setMessage(labels.incomplete)
           setChallenge(result)
           return
         }
-        await finish(result, !!registration)
+        await finish(result, result.data.isNewUser)
       }
     } catch (error) {
       if (!active.current) return
-      const status = isAxiosError(error) ? error.response?.status : undefined
+      const response = isAxiosError(error) ? error.response : undefined
+      const status = response?.status
+      const code = response?.data?.code
+      if (status === 403 && code === "EMAIL_VERIFICATION_REQUIRED") {
+        setPassword("")
+        setMessage(labels.verifyEmail)
+        return
+      }
+      if (status === 409 && code === "GOOGLE_IDENTITY_CONFLICT") return reset(labels.conflict)
+      if (status === 429) return reset(labels.rateLimited)
+      if (status === 503) return reset(labels.unavailable)
       if (choosingAccount) return reset(labels.unavailable)
       if (checkingPassword && (status === 400 || status === 401)) {
         setPassword("")
@@ -106,12 +117,18 @@ export function useGoogleAuth(locale: string, onSuccess: () => void) {
     if (!active.current) return
     const { user, token } = result.data
     if (!result.success || typeof token !== "string" || !token.trim() || token === credential.current ||
-        !user?.userId || typeof user.isVerified !== "boolean" ||
-        (typeof user.isVisible !== "boolean" && typeof user.invisibleMode !== "boolean")) {
+        !user?.userId || typeof newUser !== "boolean" || typeof user.isVerified !== "boolean") {
       return reset(labels.failed)
     }
+    // Login omits effective visibility. Fetch the profile before publishing a
+    // session so private accounts never appear visible, even for one render.
     reset("")
-    await useAuthStore.getState().setAuth(user, user.Profile ?? null, token, newUser && user.isVerified)
+    const profile = await profileService.getMyProfile(token)
+    if (!active.current) return
+    const current = profile.User
+    if (current?.userId !== user.userId || typeof current.isVisible !== "boolean" ||
+        typeof current.isVerified !== "boolean") return reset(labels.failed)
+    await useAuthStore.getState().setAuth({ ...user, ...current }, profile, token, newUser && current.isVerified)
     if (active.current) onSuccess()
   }
 
