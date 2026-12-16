@@ -1,0 +1,53 @@
+const es = {
+  button: "Continuar con Google",
+  or: "o",
+  loading: "Conectando con Google…",
+  popup: "Elegí tu cuenta en la ventana de Google. Si no se abrió, permití las ventanas emergentes y volvé a intentar.",
+  cancel: "Cancelar",
+  cancelled: "Se canceló el acceso con Google.",
+  unavailable: "Google no está disponible. Intentá de nuevo o usá tu correo.",
+  failed: "No pudimos completar el acceso. Volvé a intentarlo.",
+  denied: "No pudimos verificar tu contraseña de Radar. Volvé a intentarlo.",
+  expired: "El acceso expiró. Volvé a elegir tu cuenta de Google.",
+  link: "Ya tenés una cuenta en Radar con este correo. Iniciá sesión con tu contraseña para vincularla con Google.",
+  password: "Contraseña de Radar",
+  confirmLink: "Iniciar sesión y vincular",
+  register: "Terminá de crear tu cuenta de Radar",
+  firstName: "Nombre",
+  lastName: "Apellido",
+  accept: "Confirmo que soy mayor de 18 años y acepto los",
+  terms: "Términos y Condiciones",
+  and: "y la",
+  privacy: "Política de Privacidad",
+  create: "Crear cuenta",
+  notice: "Si elegís Google, Radar recibe tu identificador, correo y datos básicos de perfil para autenticarte, crear tu cuenta o vincularla. Tu nombre no se usa automáticamente como apodo y tu foto de Google no se publica. La aplicación guarda la sesión de Radar y descarta la credencial de Google.",
+}
+
+const en: typeof es = {
+  button: "Continue with Google",
+  or: "or",
+  loading: "Connecting to Google…",
+  popup: "Choose your account in the Google window. If it didn’t open, allow pop-ups and try again.",
+  cancel: "Cancel",
+  cancelled: "Google sign-in was cancelled.",
+  unavailable: "Google is unavailable. Try again or use your email.",
+  failed: "We couldn’t complete sign-in. Please try again.",
+  denied: "We couldn’t verify your Radar password. Please try again.",
+  expired: "Sign-in expired. Please choose your Google account again.",
+  link: "You already have a Radar account with this email. Sign in with your password to link it to Google.",
+  password: "Radar password",
+  confirmLink: "Sign in and link accounts",
+  register: "Finish creating your Radar account",
+  firstName: "First name",
+  lastName: "Last name",
+  accept: "I confirm I am over 18 and accept the",
+  terms: "Terms and Conditions",
+  and: "and",
+  privacy: "Privacy Policy",
+  create: "Create account",
+  notice: "If you choose Google, Radar receives your identifier, email and basic profile details to sign you in, create your account or link it. Your name is not automatically used as a nickname and your Google photo is not published. The app stores your Radar session and discards the Google credential.",
+}
+
+export function googleMessages(locale: string) {
+  return locale.toLowerCase().startsWith("en") ? en : es
+}

@@ -62,10 +62,12 @@ interface AuthState {
   profile: IProfile | null
   token: string | null
   isAuthenticated: boolean
+  welcomePending: boolean
+  dismissWelcome: () => void
   isVisible: boolean
   visibilityUpdating: boolean
   rehydrate: () => Promise<void>
-  setAuth: (user: Partial<IUser>, profile: IProfile | null, token: string) => Promise<void>
+  setAuth: (user: Partial<IUser>, profile: IProfile | null, token: string, welcomePending?: boolean) => Promise<void>
   setProfile: (profile: IProfile) => void
   setUser: (user: IUser) => void
   toggleVisibility: () => Promise<void>
@@ -77,38 +79,44 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   profile: null,
   token: null,
   isAuthenticated: false,
+  welcomePending: false,
+  dismissWelcome: () => set({ welcomePending: false }),
   isVisible: true,
   visibilityUpdating: false,
   rehydrate: async () => {
+    const previousToken = get().token
     try {
       const token = await getToken()
+      if (get().token !== previousToken) return
       if (!token) {
-        set({ user: null, profile: null, token: null, isAuthenticated: false, visibilityUpdating: false })
+        set({ user: null, profile: null, token: null, isAuthenticated: false, welcomePending: false, visibilityUpdating: false })
         return
       }
 
       const { profileService } = await import("@radar/api")
       const response = await profileService.getMyProfile()
+      if (get().token !== previousToken) return
 
       set({
         user: (response?.User as Partial<IUser>) ?? null,
         profile: (response as unknown as IProfile) ?? null,
         token,
         isAuthenticated: true,
-        isVisible: (response?.User?.isVisible ?? true),
+        isVisible: response.User.isVisible ?? !response.User.invisibleMode,
       })
     } catch (error) {
+      if (get().token !== previousToken) return
       try {
         await removeToken()
       } catch (e) {
         // ignore
       }
-      set({ user: null, profile: null, token: null, isAuthenticated: false, visibilityUpdating: false })
+      set({ user: null, profile: null, token: null, isAuthenticated: false, welcomePending: false, visibilityUpdating: false })
     }
   },
-  setAuth: async (user, profile, token) => {
+  setAuth: async (user, profile, token, welcomePending = false) => {
     await saveToken(token)
-    set({ user, profile, token, isAuthenticated: true, visibilityUpdating: false, isVisible: user.isVisible ?? true })
+    set({ user, profile, token, welcomePending, isAuthenticated: true, visibilityUpdating: false, isVisible: user.isVisible ?? !user.invisibleMode })
   },
   setProfile: (profile) => set({ profile }),
   setUser: (user) => set({ user }),
@@ -143,7 +151,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     removeToken().catch(() => {
       /* noop */
     })
-    set({ user: null, profile: null, token: null, isAuthenticated: false, visibilityUpdating: false })
+    set({ user: null, profile: null, token: null, isAuthenticated: false, welcomePending: false, visibilityUpdating: false })
   },
 }))
 

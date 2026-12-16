@@ -1,6 +1,7 @@
 "use client"
 
-import { View, Text, TextInput, Pressable, StyleSheet, Alert, TouchableOpacity } from "react-native"
+import { View, Text, TextInput, Pressable, StyleSheet, Alert, ScrollView, TouchableOpacity } from "react-native"
+import { GoogleAuth } from "../components/GoogleAuth"
 import { useState } from "react"
 import { useRouter } from "expo-router"
 import { authService } from "@radar/api"
@@ -35,7 +36,7 @@ export default function LoginScreen() {
   }
 
   return (
-    <View style={styles.container}>
+    <ScrollView style={styles.container} contentContainerStyle={{ flexGrow: 1, paddingBottom: 32 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
         <ArrowLeft size={24} color="#00FFB3" />
       </TouchableOpacity>
@@ -44,37 +45,39 @@ export default function LoginScreen() {
         <Text style={styles.title}>Iniciar sesión</Text>
         <Text style={styles.subtitle}>Ingresá a tu cuenta de Radar</Text>
 
-        <View style={styles.form}>
-          <TextInput
-            style={styles.input}
-            placeholder="Email"
-            placeholderTextColor="#64748B"
-            value={email}
-            onChangeText={setEmail}
-            keyboardType="email-address"
-            autoCapitalize="none"
-          />
-
-          <View style={styles.passwordContainer}>
+        <GoogleAuth disabled={loading}>
+          <View style={styles.form}>
             <TextInput
-              style={styles.passwordInput}
-              placeholder="Contraseña"
+              style={styles.input}
+              placeholder="Email"
               placeholderTextColor="#64748B"
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry={!showPassword}
+              value={email}
+              onChangeText={setEmail}
+              keyboardType="email-address"
+              autoCapitalize="none"
             />
-            <TouchableOpacity style={styles.eyeButton} onPress={() => setShowPassword(!showPassword)}>
-              {showPassword ? <Eye size={20} color="#C5C5C5" /> : <EyeOff size={20} color="#C5C5C5" />}
-            </TouchableOpacity>
-          </View>
 
-          <Pressable style={styles.button} onPress={handleLogin} disabled={loading}>
-            <Text style={styles.buttonText}>{loading ? "Cargando..." : "Iniciar sesión"}</Text>
-          </Pressable>
-        </View>
+            <View style={styles.passwordContainer}>
+              <TextInput
+                style={styles.passwordInput}
+                placeholder="Contraseña"
+                placeholderTextColor="#64748B"
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry={!showPassword}
+              />
+              <TouchableOpacity style={styles.eyeButton} onPress={() => setShowPassword(!showPassword)}>
+                {showPassword ? <Eye size={20} color="#C5C5C5" /> : <EyeOff size={20} color="#C5C5C5" />}
+              </TouchableOpacity>
+            </View>
+
+            <Pressable style={styles.button} onPress={handleLogin} disabled={loading}>
+              <Text style={styles.buttonText}>{loading ? "Cargando..." : "Iniciar sesión"}</Text>
+            </Pressable>
+          </View>
+        </GoogleAuth>
       </View>
-    </View>
+    </ScrollView>
   )
 }
 

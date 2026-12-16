@@ -2,6 +2,7 @@
 
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity } from "react-native"
 import { useRouter } from "expo-router"
+import { googleMessages } from "@radar/features/auth/google-messages"
 import { ArrowLeft } from "lucide-react-native"
 
 export default function PrivacidadScreen() {
@@ -14,13 +15,16 @@ export default function PrivacidadScreen() {
       </TouchableOpacity>
 
       <Text style={styles.title}>Política de Privacidad</Text>
-      <Text style={styles.lastUpdated}>Última actualización: Diciembre 2025</Text>
+      <Text style={styles.lastUpdated}>Última actualización: Diciembre 2026</Text>
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>1. Información que Recopilamos</Text>
         <Text style={styles.paragraph}>
           Recopilamos información personal que usted nos proporciona directamente, como nombre, apellido, correo
           electrónico, fecha de nacimiento, ubicación, fotos de perfil e información de perfil.
+        </Text>
+        <Text style={styles.paragraph}>
+          {googleMessages(Intl.DateTimeFormat().resolvedOptions().locale).notice}
         </Text>
         <Text style={styles.paragraph}>
           También recopilamos información automáticamente sobre su dispositivo, ubicación geográfica y uso de la

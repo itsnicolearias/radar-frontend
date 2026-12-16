@@ -55,9 +55,13 @@ async function removeToken(): Promise<void> {
   }
 }
 
+// A failed sign-in is not an expired session. Linking supplies a fresh, explicit JWT.
+const authRequests = new Set(["/auth/google", "/auth/google/link", "/auth/login", "/auth/register"])
+
 // Request interceptor - supports async token retrieval
 axiosRequestor.interceptors.request.use(
   async (config) => {
+    if (authRequests.has(config.url ?? "")) return config
     try {
       const token = await getToken()
       if (token && config.headers) {
@@ -77,7 +81,7 @@ axiosRequestor.interceptors.request.use(
 axiosRequestor.interceptors.response.use(
   (response) => response,
   async (error) => {
-    if (error?.response?.status === 401) {
+    if (error?.response?.status === 401 && !authRequests.has(error.config?.url)) {
       try {
         await removeToken()
       } catch (e) {
