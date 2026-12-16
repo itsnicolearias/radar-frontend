@@ -52,7 +52,7 @@ export const SignalDetailModal: React.FC<SignalDetailModalProps> = ({
   const { getLocalConnectionState, setLocalConnectionState } = useConnectionStore();
 
   const t = labels ?? {
-    respondSignal: "Responder senal",
+    respondSignal: "Responder señal",
     pending: "Pendiente",
     sendRequest: "Enviar solicitud",
     viewProfile: "Ver perfil",

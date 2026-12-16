@@ -34,15 +34,15 @@
       "title": "RADAR",
       "newBadge": "Nuevo",
       "searchMessages": {
-        "one": "Buscando nuevas senales",
-        "two": "Detectando senales en el radar",
-        "three": "Escuchando nuevas senales",
+        "one": "Buscando nuevas señales",
+        "two": "Detectando señales en el radar",
+        "three": "Escuchando nuevas señales",
         "four": "Rastreando usuarios cercanos",
         "five": "Explorando el area",
-        "six": "Senales en deteccion"
+        "six": "señales en deteccion"
       },
       "close": "Cerrar",
-      "respondSignal": "Responder senal",
+      "respondSignal": "Responder señal",
       "viewProfile": "Ver perfil",
       "sendRequest": "Enviar solicitud",
       "pending": "Pendiente",
@@ -76,9 +76,9 @@
       "sendSignal": {
         "sent": "Señal enviada",
         "error": "No se pudo enviar la señal",
-        "title": "Enviar senal",
+        "title": "Enviar señal",
         "placeholder": "Escribe tu mensaje temporal...",
-        "send": "Enviar senal (1/dia)",
+        "send": "Enviar señal (1/dia)",
         "quickOne": "Alguien mas por aca?",
         "quickTwo": "Disponible para charlar",
         "quickThree": "En el parque"
