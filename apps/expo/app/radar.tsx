@@ -125,7 +125,7 @@ export default function RadarScreen() {
   }, []))
   const motionEnabled = useRadarMotionEnabled(focused)
   const claimDetection = useRadarDetections()
-  const { user, token, isVisible, visibilityUpdating, toggleVisibility } = useAuthStore()
+  const { user, token, isVisible, visibilityUpdating, toggleVisibility, welcomePending, dismissWelcome } = useAuthStore()
   const { pending: emailPending, required: emailRequired, refresh: refreshEmail, resend, resendStatus } = useEmailVerification()
   const { setReplyingToSignal } = useChatStore()
   const {
@@ -319,8 +319,8 @@ export default function RadarScreen() {
   )
 
   useEffect(() => {
-    setShowWelcomeModal(emailPending && !user?.displayName)
-  }, [emailPending, token, user?.displayName])
+    setShowWelcomeModal((emailPending || welcomePending) && !user?.displayName)
+  }, [emailPending, welcomePending, token, user?.displayName])
 
   useFocusEffect(useCallback(() => {
     void refreshEmail()
@@ -729,10 +729,14 @@ export default function RadarScreen() {
       </DialogPresence>
 
       <DialogPresence>
-        {emailPending && showWelcomeModal && (
+        {(emailPending || welcomePending) && showWelcomeModal && (
           <WelcomeModalNative
             isOpen={showWelcomeModal}
-            onClose={() => setShowWelcomeModal(false)}
+            emailPending={emailPending}
+            onClose={() => {
+              setShowWelcomeModal(false)
+              dismissWelcome()
+            }}
             userDisplayName={user?.displayName}
             emailVerificationRequired={emailRequired}
             onResend={() => void resend()}

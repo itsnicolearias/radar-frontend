@@ -1,8 +1,9 @@
+import {googleMessages} from "@radar/features/auth/google-messages";
 import type {AppLocale} from "./config";
 
 type JsonRecord = Record<string, unknown>;
 
-const DOMAIN_FILES = ["common", "dashboard", "chat", "events", "profile"] as const;
+const DOMAIN_FILES = ["dashboard", "chat", "events", "profile"] as const;
 
 function deepMerge(target: JsonRecord, source: JsonRecord): JsonRecord {
   for (const key of Object.keys(source)) {
@@ -28,7 +29,16 @@ function deepMerge(target: JsonRecord, source: JsonRecord): JsonRecord {
 }
 
 export async function getLocaleMessages(locale: AppLocale) {
-  const merged = {} as JsonRecord;
+  const common = locale === "en"
+    ? (await import("../messages/en/common.json")).default
+    : (await import("../messages/es/common.json")).default;
+  const merged = {
+    ...common,
+    legal: {
+      ...common.legal,
+      privacy: {...common.legal.privacy, googleNotice: googleMessages(locale).notice},
+    },
+  };
 
   for (const domain of DOMAIN_FILES) {
     const fileMessages = (await import(`../messages/${locale}/${domain}.json`)).default as JsonRecord;
