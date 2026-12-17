@@ -27,6 +27,7 @@ interface WelcomeModalProps {
   isOpen: boolean
   onClose: () => void
   userDisplayName?: string | null
+  emailPending: boolean
   onResend: () => void
   isResending: boolean
   resendMessage?: string
@@ -45,6 +46,7 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
   isOpen,
   onClose,
   userDisplayName,
+  emailPending,
   onResend,
   isResending,
   resendMessage,
@@ -96,7 +98,8 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
             <h2 className="text-2xl font-bold text-white mb-4">{copy.title}</h2>
 
             <div className="w-full space-y-4 mb-8">
-              <div className="flex items-start gap-4 p-4 bg-[#1A1A1A]/50 rounded-xl border border-[#00FFB3]/20">
+              {emailPending && (
+                <div className="flex items-start gap-4 p-4 bg-[#1A1A1A]/50 rounded-xl border border-[#00FFB3]/20">
                   <div className="w-10 h-10 rounded-full bg-[#00FFB3]/20 flex items-center justify-center shrink-0">
                     <Mail className="w-5 h-5 text-[#00FFB3]" />
                   </div>
@@ -109,7 +112,8 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
                     </button>
                     {resendMessage && <p role="status" className="mt-2 text-sm text-[#C5C5C5]">{resendMessage}</p>}
                   </div>
-              </div>
+                </div>
+              )}
 
               {needsDisplayName && (
                 <div className="flex items-start gap-4 p-4 bg-[#1A1A1A]/50 rounded-xl border border-[#00FFB3]/20">

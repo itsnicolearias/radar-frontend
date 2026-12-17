@@ -18,8 +18,11 @@ async function updateMyProfile(data: Partial<UpdateProfileApi>): Promise<UpdateP
 }
 
 export const profileService = {
-  async getMyProfile(): Promise<IProfileResponse> {
-    const response = await axiosRequestor.get("/profile")
+  async getMyProfile(sessionToken?: string): Promise<IProfileResponse> {
+    const response = await axiosRequestor.get("/profile", sessionToken ? {
+      headers: { Authorization: `Bearer ${sessionToken}` },
+      timeout: 15000,
+    } : undefined)
     return response.data.data
   },
 

@@ -121,7 +121,7 @@ export default function RadarPage() {
   const profileT = useTranslations("profilePage.userProfile")
   const router = useRouter()
   const locale = useLocale()
-  const { user, token, isVisible, visibilityUpdating, toggleVisibility } = useAuthStore()
+  const { user, token, isVisible, visibilityUpdating, toggleVisibility, welcomePending, dismissWelcome } = useAuthStore()
   const { pending: emailPending, required: emailRequired, refresh: refreshEmail, resend, resendStatus } = useEmailVerification()
   const {
     nearbyUsers,
@@ -342,8 +342,8 @@ export default function RadarPage() {
   )
 
   useEffect(() => {
-    setShowWelcomeModal(emailPending && !user?.displayName)
-  }, [emailPending, token, user?.displayName])
+    setShowWelcomeModal((emailPending || welcomePending) && !user?.displayName)
+  }, [emailPending, welcomePending, token, user?.displayName])
 
   useEffect(() => {
     const refresh = () => {
@@ -781,10 +781,14 @@ export default function RadarPage() {
       </DialogPresence>
 
       <DialogPresence>
-        {emailPending && showWelcomeModal && (
+        {(emailPending || welcomePending) && showWelcomeModal && (
           <WelcomeModal
             isOpen={showWelcomeModal}
-            onClose={() => setShowWelcomeModal(false)}
+            emailPending={emailPending}
+            onClose={() => {
+              setShowWelcomeModal(false)
+              dismissWelcome()
+            }}
             userDisplayName={user?.displayName}
             onResend={() => void resend()}
             isResending={resendStatus === "sending"}
