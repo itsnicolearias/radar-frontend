@@ -31,7 +31,7 @@
         "one": "Looking for new signals",
         "two": "Detecting signals on Radar",
         "three": "Listening for new signals",
-        "four": "Tracking nearby users",
+        "four": "Checking the last recorded areas",
         "five": "Scanning the area",
         "six": "Signals being detected"
       },
@@ -80,7 +80,7 @@
     },
     "verified": {
       "title": "Congrats",
-      "subtitle": "Your account is now verified and visible to all Radar users.",
+      "subtitle": "Your account is verified. Manage your radar visibility in Profile.",
       "register": "Sign up",
       "login": "Log in"
     }

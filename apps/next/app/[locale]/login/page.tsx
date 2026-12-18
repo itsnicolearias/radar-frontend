@@ -8,6 +8,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { Button, Input, Label } from "@radar/ui";
 import { authService } from "@radar/api";
+import { GoogleAuth } from "../../GoogleAuth";
 import { useAuthStore } from "@radar/features";
 import { type LoginInput, loginSchema } from "../../../../../packages/api/validations";
 
@@ -75,55 +76,57 @@ function AuthForm(){
               <p className="text-[#C5C5C5]">{t("subtitle")}</p>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-6">
-              <div className="space-y-2">
-                <Label htmlFor="email" className="text-white">
-                  {common("email")}
-                </Label>
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder={common("emailPlaceholder")}
-                  value={formData.email}
-                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  className="h-12 bg-[#1A1A1A] border border-[#1DE3F2]/30 rounded-2xl text-white placeholder-[#C5C5C5]/40 focus:border-[#00FFB3] focus:outline-none transition-all"
-                />
-                {errors.email && <p className="text-sm text-[#FF005C]">{errors.email}</p>}
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="password" className="text-white">
-                  {common("password")}
-                </Label>
-                <div className="relative">
+            <GoogleAuth disabled={isLoading} next={next}>
+              <form onSubmit={handleSubmit} className="space-y-6">
+                <div className="space-y-2">
+                  <Label htmlFor="email" className="text-white">
+                    {common("email")}
+                  </Label>
                   <Input
-                    id="password"
-                    type={showPassword ? "text" : "password"}
-                    placeholder={common("passwordPlaceholder")}
-                    value={formData.password}
-                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                    className="h-12 bg-[#1A1A1A] border border-[#1DE3F2]/30 rounded-2xl text-white placeholder-[#C5C5C5]/40 focus:border-[#00FFB3] focus:outline-none transition-all pr-12"
+                    id="email"
+                    type="email"
+                    placeholder={common("emailPlaceholder")}
+                    value={formData.email}
+                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    className="h-12 bg-[#1A1A1A] border border-[#1DE3F2]/30 rounded-2xl text-white placeholder-[#C5C5C5]/40 focus:border-[#00FFB3] focus:outline-none transition-all"
                   />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#C5C5C5] hover:text-[#00FFB3] transition-colors"
-                    aria-label={showPassword ? common("hidePassword") : common("showPassword")}
-                  >
-                    {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-                  </button>
+                  {errors.email && <p className="text-sm text-[#FF005C]">{errors.email}</p>}
                 </div>
-                {errors.password && <p className="text-sm text-[#FF005C]">{errors.password}</p>}
-              </div>
 
-              <Button
-                type="submit"
-                disabled={isLoading}
-                className="w-full h-12 text-lg font-semibold bg-gradient-to-r from-[#00FFB3] to-[#1DE3F2] text-black rounded-2xl hover:opacity-90 transition-all shadow-lg shadow-[#00FFB3]/50 active:scale-95"
-              >
-                {isLoading ? t("submitting") : t("submit")}
-              </Button>
-            </form>
+                <div className="space-y-2">
+                  <Label htmlFor="password" className="text-white">
+                    {common("password")}
+                  </Label>
+                  <div className="relative">
+                    <Input
+                      id="password"
+                      type={showPassword ? "text" : "password"}
+                      placeholder={common("passwordPlaceholder")}
+                      value={formData.password}
+                      onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                      className="h-12 bg-[#1A1A1A] border border-[#1DE3F2]/30 rounded-2xl text-white placeholder-[#C5C5C5]/40 focus:border-[#00FFB3] focus:outline-none transition-all pr-12"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#C5C5C5] hover:text-[#00FFB3] transition-colors"
+                      aria-label={showPassword ? common("hidePassword") : common("showPassword")}
+                    >
+                      {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                    </button>
+                  </div>
+                  {errors.password && <p className="text-sm text-[#FF005C]">{errors.password}</p>}
+                </div>
+
+                <Button
+                  type="submit"
+                  disabled={isLoading}
+                  className="w-full h-12 text-lg font-semibold bg-gradient-to-r from-[#00FFB3] to-[#1DE3F2] text-black rounded-2xl hover:opacity-90 transition-all shadow-lg shadow-[#00FFB3]/50 active:scale-95"
+                >
+                  {isLoading ? t("submitting") : t("submit")}
+                </Button>
+              </form>
+            </GoogleAuth>
             <Link className="block text-center text-[#00FFB3]" href={"/"+locale+"/forgot-password"}>{locale==="en"?"Forgot my password":"Olvidé mi contraseña"}</Link>
 
             <div className="space-y-3">

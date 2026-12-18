@@ -1,3 +1,4 @@
+import { signalExpiry } from "@radar/features/radar/signal-expiry"
 import { useRef, useState } from "react"
 import { messageService, connectionService } from "@radar/api"
 import { useAuthStore } from "@radar/features/auth/use-auth-store"
@@ -62,11 +63,7 @@ export function PrivateReply({ signal, en, open }: { signal: IRadarSignal; en: b
     wait(true)
     say("")
     try {
-      if (
-        Date.parse(String(signal.expiresAt ?? "")) <= Date.now() ||
-        (!signal.expiresAt && +new Date(signal.createdAt) + 86400000 <= Date.now())
-      )
-        throw Error()
+      if (!(signalExpiry(signal) > Date.now())) throw Error()
       const message = await messageService.sendMessage({
         receiverId: signal.senderId,
         signalId: signal.signalId,

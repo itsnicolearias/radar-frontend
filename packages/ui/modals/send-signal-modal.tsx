@@ -25,9 +25,9 @@ export const SendSignalModal: React.FC<SendSignalModalProps> = ({ onClose, onSen
   const { openModal, closeModal } = useUIStore();
 
   const t = labels ?? {
-    title: "Enviar senal",
+    title: "Enviar señal",
     placeholder: "Escribe tu mensaje temporal...",
-    send: "Enviar senal (1/dia)",
+    send: "Enviar señal (1/dia)",
     quickReplies: ["Alguien mas por aca?", "Disponible para charlar", "En el parque"],
   };
 

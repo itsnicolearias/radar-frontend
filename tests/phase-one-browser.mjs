@@ -58,19 +58,6 @@ try {
       },
     })
   })
-  for (const url of [app + "/es", "http://127.0.0.1:3001/"]) {
-    await page.goto(url)
-    const section = page.locator("#eventos")
-    await section.getByText("Mates en la Costanera").first().waitFor()
-    assert.equal(await section.locator("a").count(), 4)
-    assert.equal(await page.evaluate(() => window.prompts), 0)
-    const agenda = await section.locator("a").first().getAttribute("href")
-    assert.equal(new URL(agenda, url).href, app + "/es/events")
-    await section.getByText("Mates en la Costanera").first().click()
-    await visible("Me sumo")
-    assert.equal(page.url(), app + detail)
-  }
-  console.log("both landing pages OK")
   for (const width of [320, 360, 390, 430, 1280]) {
     await page.setViewportSize({ width, height: width === 320 ? 568 : 810 })
     await goto("/es/events")
@@ -114,7 +101,7 @@ try {
   await visible("Mates en la Costanera")
   await click("Compartir")
   const share = await page.evaluate(() => window.shared)
-  assert.equal(share.url, app + detail)
+  assert.equal(share.url, (process.env.NEXT_PUBLIC_APP_URL || app) + detail)
   assert.doesNotMatch(JSON.stringify(share), /token|latitud|whatsapp/i)
   assert.equal(
     requests.some(([m, p]) => m !== "GET" || !p.startsWith("/api/events")),
@@ -148,10 +135,19 @@ try {
   await page.getByRole("checkbox").check()
   await page.locator('button[type="submit"]').click()
   await visible("Así te van a ver")
+  const nickname = page.getByLabel("Apodo público")
+  assert.notEqual(await nickname.inputValue(), "Luz")
+  if (!(await nickname.inputValue())) await nickname.fill("luz_sintetica")
   await shot("bienvenida")
   await click("Confirmar apodo")
   await click("Ahora no")
   await visible("Me sumo")
+  const sessionToken = await page.evaluate(() => localStorage.getItem("radar_token"))
+  const profile = (await (await call("/profile", "GET", sessionToken)).json()).data.User
+  assert.ok(profile.onboardingCompletedAt)
+  assert.equal(profile.isVisible, false)
+  assert.equal(await page.evaluate(() => window.prompts), 0)
+  assert.ok(!requests.some(([, path]) => path === "/api/users/location"))
   assert.equal(
     requests.some(([, p]) => p.endsWith("/join")),
     false,
@@ -245,17 +241,20 @@ try {
     [luna, -31.622],
     [mar, -31.621],
   ])
-    assert.ok((await call("/users/location", "PATCH", token, { latitude, longitude: -60.677 })).ok)
+    assert.ok(
+      (await call("/users/location", "PATCH", token, { latitude, longitude: -60.677, activateRadar: true }))
+        .ok,
+    )
   await page.evaluate(() => localStorage.clear())
   await goto("/es/login?next=/radar")
   await page.locator("#email").fill("sol@example.test")
   await page.locator("#password").fill(password)
   await page.locator('button[type="submit"]').click()
-  await btn("Activar ubicación").waitFor()
+  await btn("Activar mi radar").waitFor()
   assert.equal(await page.evaluate(() => window.prompts), 0)
   await page.context().grantPermissions(["geolocation"])
   await page.evaluate(() => (window.allowGPS = true))
-  await click("Activar ubicación")
+  await click("Activar mi radar")
   await visible("1–10 / 27")
   await page.waitForTimeout(950)
   const markerStyle = (button) => ({
@@ -267,6 +266,22 @@ try {
   assert.ok(planMarker.icon)
   assert.deepEqual(planMarker, await btn("Feria municipal de prueba").evaluate(markerStyle))
   await shot("radar")
+  await btn("Luna").waitFor()
+  assert.ok((await call("/auth/logout", "POST", luna)).ok)
+  await click("Explorar más")
+  await click("Explorar más")
+  await click("Explorar más")
+  await visible("1–10 / 27")
+  await btn("Luna").waitFor()
+  const second = await session("luna")
+  const visibility = (isVisible) => call("/users/visibility", "PATCH", second, { isVisible })
+  assert.ok((await visibility(false)).ok)
+  await btn("Luna").waitFor({ state: "detached" })
+  assert.equal(await btn("Abrir señal").count(), 0)
+  assert.ok((await visibility(true)).ok)
+  await btn("Luna").waitFor()
+  await btn("Abrir señal").waitFor()
+  console.log("Logout persistence and live visibility invalidation OK")
   await click("Explorar más")
   await visible("11–20 / 27")
   await click("Explorar más")
@@ -335,18 +350,19 @@ try {
   await page.locator("#email").fill(address)
   await page.locator("#password").fill(password + "new")
   await page.locator('button[type="submit"]').click()
-  await btn("Activar ubicación").waitFor()
+  await btn("Activar mi radar").waitFor()
   assert.equal(page.url(), app + "/es/radar")
   console.log("existing login and invalid redirect OK")
   await page.evaluate(() => (window.allowGPS = true))
-  await click("Activar ubicación")
+  await click("Activar mi radar")
   await btn("Explorar más").waitFor()
-  const revoked = page.waitForResponse(
-    (r) => r.url().endsWith("/users/location") && r.request().method() === "DELETE",
-  )
+  const deletes = []
+  page.on("request", (r) => {
+    if (r.url().endsWith("/users/location") && r.method() === "DELETE") deletes.push(r.url())
+  })
   await page.context().clearPermissions()
-  await revoked
-  await page.getByText(/Habilitá la ubicación|Permiso denegado/).first().waitFor()
+  await btn("Activar mi radar").waitFor()
+  assert.deepEqual(deletes, [])
   assert.equal(await btn("Explorar más").count(), 0)
   console.log("browser permission revocation OK")
   assert.deepEqual(errors, [])

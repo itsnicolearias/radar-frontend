@@ -10,7 +10,7 @@ export const SignalItem: React.FC<SignalItemProps> = ({ signal }) => {
   return (
     <View style={styles.container}>
       <Text style={styles.title}>
-        Señal de {signal.Sender?.firstName ?? ""}
+        Señal de {signal.Sender?.displayName ?? ""}
       </Text>
       {signal.note ? (
         <Text style={styles.note}>

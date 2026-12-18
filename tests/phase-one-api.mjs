@@ -91,12 +91,14 @@ async function verify() {
     [sol, -31.623],
   ]) {
     use(token)
-    const data = await userService.updateLocation({ ...center, latitude })
-    assert.ok(data.renewAfterSeconds < data.ttlSeconds)
+    const updated = await userService.updateLocation({ ...center, latitude, activateRadar: true })
+    assert.equal(updated.isVisible, true)
+    assert.equal(updated.invisibleMode, false)
   }
   const data = await radarService.getNearby(center.latitude, center.longitude, 10000, sol)
   assert.doesNotMatch(JSON.stringify([data.users, data.signals]), /latitude|longitude|"distance":/i)
   assert.equal(data.users.length, 2)
+  assert.ok(data.users.every((user) => !("expiresAt" in user)))
   assert.equal(data.signals.length, 1)
   const markers = collect(
     data.users,
@@ -112,15 +114,22 @@ async function verify() {
     markers.map((m) => m.order),
     Array.from({ length: 27 }, (_, i) => i + 1),
   )
-  await userService.clearPresence(sol)
+  await authService.logout(mar)
   const after = await radarService.getNearby(center.latitude, center.longitude, 10000, sol)
-  assert.equal(after.users.length + after.signals.length, 0)
-  assert.equal(after.events.length, 25)
-  for (const token of [mar, luna, sol]) {
+  assert.equal(after.users.length, 2)
+  use(luna)
+  await userService.toggleVisibility({ isVisible: false })
+  use(sol)
+  const hidden = await radarService.getNearby(center.latitude, center.longitude, 10000, sol)
+  assert.equal(hidden.users.length, 1)
+  assert.equal(hidden.events.length, 25)
+  use(luna)
+  await userService.toggleVisibility({ isVisible: true })
+  for (const token of [luna, sol]) {
     use(token)
     await authService.logout(token)
   }
-  console.log("Shared API: ranking, expiry metadata, revocation and logout OK")
+  console.log("Shared API: ranking, persistent visibility, invisible mode and logout OK")
 }
 verify().catch((err) => {
   if (!err.isAxiosError) throw err

@@ -151,7 +151,6 @@ export interface IDeleteProfileResponse {
 }
 
 export interface Proximity {
-  expiresAt?: string
   rank?: number
   distanceBand?: { min: number; max: number }
   sector?: "N" | "NE" | "E" | "SE" | "S" | "SW" | "W" | "NW" | null
@@ -193,15 +192,13 @@ export interface IUpdateUserResponse {
   isVisible: boolean
 }
 
-export interface IUpdateLocationResponse {
-  renewAfterSeconds: number
-  ttlSeconds: number
-}
-
 export interface IToggleVisibilityResponse {
   userId: string
   isVisible: boolean
+  invisibleMode: boolean
 }
+
+export type IUpdateLocationResponse = IToggleVisibilityResponse
 
 export interface IConnectionResponse {
   connectionId: string

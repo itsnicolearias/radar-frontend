@@ -9,6 +9,7 @@ const { width, height } = Dimensions.get("window")
 const GLOW_SIZE = Math.max(width, height) * 1.2
 
 export default function VerifiedScreen() {
+  const en = Intl.DateTimeFormat().resolvedOptions().locale.startsWith("en")
   return (
     <View style={styles.container}>
       {/* Background glow consistent with WelcomeScreen */}
@@ -50,7 +51,7 @@ export default function VerifiedScreen() {
           transition={{ duration: 600, delay: 300 }}
           style={styles.title}
         >
-          ¡Felicidades!
+          {en ? "Congratulations!" : "¡Felicidades!"}
         </MotiText>
 
         <MotiText
@@ -59,7 +60,7 @@ export default function VerifiedScreen() {
           transition={{ duration: 600, delay: 450 }}
           style={styles.subtitle}
         >
-          Has verificado tu cuenta, ahora podrás ser visible para todos los usuarios de Radar.
+          {en ? "Your account is verified. Manage your radar visibility in Profile." : "Verificaste tu cuenta. Podés gestionar tu visibilidad en Radar desde Perfil."}
         </MotiText>
 
         <View style={styles.buttonContainer}>
@@ -71,14 +72,14 @@ export default function VerifiedScreen() {
                 end={{ x: 1, y: 0 }}
                 style={styles.primaryGradient}
               >
-                <Text style={styles.primaryButtonText}>Registrarse</Text>
+                <Text style={styles.primaryButtonText}>{en ? "Sign up" : "Registrarse"}</Text>
               </LinearGradient>
             </Pressable>
           </Link>
 
           <Link href="/login" asChild>
             <Pressable style={styles.secondaryButton}>
-              <Text style={styles.secondaryButtonText}>Iniciar sesión</Text>
+              <Text style={styles.secondaryButtonText}>{en ? "Log in" : "Iniciar sesión"}</Text>
             </Pressable>
           </Link>
         </View>

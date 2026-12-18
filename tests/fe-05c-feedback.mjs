@@ -212,7 +212,7 @@ try {
   await page.getByRole("dialog").getByRole("button", { name: /1\/dia|1\/día/ }).click()
   await expect(page.getByRole("dialog")).toHaveCount(0)
   await expect(page.getByRole("status").filter({ hasText: "Señal enviada" })).toBeVisible()
-  await capture(page, "05-senal")
+  await capture(page, "05-señal")
   console.log("✓ El envío de señal confirma el resultado real de la solicitud.")
   await fixture.context.close()
 

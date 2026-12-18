@@ -12,6 +12,7 @@ import type {
 export interface UpdateLocationInput {
   latitude: number
   longitude: number
+  activateRadar?: true
 }
 
 export interface ToggleVisibilityInput {
@@ -21,9 +22,6 @@ export interface ToggleVisibilityInput {
 export const userService = {
   async completeOnboarding() {
     await axiosRequestor.patch("/users/onboarding/complete")
-  },
-  async clearPresence(token: string) {
-    await axiosRequestor.delete("/users/location", { headers: { Authorization: "Bearer " + token } })
   },
   async getSelf(): Promise<IUserResponse> {
     const { data } = await axiosRequestor.get<{ data: IUserResponse }>("/users")
@@ -55,8 +53,16 @@ export const userService = {
     return response.data.data
   },
 
-  async updateLocation(data: UpdateLocationInput): Promise<IUpdateLocationResponse> {
-    const response = await axiosRequestor.patch("/users/location", data)
+  async updateLocation(
+    data: UpdateLocationInput,
+    signal?: AbortSignal,
+    token?: string,
+  ): Promise<IUpdateLocationResponse> {
+    const response = await axiosRequestor.patch("/users/location", data, {
+      signal,
+      timeout: 15000,
+      headers: token ? { Authorization: "Bearer " + token } : undefined,
+    })
     return response.data.data
   },
 

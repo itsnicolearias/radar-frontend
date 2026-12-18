@@ -12,7 +12,7 @@
 
 Las capturas y el video usan datos de prueba interceptados por Chromium. El código de la aplicación recibe las mismas formas de respuesta HTTP y eventos que en su ejecución normal.
 
-- Next.js · [Video del flujo](next.webm), [chat](next-chat.png), [notificación](next-notificacion.png), [modal](next-evento.png), [interés confirmado](next-interes.png) y [confirmación de señal](next-senal.png).
+- Next.js · [Video del flujo](next.webm), [chat](next-chat.png), [notificación](next-notificacion.png), [modal](next-evento.png), [interés confirmado](next-interes.png) y [confirmación de señal](next-señal.png).
 - Expo web · [Chat](expo-chat.png) y [modal de evento](expo-evento.png).
 - 15 pruebas existentes de eventos, presentación y radar aprobadas con `node --test packages/{ui/events,features/events,features/radar}/*.test.mjs`.
 - Prueba de navegador en [tests/fe-05c-feedback.mjs](../../tests/fe-05c-feedback.mjs). Cubre la entrada de mensajes, duplicados, no leídos, avisos, aceptación, foco, interés, señales y movimiento reducido en Next.js. También comprueba chat e interés en Expo web.

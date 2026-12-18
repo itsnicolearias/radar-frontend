@@ -41,6 +41,7 @@ export default function PrivacyPage() {
           <p>{activityNotice(locale==="en")}</p><p>{privacyNotice(locale==="en")}</p>
 
           <section className="space-y-6 text-[#C5C5C5] leading-relaxed">
+            <p>{t("googleNotice")}</p>
             {sections.map((section, idx) => (
               <div key={idx} className="space-y-3">
                 <h2 className="text-2xl font-semibold text-white">{section.title}</h2>

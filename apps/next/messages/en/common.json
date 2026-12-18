@@ -168,7 +168,7 @@
         {
           "title": "3. Service operation",
           "paragraphs": [
-            "Radar uses approximate user location to show nearby people and events. Exact locations are never shown and distances under 50 meters are not displayed.",
+            "Radar calculates proximity from the last stored location. The area may be out of date and your profile remains visible until you turn on invisible mode in Profile.",
             "The service may change features, contain errors, or be interrupted temporarily or permanently.",
             "As this is a development version, continuous availability and error-free behavior are not guaranteed."
           ]
@@ -221,7 +221,7 @@
     },
     "privacy": {
       "title": "Privacy Policy",
-      "updatedAt": "Last update: December 2025",
+      "updatedAt": "Last update: December 2026",
       "backHome": "Back to home",
       "contact": {
         "title": "10. Contact",

@@ -8,6 +8,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { Button, Input, Label } from "@radar/ui";
 import { authService } from "@radar/api";
+import { GoogleAuth } from "../../GoogleAuth";
 import { useAuthStore } from "@radar/features";
 import { type RegisterInput, registerSchema } from "../../../../../packages/api/validations";
 
@@ -93,138 +94,140 @@ function AuthForm(){
               <p className="text-[#C5C5C5]">{t("subtitle")}</p>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="firstName" className="text-white">
-                    {common("firstName")}
-                  </Label>
-                  <Input
-                    id="firstName"
-                    placeholder={common("firstNamePlaceholder")}
-                    value={formData.firstName}
-                    onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
-                    className="h-12 bg-[#1A1A1A] border border-[#1DE3F2]/30 rounded-2xl text-white placeholder-[#C5C5C5]/40 focus:border-[#00FFB3] focus:outline-none transition-all"
-                  />
-                  {errors.firstName && <p className="text-sm text-[#FF005C]">{errors.firstName}</p>}
+            <GoogleAuth disabled={isLoading} next={next}>
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="firstName" className="text-white">
+                      {common("firstName")}
+                    </Label>
+                    <Input
+                      id="firstName"
+                      placeholder={common("firstNamePlaceholder")}
+                      value={formData.firstName}
+                      onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
+                      className="h-12 bg-[#1A1A1A] border border-[#1DE3F2]/30 rounded-2xl text-white placeholder-[#C5C5C5]/40 focus:border-[#00FFB3] focus:outline-none transition-all"
+                    />
+                    {errors.firstName && <p className="text-sm text-[#FF005C]">{errors.firstName}</p>}
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="lastName" className="text-white">
+                      {common("lastName")}
+                    </Label>
+                    <Input
+                      id="lastName"
+                      placeholder={common("lastNamePlaceholder")}
+                      value={formData.lastName}
+                      onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
+                      className="h-12 bg-[#1A1A1A] border border-[#1DE3F2]/30 rounded-2xl text-white placeholder-[#C5C5C5]/40 focus:border-[#00FFB3] focus:outline-none transition-all"
+                    />
+                    {errors.lastName && <p className="text-sm text-[#FF005C]">{errors.lastName}</p>}
+                  </div>
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="lastName" className="text-white">
-                    {common("lastName")}
+                  <Label htmlFor="email" className="text-white">
+                    {common("email")}
                   </Label>
                   <Input
-                    id="lastName"
-                    placeholder={common("lastNamePlaceholder")}
-                    value={formData.lastName}
-                    onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
+                    id="email"
+                    type="email"
+                    placeholder={common("emailPlaceholder")}
+                    value={formData.email}
+                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                     className="h-12 bg-[#1A1A1A] border border-[#1DE3F2]/30 rounded-2xl text-white placeholder-[#C5C5C5]/40 focus:border-[#00FFB3] focus:outline-none transition-all"
                   />
-                  {errors.lastName && <p className="text-sm text-[#FF005C]">{errors.lastName}</p>}
+                  {errors.email && <p className="text-sm text-[#FF005C]">{errors.email}</p>}
                 </div>
-              </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="email" className="text-white">
-                  {common("email")}
-                </Label>
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder={common("emailPlaceholder")}
-                  value={formData.email}
-                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  className="h-12 bg-[#1A1A1A] border border-[#1DE3F2]/30 rounded-2xl text-white placeholder-[#C5C5C5]/40 focus:border-[#00FFB3] focus:outline-none transition-all"
-                />
-                {errors.email && <p className="text-sm text-[#FF005C]">{errors.email}</p>}
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="password" className="text-white">
-                  {common("password")}
-                </Label>
-                <div className="relative">
-                  <Input
-                    id="password"
-                    type={showPassword ? "text" : "password"}
-                    placeholder={common("passwordPlaceholder")}
-                    value={formData.password}
-                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                    className="h-12 bg-[#1A1A1A] border border-[#1DE3F2]/30 rounded-2xl text-white placeholder-[#C5C5C5]/40 focus:border-[#00FFB3] focus:outline-none transition-all pr-12"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#C5C5C5] hover:text-[#00FFB3] transition-colors"
-                    aria-label={showPassword ? common("hidePassword") : common("showPassword")}
-                  >
-                    {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-                  </button>
+                <div className="space-y-2">
+                  <Label htmlFor="password" className="text-white">
+                    {common("password")}
+                  </Label>
+                  <div className="relative">
+                    <Input
+                      id="password"
+                      type={showPassword ? "text" : "password"}
+                      placeholder={common("passwordPlaceholder")}
+                      value={formData.password}
+                      onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                      className="h-12 bg-[#1A1A1A] border border-[#1DE3F2]/30 rounded-2xl text-white placeholder-[#C5C5C5]/40 focus:border-[#00FFB3] focus:outline-none transition-all pr-12"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#C5C5C5] hover:text-[#00FFB3] transition-colors"
+                      aria-label={showPassword ? common("hidePassword") : common("showPassword")}
+                    >
+                      {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                    </button>
+                  </div>
+                  {errors.password && <p className="text-sm text-[#FF005C]">{errors.password}</p>}
                 </div>
-                {errors.password && <p className="text-sm text-[#FF005C]">{errors.password}</p>}
-              </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="confirmPassword" className="text-white">
-                  {common("confirmPassword")}
-                </Label>
-                <div className="relative">
-                  <Input
-                    id="confirmPassword"
-                    type={showConfirmPassword ? "text" : "password"}
-                    placeholder={common("passwordPlaceholder")}
-                    value={formData.confirmPassword}
-                    onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
-                    className="h-12 bg-[#1A1A1A] border border-[#1DE3F2]/30 rounded-2xl text-white placeholder-[#C5C5C5]/40 focus:border-[#00FFB3] focus:outline-none transition-all pr-12"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#C5C5C5] hover:text-[#00FFB3] transition-colors"
-                    aria-label={showConfirmPassword ? common("hidePassword") : common("showPassword")}
-                  >
-                    {showConfirmPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-                  </button>
+                <div className="space-y-2">
+                  <Label htmlFor="confirmPassword" className="text-white">
+                    {common("confirmPassword")}
+                  </Label>
+                  <div className="relative">
+                    <Input
+                      id="confirmPassword"
+                      type={showConfirmPassword ? "text" : "password"}
+                      placeholder={common("passwordPlaceholder")}
+                      value={formData.confirmPassword}
+                      onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
+                      className="h-12 bg-[#1A1A1A] border border-[#1DE3F2]/30 rounded-2xl text-white placeholder-[#C5C5C5]/40 focus:border-[#00FFB3] focus:outline-none transition-all pr-12"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#C5C5C5] hover:text-[#00FFB3] transition-colors"
+                      aria-label={showConfirmPassword ? common("hidePassword") : common("showPassword")}
+                    >
+                      {showConfirmPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                    </button>
+                  </div>
+                  {errors.confirmPassword && <p className="text-sm text-[#FF005C]">{errors.confirmPassword}</p>}
                 </div>
-                {errors.confirmPassword && <p className="text-sm text-[#FF005C]">{errors.confirmPassword}</p>}
-              </div>
 
-              <div className="space-y-2 pt-2">
-                <label className="flex items-start gap-3 cursor-pointer group">
-                  <input
-                    type="checkbox"
-                    checked={acceptedTerms}
-                    onChange={(e) => {
-                      setAcceptedTerms(e.target.checked);
-                      if (e.target.checked && errors.terms) {
-                        setErrors({ ...errors, terms: undefined });
-                      }
-                    }}
-                    className="mt-1 w-4 h-4 rounded border-[#1DE3F2]/30 bg-[#1A1A1A] text-[#00FFB3] focus:ring-2 focus:ring-[#00FFB3] focus:ring-offset-0 cursor-pointer"
-                  />
-                  <span className="text-sm text-[#C5C5C5] leading-relaxed">
-                    {t("termsPrefix")}{" "}
-                    <Link href={`/${locale}/terms-conditions`} className="text-[#00FFB3] hover:text-[#1DE3F2] underline transition-colors">
-                      {common("termsLong")}
-                    </Link>{" "}
-                    {t("termsAnd")}{" "}
-                    <Link href={`/${locale}/privacy-policy`} className="text-[#00FFB3] hover:text-[#1DE3F2] underline transition-colors">
-                      {common("privacyLong")}
-                    </Link>{" "}
-                    {t("termsSuffix")}
-                  </span>
-                </label>
-                {errors.terms && <p className="text-sm text-[#FF005C]">{errors.terms}</p>}
-              </div>
+                <div className="space-y-2 pt-2">
+                  <label className="flex items-start gap-3 cursor-pointer group">
+                    <input
+                      type="checkbox"
+                      checked={acceptedTerms}
+                      onChange={(e) => {
+                        setAcceptedTerms(e.target.checked);
+                        if (e.target.checked && errors.terms) {
+                          setErrors({ ...errors, terms: undefined });
+                        }
+                      }}
+                      className="mt-1 w-4 h-4 rounded border-[#1DE3F2]/30 bg-[#1A1A1A] text-[#00FFB3] focus:ring-2 focus:ring-[#00FFB3] focus:ring-offset-0 cursor-pointer"
+                    />
+                    <span className="text-sm text-[#C5C5C5] leading-relaxed">
+                      {t("termsPrefix")}{" "}
+                      <Link href={`/${locale}/terms-conditions`} className="text-[#00FFB3] hover:text-[#1DE3F2] underline transition-colors">
+                        {common("termsLong")}
+                      </Link>{" "}
+                      {t("termsAnd")}{" "}
+                      <Link href={`/${locale}/privacy-policy`} className="text-[#00FFB3] hover:text-[#1DE3F2] underline transition-colors">
+                        {common("privacyLong")}
+                      </Link>{" "}
+                      {t("termsSuffix")}
+                    </span>
+                  </label>
+                  {errors.terms && <p className="text-sm text-[#FF005C]">{errors.terms}</p>}
+                </div>
 
-              <Button
-                type="submit"
-                disabled={isLoading}
-                className="w-full h-12 text-lg font-semibold bg-gradient-to-r from-[#00FFB3] to-[#1DE3F2] text-black rounded-2xl hover:opacity-90 transition-all shadow-lg shadow-[#00FFB3]/50 active:scale-95"
-              >
-                {isLoading ? t("submitting") : t("submit")}
-              </Button>
-            </form>
+                <Button
+                  type="submit"
+                  disabled={isLoading}
+                  className="w-full h-12 text-lg font-semibold bg-gradient-to-r from-[#00FFB3] to-[#1DE3F2] text-black rounded-2xl hover:opacity-90 transition-all shadow-lg shadow-[#00FFB3]/50 active:scale-95"
+                >
+                  {isLoading ? t("submitting") : t("submit")}
+                </Button>
+              </form>
+            </GoogleAuth>
 
             <div className="space-y-3">
               <p className="text-center text-sm text-[#C5C5C5]">

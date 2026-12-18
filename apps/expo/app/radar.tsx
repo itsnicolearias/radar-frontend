@@ -50,8 +50,9 @@ import GhostButton from "../../../packages/ui/components/ghost-button.native"
 import InvisibleBadge from "../../../packages/ui/components/invisible-badge.native"
 import { RadarCompassNative } from "../../../packages/ui/radar/radar-compass.native"
 import { useScan } from "@radar/features/radar/use-scan"
-import type { Marker } from "@radar/features/radar/scan"
-import { VisibilityNotice, LocationPrompt } from "@radar/ui/profile/account"
+import { peopleWithSenders, type Marker } from "@radar/features/radar/scan"
+import { useGeolocation } from "@radar/features/geolocation/presence"
+import { LocationPrompt } from "@radar/ui/profile/account"
 import { Action, Stack, Copy } from "@radar/ui/events/controls"
 import { guarded } from "../components/guard"
 export default guarded(RadarScreen)
@@ -67,6 +68,7 @@ function RadarScreen() {
   const motionEnabled = useRadarMotionEnabled(focused)
   const claimDetection = useRadarDetections()
   const { user, token, isVisible, visibilityUpdating, toggleVisibility } = useAuthStore()
+  useGeolocation(focused)
   const { refresh: refreshEmail } = useEmailVerification()
   const {
     nearbyUsers,
@@ -118,14 +120,19 @@ function RadarScreen() {
   const [isSearching, setIsSearching] = useState(false)
   const [searchMessage, setSearchMessage] = useState("")
 
-  const searchMessages = [
-    "Buscando nuevas señales",
-    "Detectando señales en el Radar",
-    "Escuchando nuevas señales",
-    "Rastreando usuarios cercanos",
-    "Explorando el área",
-    "Señales en detección",
-  ]
+  const en = (
+    useAuthStore((s) => s.profile?.language) ?? Intl.DateTimeFormat().resolvedOptions().locale
+  ).startsWith("en")
+  const searchMessages = en
+    ? ["Looking for signals", "Checking the last recorded areas", "Exploring the area"]
+    : [
+        "Buscando nuevas señales",
+        "Detectando señales en el Radar",
+        "Escuchando nuevas señales",
+        "Consultando las últimas zonas registradas",
+        "Explorando el área",
+        "Señales en detección",
+      ]
 
   const fetchNearbyData = useCallback(async () => {
     if (
@@ -163,7 +170,7 @@ function RadarScreen() {
 
       setPartial(!!hasMore)
       setFailed(false)
-      setNearbyUsers(users)
+      setNearbyUsers([...peopleWithSenders(users, signals).values()])
       setNearbySignals(signals)
       setNearbyEvents(events)
 
@@ -331,9 +338,6 @@ function RadarScreen() {
   const { width } = useWindowDimensions()
   const RADAR_SIZE = Math.min(420, width)
   const center = RADAR_SIZE / 2
-  const en = (
-    useAuthStore((s) => s.profile?.language) ?? Intl.DateTimeFormat().resolvedOptions().locale
-  ).startsWith("en")
   const scan = useScan(
     nearbyUsers,
     bySender,
@@ -367,6 +371,11 @@ function RadarScreen() {
     : scan.range + (partial ? (en ? " loaded · more may exist" : " cargados · puede haber más") : "")
   const controls = (
     <Stack>
+      <Copy kind="muted">
+        {en
+          ? "Approximate distance from the last recorded location."
+          : "Distancia aproximada según la última ubicación registrada."}
+      </Copy>
       {/* Filtro por tipo desactivado. El radar muestra todas las categorías. */}
       {/* <Stack row>
         {scan.options.map((o) => (
@@ -403,7 +412,10 @@ function RadarScreen() {
         </View>
         <Text style={styles.title}>RADAR</Text>
         <View style={styles.headerRight}>
-          <GhostButton onPress={toggleVisibility} isActive={!isVisible} />
+          <GhostButton
+            onPress={isVisible ? toggleVisibility : () => router.push("/profile")}
+            isActive={!isVisible}
+          />
         </View>
       </View>
 
@@ -442,11 +454,16 @@ function RadarScreen() {
         </MotiView>
       )}
 
-      {!isVisible && <InvisibleBadge />}
+      {user?.invisibleMode && <InvisibleBadge text={en ? "Invisible mode on" : "Modo invisible activado"} />}
 
       <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}>
-        {!isVisible && <VisibilityNotice en={en} />}
-        {isVisible && !currentLocation && <LocationPrompt en={en} agenda={() => router.push("/events")} />}
+        {!currentLocation && (
+          <LocationPrompt
+            en={en}
+            profile={() => router.push("/profile")}
+            agenda={() => router.push("/events")}
+          />
+        )}
         {isVisible && currentLocation && controls}
         <View style={styles.radarContainer}>
           <View
@@ -495,7 +512,7 @@ function RadarScreen() {
               <CentralUserMarkerNative
                 signal={ownSignalControl}
                 motionEnabled={motionEnabled}
-                initial={user?.displayName?.[0]?.toUpperCase() || user?.firstName?.[0]?.toUpperCase() || "U"}
+                initial={user?.displayName?.[0]?.toUpperCase() || user?.username?.[0]?.toUpperCase() || "U"}
               />
             </View>
 

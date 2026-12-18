@@ -212,7 +212,12 @@ test("refreshProfile synchronizes onboarding and ignores a previous session's la
   const initial = { userId: "first", displayName: null, onboardingCompletedAt: null, isVerified: true }
   useAuthStore.setState({ token: "session-a", user: initial })
   const updated = {
-    User: { userId: "first", displayName: "Sol", onboardingCompletedAt: "2026-01-01T12:00:00Z", invisibleMode: true },
+    User: {
+      userId: "first",
+      displayName: "Sol",
+      onboardingCompletedAt: "2026-01-01T12:00:00Z",
+      invisibleMode: true,
+    },
   }
   const getProfile = t.mock.method(profileService, "getMyProfile", async () => updated)
   await useAuthStore.getState().refreshProfile()
@@ -245,10 +250,124 @@ test("cover uploads preserve plan fields and support a cover-only update", async
   const fields = { eventType: "plan", maxAttendees: 3, title: "Mates" }
   await eventService.createEvent(fields, cover)
   await eventService.updateEvent(plan.eventId, {}, cover)
-  for (const [request, path, payload] of [[create, "/events", fields], [update, "/events/" + plan.eventId, {}]]) {
+  for (const [request, path, payload] of [
+    [create, "/events", fields],
+    [update, "/events/" + plan.eventId, {}],
+  ]) {
     const [url, form] = request.mock.calls[0].arguments
     assert.equal(url, path)
     assert.deepEqual(JSON.parse(form.get("event")), payload)
     assert.equal(form.get("image").name, cover.name)
   }
+})
+
+test("only public handles can be suggested, and trimmed nicknames must fit", async () => {
+  const { nickname, validNickname } = await import("../packages/features/auth/nickname.ts")
+  const account = { firstName: "Private", email: "private@example.test", username: "  luna_24 " }
+  assert.equal(nickname(null), "")
+  assert.equal(nickname({ ...account, username: null }), "")
+  assert.equal(nickname({ ...account, displayName: " " }), "luna_24")
+  assert.equal(nickname({ ...account, displayName: " Sol " }), "Sol")
+  assert.equal(validNickname("   "), false)
+  assert.equal(validNickname(" a "), true)
+  assert.equal(validNickname(" " + "a".repeat(50) + " "), true)
+  assert.equal(validNickname("a".repeat(51)), false)
+})
+
+test("a signal expires after 24h but its sender stays after six minutes and thirty days", async () => {
+  const { peopleWithSenders } = await import("../packages/features/radar/scan.ts")
+  const { signalExpiry } = await import("../packages/features/radar/signal-expiry.ts")
+  const Sender = { userId: "A", displayName: "Sol" }
+  const signal = {
+    signalId: "only",
+    senderId: "A",
+    Sender,
+    createdAt: new Date(now),
+    rank: 1,
+    sector: "N",
+    distanceBand: { min: 50, max: 100 },
+    expiresAt: new Date(now + 172800000).toISOString(),
+  }
+  const people = [...peopleWithSenders([], [signal, signal]).values()]
+  assert.equal(people.length, 1)
+  people[0].expiresAt = new Date(now + 300000).toISOString() // legacy payload
+  assert.equal(signalExpiry(signal), now + 86400000)
+  for (const elapsed of [360000, 86400000, 30 * 86400000]) {
+    const active = signalExpiry(signal) > now + elapsed
+    const signals = new Map(active ? [["A", signal]] : [])
+    const scan = (filter) => collect(people, signals, [], origin, 500, "B", filter, now + elapsed)
+    assert.deepEqual(
+      scan("all").map((m) => m.id),
+      ["user:A"],
+    )
+    assert.equal(scan("all")[0].signal !== undefined, active)
+    assert.equal(scan("signals").length, Number(active))
+    assert.equal(scan("people").length, 1)
+  }
+})
+
+test("activation honors verification policy and prior invisible mode, independently of initial visibility", async () => {
+  const { activationBlock } = await import("../packages/features/geolocation/presence.ts")
+  const user = { isVisible: false, isVerified: true }
+  assert.equal(activationBlock(user), undefined)
+  assert.equal(activationBlock({ ...user, invisibleMode: true }), "invisible")
+  assert.equal(
+    activationBlock({ ...user, isVerified: false, emailVerificationRequired: true }),
+    "verification",
+  )
+  assert.equal(activationBlock({ ...user, isVerified: false, emailVerificationRequired: false }), undefined)
+  assert.equal(activationBlock({ isVerified: false, isVisible: true }), undefined)
+})
+
+test("hiding cancels a pending GPS update, drops markers and ignores a stale profile", async (t) => {
+  const { useAuthStore } = await import("../packages/features/auth/use-auth-store.ts")
+  const { useRadarStore } = await import("../packages/features/radar/use-radar-store.ts")
+  const { usePresence, readPosition } = await import("../packages/features/geolocation/presence.ts")
+  const { profileService, userService } = await import("@radar/api")
+  const original = useAuthStore.getState()
+  const user = { userId: "me", isVisible: true, isVerified: true }
+  const listeners = { addEventListener() {}, removeEventListener() {} }
+  const before = Object.getOwnPropertyDescriptor(globalThis, "navigator")
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: {
+      permissions: { query: async () => ({ state: "granted", ...listeners }) },
+      geolocation: { getCurrentPosition: (resolve) => resolve({ coords: origin }) },
+    },
+  })
+  globalThis.document = globalThis.window = listeners
+  t.after(() => {
+    delete globalThis.document
+    delete globalThis.window
+    Object.defineProperty(globalThis, "navigator", before)
+    useAuthStore.setState(original, true)
+  })
+  useAuthStore.setState({ user, token: "only-a-test", isVisible: true })
+  useRadarStore.getState().setNearbyUsers([{ userId: "other" }])
+  const update = Promise.withResolvers()
+  const started = Promise.withResolvers()
+  const profile = Promise.withResolvers()
+  t.mock.method(profileService, "getMyProfile", () => profile.promise)
+  t.mock.method(userService, "toggleVisibility", async (data) => {
+    assert.deepEqual(data, { isVisible: false })
+    return data
+  })
+  t.mock.method(userService, "updateLocation", (data, signal) => {
+    assert.deepEqual(data, { ...origin, activateRadar: true })
+    started.resolve(signal)
+    return update.promise
+  })
+  const reading = readPosition(true)
+  const pending = await started.promise
+  const refreshing = useAuthStore.getState().refreshProfile()
+  await useAuthStore.getState().toggleVisibility()
+  assert.ok(pending.aborted)
+  update.resolve({})
+  profile.resolve({ User: user })
+  await refreshing
+  assert.equal(await reading, false)
+  assert.equal(useAuthStore.getState().isVisible, false)
+  assert.equal(usePresence.getState().enabled, false)
+  assert.deepEqual(useRadarStore.getState().nearbyUsers, [])
+  assert.equal(useRadarStore.getState().currentLocation, null)
 })

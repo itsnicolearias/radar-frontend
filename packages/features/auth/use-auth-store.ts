@@ -60,7 +60,7 @@ async function removeToken() {
 }
 
 export function visible(user?: Partial<IUser> | null) {
-  return user?.invisibleMode !== true && user?.isVisible !== false
+  return user?.invisibleMode !== true && user?.isVisible === true
 }
 interface AuthState {
   hydrated: boolean
@@ -69,10 +69,17 @@ interface AuthState {
   profile: IProfile | null
   token: string | null
   isAuthenticated: boolean
+  welcomePending: boolean
+  dismissWelcome: () => void
   isVisible: boolean
   visibilityUpdating: boolean
   rehydrate: () => Promise<void>
-  setAuth: (user: Partial<IUser>, profile: IProfile | null, token: string) => Promise<void>
+  setAuth: (
+    user: Partial<IUser>,
+    profile: IProfile | null,
+    token: string,
+    welcomePending?: boolean,
+  ) => Promise<void>
   setProfile: (profile: IProfile) => void
   setUser: (user: IUser) => void
   toggleVisibility: () => Promise<void>
@@ -89,25 +96,47 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const token = get().token
     if (!token) return
     const { profileService } = await import("@radar/api")
-    const profile = await profileService.getMyProfile()
+    const before = get().user
+    const profile = await profileService.getMyProfile(token)
     set((state) => {
-      if (state.token !== token) return state
+      if (state.token !== token || profile.User?.userId !== state.user?.userId) return state
       const user = { ...state.user, ...profile.User }
+      if (
+        state.visibilityUpdating ||
+        before?.isVisible !== state.user?.isVisible ||
+        before?.invisibleMode !== state.user?.invisibleMode
+      ) {
+        user.isVisible = state.isVisible
+        user.invisibleMode = state.user?.invisibleMode
+      }
       return { user, profile, isVisible: visible(user) }
     })
   },
-  isVisible: true,
+  welcomePending: false,
+  dismissWelcome: () => set({ welcomePending: false }),
+  isVisible: false,
   visibilityUpdating: false,
   rehydrate: async () => {
+    const previousToken = get().token
     try {
       const token = await getToken()
+      if (get().token !== previousToken) return
       if (!token) {
-        set({ user: null, profile: null, token: null, isAuthenticated: false, visibilityUpdating: false })
+        set({
+          user: null,
+          profile: null,
+          token: null,
+          isAuthenticated: false,
+          isVisible: false,
+          welcomePending: false,
+          visibilityUpdating: false,
+        })
         return
       }
 
       const { profileService } = await import("@radar/api")
-      const response = await profileService.getMyProfile()
+      const response = await profileService.getMyProfile(token)
+      if (get().token !== previousToken) return
 
       set({
         user: (response?.User as Partial<IUser>) ?? null,
@@ -117,38 +146,50 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         isVisible: visible(response.User),
       })
     } catch (error) {
+      if (get().token !== previousToken) return
       try {
         await removeToken()
       } catch (e) {
         // ignore
       }
-      set({ user: null, profile: null, token: null, isAuthenticated: false, visibilityUpdating: false })
+      set({
+        user: null,
+        profile: null,
+        token: null,
+        isAuthenticated: false,
+        isVisible: false,
+        welcomePending: false,
+        visibilityUpdating: false,
+      })
     } finally {
       set({ hydrated: true })
     }
   },
-  setAuth: async (user, profile, token) => {
+  setAuth: async (user, profile, token, welcomePending = false) => {
+    if (!profile?.User) {
+      const { profileService } = await import("@radar/api")
+      profile = await profileService.getMyProfile(token)
+    }
+    if (!user.userId || profile?.User?.userId !== user.userId) throw Error("Profile mismatch")
+    user = { ...user, ...profile.User }
     await saveToken(token)
     set({
       user,
-      profile: profile ?? user.Profile ?? null,
+      profile,
+      welcomePending: welcomePending || !user.displayName?.trim() || user.onboardingCompletedAt === null,
       token,
       hydrated: true,
       isAuthenticated: true,
       visibilityUpdating: false,
       isVisible: visible(user),
     })
-    if (!profile && !user.Profile)
-      await get()
-        .refreshProfile()
-        .catch(() => {})
   },
   setProfile: (profile) => set({ profile }),
   setUser: (user) => set({ user, isVisible: visible(user) }),
   toggleVisibility: async () => {
-    const { isVisible: previous, token, visibilityUpdating } = get()
+    const { isVisible: previous, token, visibilityUpdating, user: original } = get()
     if (!token || visibilityUpdating) return
-    set({ isVisible: !previous, visibilityUpdating: true })
+    set({ isVisible: false, visibilityUpdating: true })
 
     function synchronize(isVisible: boolean, invisibleMode = !isVisible) {
       set((state) =>
@@ -163,14 +204,22 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
 
     try {
-      const { isVisible } = await userService.toggleVisibility({ isVisible: !previous })
-      synchronize(isVisible, previous)
-    } catch {
+      const { isVisible, invisibleMode } = await userService.toggleVisibility({ isVisible: !previous })
+      synchronize(isVisible, invisibleMode)
+    } catch (error) {
+      if (get().token !== token) return
+      if (
+        !previous &&
+        original?.isVerified === false &&
+        (error as { response?: { status: number } }).response?.status === 403
+      ) {
+        set({ user: { ...get().user, emailVerificationRequired: true } })
+      }
       try {
         const user = await userService.getSelf()
         synchronize(visible(user), user.invisibleMode)
       } catch {
-        synchronize(previous)
+        synchronize(previous, original?.invisibleMode ?? false)
       }
     }
   },
@@ -181,7 +230,15 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     removeToken().catch(() => {
       /* noop */
     })
-    set({ user: null, profile: null, token: null, isAuthenticated: false, visibilityUpdating: false })
+    set({
+      user: null,
+      profile: null,
+      token: null,
+      isAuthenticated: false,
+      isVisible: false,
+      welcomePending: false,
+      visibilityUpdating: false,
+    })
   },
 }))
 

@@ -9,6 +9,7 @@ interface WelcomeModalNativeProps {
   onClose: () => void
   userDisplayName?: string | null
   emailVerificationRequired: boolean
+  emailPending: boolean
   onResend: () => void
   isResending: boolean
   resendMessage?: string
@@ -19,6 +20,7 @@ export const WelcomeModalNative: React.FC<WelcomeModalNativeProps> = ({
   onClose,
   userDisplayName,
   emailVerificationRequired,
+  emailPending,
   onResend,
   isResending,
   resendMessage,
@@ -42,6 +44,7 @@ export const WelcomeModalNative: React.FC<WelcomeModalNativeProps> = ({
               <Text style={styles.title}>¡Bienvenido a RADAR!</Text>
 
               <View style={styles.stepsContainer}>
+                {emailPending && (
                   <View style={styles.stepCard}>
                     <View style={styles.stepIcon}>
                       <Mail color="#00FFB3" size={20} />
@@ -65,6 +68,7 @@ export const WelcomeModalNative: React.FC<WelcomeModalNativeProps> = ({
                       )}
                     </View>
                   </View>
+                )}
 
                 {needsDisplayName && (
                   <View style={styles.stepCard}>

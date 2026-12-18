@@ -1,3 +1,4 @@
+import { googleMessages } from "@radar/features/auth/google-messages"
 import { useRouter } from "expo-router"
 import { Action, Frame, Stack, Copy } from "@radar/ui/events/controls"
 import { activityNotice, privacyNotice } from "@radar/ui/legal"
@@ -13,6 +14,7 @@ export function Legal({ page }: { page: "privacy" | "terms" }) {
         <Copy kind="title">{doc.title}</Copy>
         <Copy>{activityNotice(en)}</Copy>
         <Copy>{privacyNotice(en)}</Copy>
+        {page === "privacy" && <Copy>{googleMessages(en ? "en" : "es").notice}</Copy>}
         {doc.sections.map(
           (s: { title: string; paragraphs?: string[]; bullets?: string[]; note?: string }) => (
             <Stack key={s.title}>

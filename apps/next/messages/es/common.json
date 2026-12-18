@@ -168,7 +168,7 @@
         {
           "title": "3. Funcionamiento del servicio",
           "paragraphs": [
-            "Radar utiliza la ubicacion aproximada del usuario para mostrar personas y eventos cercanos. Nunca se muestran ubicaciones exactas ni distancias menores a 50 metros.",
+            "Radar calcula la cercanía desde la última ubicación guardada. La zona puede estar desactualizada y tu perfil sigue visible hasta que actives el modo invisible en Perfil.",
             "El servicio puede cambiar funcionalidades, presentar errores o ser interrumpido temporal o definitivamente.",
             "Al tratarse de una version en desarrollo, no se garantiza disponibilidad continua ni ausencia de fallos."
           ]
@@ -225,7 +225,7 @@
     },
     "privacy": {
       "title": "Politica de Privacidad",
-      "updatedAt": "Ultima actualizacion: Diciembre 2025",
+      "updatedAt": "Ultima actualizacion: Diciembre 2026",
       "backHome": "Volver al inicio",
       "contact": {
         "title": "10. Contacto",

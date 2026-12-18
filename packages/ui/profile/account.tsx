@@ -1,7 +1,9 @@
 "use client"
-import { useState, useEffect, type ReactNode } from "react"
+import { useState, useEffect, useRef, type ReactNode } from "react"
 import { useAuthStore } from "@radar/features/auth/use-auth-store"
-import { usePresence, activate } from "@radar/features/geolocation/presence"
+import { useNickname, validNickname } from "@radar/features/auth/nickname"
+import { visibilityNotice, locationHelp } from "../legal"
+import { usePresence, readPosition, activationBlock } from "@radar/features/geolocation/presence"
 import { interestLabel } from "@radar/features/auth/interests"
 import { useEmailVerification } from "@radar/features/auth/use-email-verification"
 import { failure, destination } from "@radar/features/events/agenda"
@@ -22,7 +24,7 @@ export function Gate({
   en: boolean
   edit: () => void
 }) {
-  const { token, user, hydrated } = useAuthStore()
+  const { token, user, hydrated, welcomePending } = useAuthStore()
   const privateRoute = /^\/(radar|profile|chats|events\/create)(\/|$|\?)/.test(path)
   useEffect(() => {
     if (hydrated && !token && privateRoute) replace("/login?next=" + encodeURIComponent(destination(path)))
@@ -30,66 +32,107 @@ export function Gate({
   if (privateRoute && (!hydrated || !token)) return null
   if (
     token &&
-    user &&
+    user?.userId &&
     (user.onboardingCompletedAt === null || !user.displayName?.trim()) &&
-    /^\/(radar|chats|events)(\/|$|\?)/.test(path)
+    ((privateRoute && !path.startsWith("/profile")) || (welcomePending && /^\/events\/[^/]+$/.test(path)))
   )
     return <Welcome key={user.userId} edit={edit} en={en} />
   return <>{children}</>
 }
-export function VisibilityNotice({ en }: { en: boolean }) {
-  const user = useAuthStore((s) => s.user)
-  if (user?.isVerified !== false || user.invisibleMode) return null
-  return (
-    <Copy kind="notice">
-      {en
-        ? "Verify your email in Profile to activate your radar."
-        : "Verificá tu correo en Perfil para activar el radar."}
-    </Copy>
-  )
-}
-export function LocationPrompt({ en, agenda }: { en: boolean; agenda: () => void }) {
-  const status = usePresence((s) => s.status)
-  const states: Record<string, string> = {
-    pending: en
-      ? "Allow location in the foreground to see people, signals and events nearby."
-      : "Usá tu ubicación en primer plano para ver personas, señales y eventos cercanos.",
+function locationError(status: string, en: boolean) {
+  const messages: Record<string, string> = {
+    pending: "",
+    granted: "",
     loading: en ? "Getting location…" : "Buscando ubicación…",
-    denied: en ? "Permission denied" : "Permiso denegado",
+    denied: en ? "Permission denied." : "Permiso denegado.",
     verification: en
       ? "Verify your email in Profile to activate your radar."
-      : "Verificá el correo en Perfil para activar el radar.",
+      : "Verificá tu correo en Perfil para activar el radar.",
+    invisible: en
+      ? "Invisible mode is on. Change it in Profile."
+      : "Tenés el modo invisible activado. Podés cambiarlo en Perfil.",
     blocked: en
       ? "Enable location in device or browser settings."
       : "Habilitá la ubicación desde Ajustes del dispositivo o navegador.",
-    timeout: en ? "Location timed out" : "La ubicación está demorando.",
+    timeout: en ? "Location timed out." : "Se agotó el tiempo para obtener tu ubicación.",
   }
+  return messages[status] ?? (en ? "Could not update your location." : "No se pudo actualizar tu ubicación.")
+}
+
+function Activation({
+  en,
+  profile,
+  busy,
+  run,
+}: {
+  en: boolean
+  profile: () => void
+  busy: boolean
+  run: () => void
+}) {
+  const status = usePresence((s) => s.status)
+  const { user, visibilityUpdating } = useAuthStore()
+  const block = activationBlock(user)
+  const message = locationError(block ?? status, en)
   return (
-    <Stack panel>
-      <Copy kind="muted">{states[status] ?? (en ? "GPS unavailable" : "GPS no disponible")}</Copy>
-      <Stack row>
-        <Action
-          disabled={status === "loading"}
-          primary
-          label={
-            status === "pending"
-              ? en
-                ? "Enable location"
-                : "Activar ubicación"
-              : en
+    <>
+      <Copy kind="heading">{en ? "Do you want to appear on Radar?" : "¿Querés aparecer en Radar?"}</Copy>
+      <Copy>{visibilityNotice(en)}</Copy>
+      {!!message && <Copy kind="notice">{message}</Copy>}
+      <Action
+        primary
+        disabled={busy || status === "loading" || visibilityUpdating}
+        label={
+          block
+            ? en
+              ? "Go to Profile"
+              : "Ir a Perfil"
+            : message
+            ? en
               ? "Retry"
               : "Reintentar"
-          }
-          onPress={activate}
-        />
+            : en
+            ? "Activate my radar"
+            : "Activar mi radar"
+        }
+        onPress={block ? profile : run}
+      />
+    </>
+  )
+}
+
+export function LocationPrompt({
+  en,
+  agenda,
+  profile,
+}: {
+  en: boolean
+  agenda: () => void
+  profile: () => void
+}) {
+  const user = useAuthStore((state) => state.user)
+  return (
+    <Stack panel>
+      <Activation en={en} profile={profile} busy={false} run={() => void readPosition(true)} />
+      <Stack row>
         <Action label={en ? "View calendar" : "Ver agenda"} onPress={agenda} />
+        {!activationBlock(user) && (
+          <Action label={en ? "Privacy in Profile" : "Privacidad en Perfil"} onPress={profile} />
+        )}
       </Stack>
     </Stack>
   )
 }
 export function AccountSettings({ en, notify }: { en: boolean; notify: () => Promise<unknown> }) {
-  const { pending, resend, resendStatus, refresh } = useEmailVerification()
-  const { isVisible, toggleVisibility, visibilityUpdating } = useAuthStore()
+  const { pending, required, resend, resendStatus, refresh } = useEmailVerification()
+  const { user, token, isVisible, toggleVisibility, visibilityUpdating } = useAuthStore()
+  const [failed, setFailed] = useState(false)
+  async function changeVisibility() {
+    setFailed(false)
+    await toggleVisibility()
+    const current = useAuthStore.getState()
+    if (current.token === token) setFailed(current.isVisible === isVisible)
+  }
   useEffect(() => {
     void refresh()
   }, [refresh])
@@ -127,41 +170,81 @@ export function AccountSettings({ en, notify }: { en: boolean; notify: () => Pro
         label={en ? "Enable notifications" : "Activar notificaciones"}
         onPress={() => void notify().catch(() => {})}
       />
+      <Copy kind="heading">{en ? "Radar visibility" : "Visibilidad en Radar"}</Copy>
+      <Copy>{visibilityNotice(en)}</Copy>
+      <Copy kind="muted">{locationHelp(en)}</Copy>
+      {pending && required && <Copy kind="notice">{locationError("verification", en)}</Copy>}
+      {!user?.displayName?.trim() && !isVisible && (
+        <Copy kind="muted">
+          {en
+            ? "Save your nickname before making your profile visible."
+            : "Guardá tu apodo antes de hacer visible tu perfil."}
+        </Copy>
+      )}
+      {failed && !(pending && required) && (
+        <Copy kind="notice">
+          {en
+            ? "Could not change visibility. Try again."
+            : "No se pudo cambiar la visibilidad. Volvé a intentarlo."}
+        </Copy>
+      )}
       <Action
-        label={en ? "Visible on radar" : "Visible en el radar"}
-        selected={isVisible}
-        disabled={visibilityUpdating}
-        onPress={toggleVisibility}
+        label={
+          isVisible
+            ? en
+              ? "Turn on invisible mode"
+              : "Activar modo invisible"
+            : en
+            ? "Make my profile visible"
+            : "Hacer visible mi perfil"
+        }
+        disabled={visibilityUpdating || (!isVisible && (!user?.displayName?.trim() || (pending && required)))}
+        onPress={changeVisibility}
       />
     </Stack>
   )
 }
 function Welcome({ en, edit }: { en: boolean; edit: () => void }) {
-  const { user, profile, refreshProfile, isVisible, token } = useAuthStore()
+  const { user, profile, refreshProfile, dismissWelcome, token } = useAuthStore()
   const [step, set] = useState(user?.displayName?.trim() ? 2 : 1)
-  const [name, write] = useState(user?.displayName || user?.firstName || "")
+  const [name, write] = useNickname(user)
+  const lock = useRef(false)
+  const { refresh } = useEmailVerification()
+  useEffect(() => {
+    void refresh()
+  }, [refresh])
   const [busy, wait] = useState(false),
     [error, say] = useState("")
   async function next(gps = false) {
-    if (busy) return
+    if (lock.current) return
+    lock.current = true
     wait(true)
     say("")
     try {
       if (step === 1) {
-        if (!name.trim()) return
+        if (!validNickname(name)) return
         await profileService.updateMyProfile({ User: { displayName: name.trim() } })
+        if (useAuthStore.getState().token !== token) return
         await refreshProfile()
-        set(2)
+        const current = useAuthStore.getState()
+        if (current.token !== token) return
+        if (!current.user?.displayName?.trim()) throw Error()
+        if (current.user.onboardingCompletedAt) dismissWelcome()
+        else set(2)
       } else {
-        if (gps && isVisible) await activate()
+        if (gps && !(await readPosition(true))) return
         if (useAuthStore.getState().token !== token) return
         await userService.completeOnboarding()
+        if (useAuthStore.getState().token !== token) return
         await refreshProfile()
+        if (useAuthStore.getState().token !== token) return
         if (!useAuthStore.getState().user?.onboardingCompletedAt) throw Error()
+        dismissWelcome()
       }
     } catch (err) {
       say(failure(err, en))
     } finally {
+      lock.current = false
       wait(false)
     }
   }
@@ -171,6 +254,11 @@ function Welcome({ en, edit }: { en: boolean; edit: () => void }) {
         {step === 1 ? (
           <>
             <Copy kind="title">{en ? "How others see you" : "Así te van a ver"}</Copy>
+            <Copy>
+              {en
+                ? "We suggest a nickname so you can use Radar without sharing your real name. Edit it now or later in Profile."
+                : "Te sugerimos un apodo para que puedas usar Radar sin poner tu nombre real. Podés editarlo ahora o cambiarlo después desde Perfil."}
+            </Copy>
             <ProfilePreview
               name={name.trim()}
               profile={profile}
@@ -178,7 +266,13 @@ function Welcome({ en, edit }: { en: boolean; edit: () => void }) {
               en={en}
             />
             <Field label={en ? "Public nickname" : "Apodo público"} value={name} change={write} />
+            {!validNickname(name) && (
+              <Copy kind="notice">
+                {en ? "Enter 1 to 50 characters." : "Ingresá entre 1 y 50 caracteres."}
+              </Copy>
+            )}
             <Action
+              disabled={busy}
               label={
                 en
                   ? "Edit photo, bio, age, interests and privacy"
@@ -189,32 +283,13 @@ function Welcome({ en, edit }: { en: boolean; edit: () => void }) {
             <Action
               primary
               label={en ? "Confirm nickname" : "Confirmar apodo"}
-              disabled={!name.trim() || busy}
+              disabled={!validNickname(name) || busy}
               onPress={() => next()}
             />
           </>
         ) : (
           <>
-            <Copy kind="title">{en ? "Activate your radar" : "Activá tu radar"}</Copy>
-            <Copy>
-              {en
-                ? "Find people, signals and events nearby. Your location updates in the foreground. Other people see approximate distance only. You can browse by city without GPS."
-                : "Descubrí personas, señales y eventos cercanos. Tu ubicación se actualiza en primer plano. Los demás ven una distancia aproximada. Podés explorar por ciudad sin GPS."}
-            </Copy>
-            {isVisible ? (
-              <Action
-                primary
-                disabled={busy}
-                label={en ? "Enable location" : "Activar ubicación"}
-                onPress={() => next(true)}
-              />
-            ) : (
-              <Copy>
-                {en
-                  ? "You can enable visibility later in Profile"
-                  : "Podés activar la visibilidad más tarde en Perfil"}
-              </Copy>
-            )}
+            <Activation en={en} profile={edit} busy={busy} run={() => next(true)} />
             <Action disabled={busy} label={en ? "Not now" : "Ahora no"} onPress={() => next()} />
           </>
         )}

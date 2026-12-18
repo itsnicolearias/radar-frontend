@@ -10,6 +10,7 @@ import {
   Alert,
   TouchableOpacity,
 } from "react-native"
+import { GoogleAuth } from "../components/GoogleAuth"
 import { useState } from "react"
 import { destination } from "@radar/features/events/agenda"
 import { useLocalSearchParams, useRouter } from "expo-router"
@@ -48,6 +49,7 @@ export default function LoginScreen() {
 
   return (
     <ScrollView
+      automaticallyAdjustKeyboardInsets
       style={styles.container}
       contentContainerStyle={{ flexGrow: 1, paddingBottom: 40 }}
       keyboardShouldPersistTaps="handled"
@@ -62,43 +64,45 @@ export default function LoginScreen() {
           {en ? "Log in to your Radar account" : "Ingresá a tu cuenta de Radar"}
         </Text>
 
-        <View style={styles.form}>
-          <TextInput
-            style={styles.input}
-            placeholder="Email"
-            placeholderTextColor="#64748B"
-            value={email}
-            onChangeText={setEmail}
-            keyboardType="email-address"
-            autoCapitalize="none"
-          />
-
-          <View style={styles.passwordContainer}>
+        <GoogleAuth disabled={loading} next={next}>
+          <View style={styles.form}>
             <TextInput
-              style={styles.passwordInput}
-              placeholder={en ? "Password" : "Contraseña"}
+              style={styles.input}
+              placeholder="Email"
               placeholderTextColor="#64748B"
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry={!showPassword}
+              value={email}
+              onChangeText={setEmail}
+              keyboardType="email-address"
+              autoCapitalize="none"
             />
-            <TouchableOpacity style={styles.eyeButton} onPress={() => setShowPassword(!showPassword)}>
-              {showPassword ? <Eye size={20} color="#C5C5C5" /> : <EyeOff size={20} color="#C5C5C5" />}
-            </TouchableOpacity>
-          </View>
 
-          <Pressable style={styles.button} onPress={handleLogin} disabled={loading}>
-            <Text style={styles.buttonText}>
-              {loading ? (en ? "Loading…" : "Cargando...") : en ? "Log in" : "Iniciar sesión"}
-            </Text>
-          </Pressable>
-          <Pressable onPress={() => router.push("/forgot-password")}>
-            <Text style={{ color: "#00FFB3" }}>{en ? "Forgot my password" : "Olvidé mi contraseña"}</Text>
-          </Pressable>
-          <Pressable onPress={() => router.push({ pathname: "/register", params: { next } })}>
-            <Text style={{ color: "#00FFB3" }}>{en ? "Sign up" : "Registrarme"}</Text>
-          </Pressable>
-        </View>
+            <View style={styles.passwordContainer}>
+              <TextInput
+                style={styles.passwordInput}
+                placeholder={en ? "Password" : "Contraseña"}
+                placeholderTextColor="#64748B"
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry={!showPassword}
+              />
+              <TouchableOpacity style={styles.eyeButton} onPress={() => setShowPassword(!showPassword)}>
+                {showPassword ? <Eye size={20} color="#C5C5C5" /> : <EyeOff size={20} color="#C5C5C5" />}
+              </TouchableOpacity>
+            </View>
+
+            <Pressable style={styles.button} onPress={handleLogin} disabled={loading}>
+              <Text style={styles.buttonText}>
+                {loading ? (en ? "Loading…" : "Cargando...") : en ? "Log in" : "Iniciar sesión"}
+              </Text>
+            </Pressable>
+            <Pressable onPress={() => router.push("/forgot-password")}>
+              <Text style={{ color: "#00FFB3" }}>{en ? "Forgot my password" : "Olvidé mi contraseña"}</Text>
+            </Pressable>
+            <Pressable onPress={() => router.push({ pathname: "/register", params: { next } })}>
+              <Text style={{ color: "#00FFB3" }}>{en ? "Sign up" : "Registrarme"}</Text>
+            </Pressable>
+          </View>
+        </GoogleAuth>
       </View>
     </ScrollView>
   )

@@ -1,6 +1,7 @@
 "use client";
 
-import {normalizeInterests} from "@radar/features/auth/interests"
+import { useNickname, validNickname } from "@radar/features/auth/nickname"
+import { normalizeInterests } from "@radar/features/auth/interests"
 import {AccountSettings} from "@radar/ui/profile/account"
 import { useShowAge } from "@radar/features/auth/use-show-age"
 import { showFeedback } from "@radar/features/notifications/use-feedback-store"
@@ -18,16 +19,16 @@ import { useRouter } from "next/navigation";
 
 export default function ProfilePage(){
  const {user,profile,refreshProfile}=useAuthStore()
- return profile?<ProfileForm key={user?.userId}/>:<button onClick={refreshProfile}>Reintentar / Retry</button>
+ return user?.userId && profile?<ProfileForm key={user?.userId}/>:<button onClick={refreshProfile}>Reintentar / Retry</button>
 }
 function ProfileForm(){
  const en=useLocale()==="en"
   const t = useTranslations("profilePage");
   const nav = useTranslations("dashboard.bottomNav");
-  const { user, profile, setProfile, setUser, logout } = useAuthStore();
+  const { user, profile, setProfile, token, logout } = useAuthStore();
   const router = useRouter();
 
-  const [displayName, setDisplayName] = useState(user?.displayName || user?.firstName || "");
+  const [displayName, setDisplayName] = useNickname(user);
   const [firstName, setFirstName] = useState(user?.firstName || "");
   const [lastName, setLastName] = useState(user?.lastName || "");
   const [bio, setBio] = useState(profile?.bio || "");
@@ -45,7 +46,7 @@ function ProfileForm(){
       await profileService.updateMyProfile({
         Profile: { photoUrl },
       });
-      if (profile) {
+      if (profile && useAuthStore.getState().token === token) {
         setProfile({ ...profile, photoUrl });
       }
     } catch (error) {
@@ -59,7 +60,8 @@ function ProfileForm(){
   };
 
   const handleSave = async () => {
-    if(!displayName.trim()){showFeedback(en?"Enter a nickname":"Ingresá un apodo","error");return}
+    if (isSaving) return
+    if(!validNickname(displayName)){showFeedback(en?"Enter a nickname of 1 to 50 characters":"Ingresá un apodo de 1 a 50 caracteres","error");return}
     setIsSaving(true);
 
     try {
@@ -76,7 +78,7 @@ function ProfileForm(){
         profilePayload.age = Number(age);
       }
 
-      const response = await profileService.updateMyProfile({
+      await profileService.updateMyProfile({
         Profile: profilePayload,
         User: {
           displayName:displayName.trim(),
@@ -85,14 +87,9 @@ function ProfileForm(){
         },
       });
 
-      if(response?.data?.User){
-        setUser({ ...user, ...(response.data.User as any) });
-      }
-      if (response?.data) {
-        setProfile({ ...profile, ...response.data.Profile });
-      }
-
+      if (useAuthStore.getState().token !== token) return
       await useAuthStore.getState().refreshProfile()
+      if (useAuthStore.getState().token !== token) return
       showFeedback(t("alerts.saved"), "success");
     } catch (error) {
       console.error("[profile] Error saving profile:");
@@ -130,7 +127,7 @@ function ProfileForm(){
 
       <div className="flex-1 overflow-y-auto p-6 space-y-6 relative z-10 scrollbar-hide">
         <AccountSettings en={en} notify={()=>window.Notification?.requestPermission()??Promise.resolve()}/>
-        <AvatarBlock src={profile?.photoUrl} initials={`${user?.firstName?.[0] || ""}${user?.lastName?.[0] || ""}`} onUpload={handlePhotoUpload} />
+        <AvatarBlock src={profile?.photoUrl} initials={displayName.trim().slice(0, 2)} onUpload={handlePhotoUpload} />
 
         <PlanCard
           texts={{

@@ -1,10 +1,11 @@
 "use client"
 
+import { useNickname, validNickname } from "@radar/features/auth/nickname"
 import { normalizeInterests } from "@radar/features/auth/interests"
 import { AccountSettings } from "@radar/ui/profile/account"
 import { useShowAge } from "@radar/features/auth/use-show-age"
 import { showFeedback } from "@radar/features/notifications/use-feedback-store"
-import { useState, useEffect } from "react"
+import { useState } from "react"
 import { View, Text, ScrollView, TextInput, TouchableOpacity, StyleSheet, Image, Alert } from "react-native"
 import {
   ArrowLeft,
@@ -30,7 +31,7 @@ import InterestsSelector from "@radar/ui/components/interest-selector"
 import * as Notifications from "expo-notifications"
 function ProfileScreen() {
   const { user, profile, refreshProfile } = useAuthStore()
-  return profile ? (
+  return user?.userId && profile ? (
     <ProfileForm key={user?.userId} />
   ) : (
     <Text style={{ color: "white" }} onPress={refreshProfile}>
@@ -42,10 +43,10 @@ function ProfileForm() {
   const en = (
     useAuthStore((s) => s.profile?.language) ?? Intl.DateTimeFormat().resolvedOptions().locale
   ).startsWith("en")
-  const { user, profile, setProfile, setUser, logout } = useAuthStore()
+  const { user, profile, setProfile, token, logout } = useAuthStore()
   const router = useRouter()
 
-  const [displayName, setDisplayName] = useState(user?.displayName || user?.firstName || "")
+  const [displayName, setDisplayName] = useNickname(user)
   const [firstName, setFirstName] = useState(user?.firstName || "")
   const [lastName, setLastName] = useState(user?.lastName || "")
   const [bio, setBio] = useState(profile?.bio || "")
@@ -94,7 +95,7 @@ function ProfileForm() {
         Profile: { photoUrl },
       })
 
-      if (profile) {
+      if (profile && useAuthStore.getState().token === token) {
         setProfile({ ...profile, photoUrl })
       }
 
@@ -108,14 +109,18 @@ function ProfileForm() {
   }
 
   const handleSave = async () => {
-    if (!displayName.trim()) {
-      showFeedback(en ? "Enter a nickname" : "Ingresá un apodo", "error")
+    if (isSaving) return
+    if (!validNickname(displayName)) {
+      showFeedback(
+        en ? "Enter a nickname of 1 to 50 characters" : "Ingresá un apodo de 1 a 50 caracteres",
+        "error",
+      )
       return
     }
     setIsSaving(true)
 
     try {
-      const response = await profileService.updateMyProfile({
+      await profileService.updateMyProfile({
         Profile: {
           bio,
           ...(age.trim() ? { age: Number(age) } : {}),
@@ -132,14 +137,9 @@ function ProfileForm() {
         },
       })
 
-      if (response?.data?.User) {
-        setUser({ ...user, ...(response.data.User as any) })
-      }
-      if (response?.data) {
-        setProfile({ ...profile, ...(response.data.Profile as any) })
-      }
-
+      if (useAuthStore.getState().token !== token) return
       await useAuthStore.getState().refreshProfile()
+      if (useAuthStore.getState().token !== token) return
       showFeedback(en ? "Profile updated" : "Perfil actualizado correctamente", "success")
     } catch (error) {
       console.error("[v0] Error saving profile:")
@@ -159,7 +159,7 @@ function ProfileForm() {
     router.push("/")
   }
 
-  const initialLetters = `${user?.firstName?.[0] ?? ""}${user?.lastName?.[0] ?? ""}`.toUpperCase()
+  const initialLetters = displayName.trim().slice(0, 2).toUpperCase()
 
   return (
     <View style={styles.container}>
@@ -234,7 +234,7 @@ function ProfileForm() {
 
         {user?.username && <Text style={{ color: "#1DE3F2", marginBottom: 12 }}>@{user.username}</Text>}
         <ProfileField
-          label={en ? "Nickname *" : "Nombre visible *"}
+          label={en ? "Public nickname *" : "Apodo público *"}
           value={displayName}
           onChange={setDisplayName}
         />

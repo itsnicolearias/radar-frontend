@@ -1,3 +1,4 @@
+import { getSocket } from "@radar/api"
 import { AppState } from "react-native"
 import * as Location from "expo-location"
 export async function locateOnce(prompt = true) {
@@ -22,7 +23,19 @@ export async function locateOnce(prompt = true) {
   }
 }
 export function foreground(cb: (active: boolean) => void) {
-  const sub = AppState.addEventListener("change", (state) => cb(state === "active"))
-  cb(AppState.currentState === "active")
-  return () => sub.remove()
+  // iOS can briefly become inactive while the foreground permission sheet is open.
+  const sub = AppState.addEventListener("change", (state) => {
+    if (state !== "inactive") cb(state === "active")
+  })
+  const socket = getSocket()
+  const pause = () => cb(false)
+  const resume = () => cb(AppState.currentState === "active")
+  socket?.on("disconnect", pause)
+  socket?.on("connect", resume)
+  resume()
+  return () => {
+    sub.remove()
+    socket?.off("disconnect", pause)
+    socket?.off("connect", resume)
+  }
 }

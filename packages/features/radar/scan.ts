@@ -16,6 +16,17 @@ const rad = Math.PI / 180
 export function pageSize(size: number) {
   return size < 340 ? 8 : size < 390 ? 10 : 12
 }
+// A signal may be the only source of its author's card on a paginated response.
+export function peopleWithSenders(users: IRadarUser[], signals: Iterable<IRadarSignal>) {
+  const people = new Map(users.map((u) => [u.userId, u]))
+  for (const { senderId, Sender, distanceBand, sector, rank } of signals) {
+    if (Sender?.userId === senderId && !people.has(senderId)) {
+      people.set(senderId, { ...Sender, userId: senderId, distanceBand, sector, rank } as IRadarUser)
+    }
+  }
+  return people
+}
+
 export function collect(
   users: IRadarUser[],
   signals: Map<string, IRadarSignal>,
@@ -28,21 +39,9 @@ export function collect(
 ) {
   const all = new Map<string, Marker>()
   if (filter === "all" || filter === "people" || filter === "signals") {
-    const people = new Map(users.map((u) => [u.userId, u]))
-    for (const [userId, s] of signals) {
-      if (!people.has(userId) && s.Sender && s.Sender.userId === userId)
-        people.set(userId, {
-          ...s.Sender,
-          userId,
-          distanceBand: s.distanceBand,
-          sector: s.sector,
-          expiresAt: s.expiresAt,
-          rank: s.rank,
-        } as IRadarUser)
-    }
+    const people = peopleWithSenders(users, signals.values())
     for (const u of people.values()) {
       const signal = signals.get(u.userId)
-      if (u.expiresAt && Date.parse(u.expiresAt) <= now) continue
       if (u.userId === self || (filter === "signals" && !signal)) continue
       const b = u.distanceBand ?? signal?.distanceBand
       const sector = sectors.indexOf(u.sector ?? signal?.sector ?? "")

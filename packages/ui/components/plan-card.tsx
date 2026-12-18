@@ -13,7 +13,7 @@ const defaultTexts: PlanCardTexts = {
   title: "Plan Free",
   radarRangeLabel: "Radio del radar:",
   radarRangeValue: "10 km",
-  signalsLabel: "Senales:",
+  signalsLabel: "señales:",
   signalsValue: "1 cada 24h",
   visitors: "Ver ultimos 3 visitantes",
 };

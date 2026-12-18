@@ -41,8 +41,8 @@ import { AnimatePresence, motion } from "framer-motion"
 import { Radio, MapPin, RefreshCcw } from "lucide-react"
 import { RadarCompass } from "../../../../packages/ui/radar/radar-compass"
 import { useScan } from "@radar/features/radar/use-scan"
-import type { Marker } from "@radar/features/radar/scan"
-import { VisibilityNotice, LocationPrompt } from "@radar/ui/profile/account"
+import { peopleWithSenders, type Marker } from "@radar/features/radar/scan"
+import { LocationPrompt } from "@radar/ui/profile/account"
 import { Action, Stack, Copy } from "@radar/ui/events/controls"
 export default function RadarPage() {
   const t = useTranslations("dashboard.radar")
@@ -171,7 +171,7 @@ export default function RadarPage() {
 
       setPartial(!!hasMore)
       setFailed(false)
-      setNearbyUsers(users)
+      setNearbyUsers([...peopleWithSenders(users, signals).values()])
       setNearbyEvents(events)
       setNearbySignals(signals)
 
@@ -375,6 +375,11 @@ export default function RadarPage() {
     : scan.range + (partial ? (en ? " loaded · more may exist" : " cargados · puede haber más") : "")
   const controls = (
     <Stack>
+      <Copy kind="muted">
+        {en
+          ? "Approximate distance from the last recorded location."
+          : "Distancia aproximada según la última ubicación registrada."}
+      </Copy>
       {/* Filtro por tipo desactivado. El radar muestra todas las categorías. */}
       {/* <Stack row>
         {scan.options.map((o) => (
@@ -410,7 +415,10 @@ export default function RadarPage() {
             <span className="text-[#00FFB3]">{radius / 1000} km</span>
           </div>
           <h1 className="text-white font-bold">{t("title")}</h1>
-          <GhostButton onClick={toggleVisibility} isActive={!isVisible} />
+          <GhostButton
+            onClick={isVisible ? toggleVisibility : () => router.push("/" + locale + "/profile")}
+            isActive={!isVisible}
+          />
         </div>
 
         <div className="flex gap-2">
@@ -448,13 +456,16 @@ export default function RadarPage() {
         )}
       </AnimatePresence>
 
-      {!isVisible && <InvisibleBadge label={t("invisibleBadge")} />}
+      {user?.invisibleMode && <InvisibleBadge label={t("invisibleBadge")} />}
 
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         <div className="mx-auto w-full max-w-xl shrink-0 p-3">
-          {!isVisible && <VisibilityNotice en={en} />}
-          {isVisible && !currentLocation && (
-            <LocationPrompt en={en} agenda={() => router.push("/" + locale + "/events")} />
+          {!currentLocation && (
+            <LocationPrompt
+              en={en}
+              profile={() => router.push("/" + locale + "/profile")}
+              agenda={() => router.push("/" + locale + "/events")}
+            />
           )}
           {isVisible && currentLocation && controls}
         </div>

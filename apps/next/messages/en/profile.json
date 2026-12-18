@@ -9,7 +9,7 @@
       "saveError": "Error saving profile"
     },
     "fields": {
-      "displayName": "Display name *",
+      "displayName": "Public nickname *",
       "firstName": "First name *",
       "lastName": "Last name *",
       "age": "Age",

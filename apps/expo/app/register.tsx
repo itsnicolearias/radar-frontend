@@ -10,6 +10,7 @@ import {
   ScrollView,
   TouchableOpacity,
 } from "react-native"
+import { GoogleAuth } from "../components/GoogleAuth"
 import { useState } from "react"
 import { destination } from "@radar/features/events/agenda"
 import { useLocalSearchParams, useRouter } from "expo-router"
@@ -78,7 +79,12 @@ export default function RegisterScreen() {
   }
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView
+      automaticallyAdjustKeyboardInsets
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+    >
       <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
         <ArrowLeft size={24} color="#00FFB3" />
       </TouchableOpacity>
@@ -88,96 +94,98 @@ export default function RegisterScreen() {
         {en ? "Join Radar and start connecting" : "Unite a Radar y empezá a conectar"}
       </Text>
 
-      <View style={styles.form}>
-        <TextInput
-          style={styles.input}
-          placeholder={en ? "First name" : "Nombre"}
-          placeholderTextColor="#64748B"
-          value={firstName}
-          onChangeText={setFirstName}
-        />
-
-        <TextInput
-          style={styles.input}
-          placeholder={en ? "Last name" : "Apellido"}
-          placeholderTextColor="#64748B"
-          value={lastName}
-          onChangeText={setLastName}
-        />
-
-        <TextInput
-          style={styles.input}
-          placeholder="Email"
-          placeholderTextColor="#64748B"
-          value={email}
-          onChangeText={setEmail}
-          keyboardType="email-address"
-          autoCapitalize="none"
-        />
-
-        <View style={styles.passwordContainer}>
+      <GoogleAuth disabled={loading} next={next}>
+        <View style={styles.form}>
           <TextInput
-            style={styles.passwordInput}
-            placeholder={en ? "Password" : "Contraseña"}
+            style={styles.input}
+            placeholder={en ? "First name" : "Nombre"}
             placeholderTextColor="#64748B"
-            value={password}
-            onChangeText={setPassword}
-            secureTextEntry={!showPassword}
+            value={firstName}
+            onChangeText={setFirstName}
           />
-          <TouchableOpacity style={styles.eyeButton} onPress={() => setShowPassword(!showPassword)}>
-            {showPassword ? <Eye size={20} color="#C5C5C5" /> : <EyeOff size={20} color="#C5C5C5" />}
-          </TouchableOpacity>
-        </View>
 
-        <View style={styles.passwordContainer}>
           <TextInput
-            style={styles.passwordInput}
-            placeholder={en ? "Confirm password" : "Confirmar contraseña"}
+            style={styles.input}
+            placeholder={en ? "Last name" : "Apellido"}
             placeholderTextColor="#64748B"
-            value={confirmPassword}
-            onChangeText={setConfirmPassword}
-            secureTextEntry={!showConfirmPassword}
+            value={lastName}
+            onChangeText={setLastName}
           />
+
+          <TextInput
+            style={styles.input}
+            placeholder="Email"
+            placeholderTextColor="#64748B"
+            value={email}
+            onChangeText={setEmail}
+            keyboardType="email-address"
+            autoCapitalize="none"
+          />
+
+          <View style={styles.passwordContainer}>
+            <TextInput
+              style={styles.passwordInput}
+              placeholder={en ? "Password" : "Contraseña"}
+              placeholderTextColor="#64748B"
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry={!showPassword}
+            />
+            <TouchableOpacity style={styles.eyeButton} onPress={() => setShowPassword(!showPassword)}>
+              {showPassword ? <Eye size={20} color="#C5C5C5" /> : <EyeOff size={20} color="#C5C5C5" />}
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.passwordContainer}>
+            <TextInput
+              style={styles.passwordInput}
+              placeholder={en ? "Confirm password" : "Confirmar contraseña"}
+              placeholderTextColor="#64748B"
+              value={confirmPassword}
+              onChangeText={setConfirmPassword}
+              secureTextEntry={!showConfirmPassword}
+            />
+            <TouchableOpacity
+              style={styles.eyeButton}
+              onPress={() => setShowConfirmPassword(!showConfirmPassword)}
+            >
+              {showConfirmPassword ? <Eye size={20} color="#C5C5C5" /> : <EyeOff size={20} color="#C5C5C5" />}
+            </TouchableOpacity>
+          </View>
+
           <TouchableOpacity
-            style={styles.eyeButton}
-            onPress={() => setShowConfirmPassword(!showConfirmPassword)}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: acceptedTerms }}
+            style={styles.checkboxContainer}
+            onPress={() => setAcceptedTerms(!acceptedTerms)}
           >
-            {showConfirmPassword ? <Eye size={20} color="#C5C5C5" /> : <EyeOff size={20} color="#C5C5C5" />}
+            <View style={[styles.checkbox, acceptedTerms && styles.checkboxChecked]}>
+              {acceptedTerms && <Text style={styles.checkmark}>✓</Text>}
+            </View>
+            <View style={styles.checkboxTextContainer}>
+              <Text style={styles.checkboxText}>
+                {en
+                  ? "By creating an account, I confirm I’m over 18 and accept Radar’s "
+                  : "Al crear una cuenta, confirmo que soy mayor de 18 años y acepto los "}
+              </Text>
+              <TouchableOpacity onPress={() => router.push("/terms-conditions")}>
+                <Text style={styles.link}>{en ? "Terms and conditions" : "Términos y Condiciones"}</Text>
+              </TouchableOpacity>
+              <Text style={styles.checkboxText}>{en ? " and " : " y la "}</Text>
+              <TouchableOpacity onPress={() => router.push("/privacy-policy")}>
+                <Text style={styles.link}>{en ? "Privacy policy" : "Política de Privacidad"}</Text>
+              </TouchableOpacity>
+              <Text style={styles.checkboxText}>{en ? "." : " de Radar."}</Text>
+            </View>
           </TouchableOpacity>
-        </View>
 
-        <TouchableOpacity
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: acceptedTerms }}
-          style={styles.checkboxContainer}
-          onPress={() => setAcceptedTerms(!acceptedTerms)}
-        >
-          <View style={[styles.checkbox, acceptedTerms && styles.checkboxChecked]}>
-            {acceptedTerms && <Text style={styles.checkmark}>✓</Text>}
-          </View>
-          <View style={styles.checkboxTextContainer}>
-            <Text style={styles.checkboxText}>
-              {en
-                ? "By creating an account, I confirm I’m over 18 and accept Radar’s "
-                : "Al crear una cuenta, confirmo que soy mayor de 18 años y acepto los "}
+          <Pressable style={styles.button} onPress={handleRegister} disabled={loading}>
+            <Text style={styles.buttonText}>
+              {loading ? (en ? "Loading…" : "Cargando...") : en ? "Sign up" : "Registrarme"}
             </Text>
-            <TouchableOpacity onPress={() => router.push("/terms-conditions")}>
-              <Text style={styles.link}>{en ? "Terms and conditions" : "Términos y Condiciones"}</Text>
-            </TouchableOpacity>
-            <Text style={styles.checkboxText}>{en ? " and " : " y la "}</Text>
-            <TouchableOpacity onPress={() => router.push("/privacy-policy")}>
-              <Text style={styles.link}>{en ? "Privacy policy" : "Política de Privacidad"}</Text>
-            </TouchableOpacity>
-            <Text style={styles.checkboxText}>{en ? "." : " de Radar."}</Text>
-          </View>
-        </TouchableOpacity>
-
-        <Pressable style={styles.button} onPress={handleRegister} disabled={loading}>
-          <Text style={styles.buttonText}>
-            {loading ? (en ? "Loading…" : "Cargando...") : en ? "Sign up" : "Registrarme"}
-          </Text>
-        </Pressable>
-      </View>
+          </Pressable>
+        </View>
+      </GoogleAuth>
     </ScrollView>
   )
 }

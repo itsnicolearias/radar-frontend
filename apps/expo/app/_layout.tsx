@@ -2,7 +2,7 @@ import * as React from "react"
 import { Stack, useRouter } from "expo-router"
 import { StatusBar } from "expo-status-bar"
 import { useEffect } from "react"
-import { useAuthStore, useGeolocation, useNotifications } from "@radar/features"
+import { useAuthStore, useNotifications } from "@radar/features"
 
 import { FeedbackMotionProvider } from "@radar/ui/feedback/motion-provider.native"
 import { NotificationToast } from "@radar/ui/feedback/notification-toast.native"
@@ -39,9 +39,6 @@ function AppProviders({ children }: { children: React.ReactNode }) {
   }, [rehydrate, logout, router])
 
   useSyncUnreadMessages()
-
-  // Enable geolocation tracking when authenticated
-  useGeolocation(isAuthenticated)
 
   // Setup notifications
   useNotifications()

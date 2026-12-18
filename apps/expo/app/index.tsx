@@ -139,7 +139,7 @@ export default function WelcomeScreen() {
           transition={{ duration: 600, delay: 150 }}
           style={styles.subtitle}
         >
-          {en ? "See who’s nearby in real time" : "Descubrí quién está cerca de vos en tiempo real"}
+          {en ? "Discover people and plans nearby" : "Descubrí personas y planes cerca de vos"}
         </MotiText>
       </View>
 
