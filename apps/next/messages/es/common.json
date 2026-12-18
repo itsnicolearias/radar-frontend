@@ -8,73 +8,61 @@
     "brand": "Radar",
     "nav": {
       "features": "Funcionalidades",
-      "events": "Eventos",
-      "login": "Iniciar sesion",
-      "register": "Registrarse"
-    },
-    "hero": {
-      "title": "Descubri quien esta cerca tuyo, en tiempo real.",
-      "subtitle": "Explora tu entorno, conecta con personas cercanas y descubre eventos locales sin esperar. Todo sucede ahora, a un toque de distancia.",
-      "cta": "Unite a Radar ahora"
+      "events": "Eventos"
     },
     "about": {
-      "title": "Que es Radar",
-      "text": "Radar te muestra personas que estan fisicamente cerca tuyo en tiempo real, sin swipe ni algoritmos misteriosos. Explora tu entorno, descubre quien esta cerca, chatea y encuentra planes en tu ciudad de forma espontanea y directa."
+      "title": "¿Qué es Radar?",
+      "text": "Radar te muestra personas que están físicamente cerca tuyo en tiempo real, sin swipe ni algoritmos misteriosos. Explorá tu entorno, descubrí quién está cerca, chateá y encontrá planes en tu ciudad de forma espontánea y directa."
     },
     "features": {
       "title": "Funcionalidades principales",
       "items": {
         "realTime": {
           "title": "Radar en tiempo real",
-          "description": "Ve quien esta cerca y donde esta en este instante."
+          "description": "Mirá quién está cerca y dónde está en este instante."
         },
         "profiles": {
           "title": "Perfiles completos",
-          "description": "Mira fotos, edad e intereses. Decidi con quien quieres conversar."
+          "description": "Mirá fotos, edad e intereses. Decidí con quién querés conversar."
         },
         "chats": {
-          "title": "Chats instantaneos",
-          "description": "Conecta con personas del entorno sin pasos complicados."
+          "title": "Chats instantáneos",
+          "description": "Conectá con personas del entorno sin pasos complicados."
         },
         "nearbyEvents": {
           "title": "Eventos cercanos",
-          "description": "Descubri conciertos, meetups y actividades que estan pasando cerca."
+          "description": "Descubrí conciertos, meetups y actividades que están pasando cerca."
         },
         "privacy": {
           "title": "Privacidad total",
-          "description": "Comparte solo lo que vos eliges. Modo invisible cuando lo necesites."
+          "description": "Compartí solo lo que vos elijas. Modo invisible cuando lo necesites."
         },
         "geolocation": {
-          "title": "Geolocalizacion util",
-          "description": "Radar muestra presencia real sin exponer tu ubicacion exacta publicamente."
+          "title": "Geolocalización útil",
+          "description": "Radar muestra presencia real sin exponer tu ubicación exacta públicamente."
         }
       }
     },
     "events": {
       "title": "Eventos cerca tuyo",
-      "heading": "Planes que estan pasando ahora",
-      "text": "Conectate con eventos populares cerca tuyo. Filtra por categorias y distancia, y empieza conversaciones con gente interesada antes de llegar.",
+      "heading": "Planes que están pasando ahora",
+      "text": "Conectate con eventos populares cerca tuyo. Filtrá por categorías y distancia y empezá conversaciones con gente interesada antes de llegar.",
       "benefits": {
-        "one": "Filtra por categorias y distancia",
-        "two": "Mira cuantas personas estan interesadas",
-        "three": "Empieza conversaciones antes de llegar",
-        "four": "Descubri planes activos en este momento"
+        "one": "Filtrá por categorías y distancia",
+        "two": "Mirá cuántas personas están interesadas",
+        "three": "Empezá conversaciones antes de llegar",
+        "four": "Descubrí planes activos en este momento"
       },
       "cards": {
         "concert": "Concierto en el parque",
         "meetup": "Meetup de emprendedores",
-        "fair": "Feria gastronomica",
+        "fair": "Feria gastronómica",
         "distanceKm": "{distance} km",
         "away": "A {distance}",
         "interested": "{count} interesados"
       }
     },
     "ui": {
-      "markers": {
-        "one": "A",
-        "two": "B",
-        "three": "C"
-      },
       "social": {
         "instagram": "IG",
         "x": "X",
@@ -82,12 +70,12 @@
       }
     },
     "footer": {
-      "tagline": "Descubri quien esta cerca tuyo",
+      "tagline": "Descubrí quién está cerca tuyo",
       "product": "Producto",
       "legal": "Legal",
       "follow": "Seguinos",
       "privacy": "Privacidad",
-      "terms": "Terminos",
+      "terms": "Términos",
       "copyright": "© 2025 Radar. Todos los derechos reservados."
     }
   },

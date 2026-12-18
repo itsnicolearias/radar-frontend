@@ -1,319 +1,193 @@
-"use client"
-
-import { View, Text, StyleSheet, Dimensions, Pressable, Platform } from "react-native"
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native"
+import { SafeAreaView } from "react-native-safe-area-context"
 import { Link } from "expo-router"
 import { LinearGradient } from "expo-linear-gradient"
-import { MotiView, MotiText } from "moti"
-import { Easing } from "react-native-reanimated"
+import { ArrowRight, ArrowUpRight, MessageSquare, Radio } from "lucide-react-native"
+import Svg, { Circle, Defs, Path, Pattern, RadialGradient, Rect, Stop } from "react-native-svg"
+import { landingMessages, steps } from "@radar/features/landing/demo"
+import { radarMotion } from "@radar/ui/radar/radar-motion"
+import { LandingRadar } from "../components/LandingRadar"
 
-const { width, height } = Dimensions.get("window")
-const GLOW_SIZE = Math.max(width, height) * 1.2
+const copy = landingMessages("es")
+const mint = radarMotion.green
+const aqua = "#2debd8"
+const white = "#f5fffc"
 
-// cantidad de partículas igual a Next.js
-const PARTICLES = Array.from({ length: 12 }).map((_, i) => ({
-  id: i,
-  x: Math.random() * 100,
-  y: Math.random() * 100,
-  delay: i * 500,
-}))
-
-export default function WelcomeScreen() {
+function BrandIcon({ color }: { color: string }) {
   return (
-    <View style={styles.container}>
-      {/* Glow central como en Next */}
-      <View style={[styles.radialGlow, { pointerEvents: "none" }]} />
+    <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke={color}>
+      <Circle cx={12} cy={12} r={9} />
+      <Circle cx={12} cy={12} r={4} />
+      <Path d="M12 12 22 2" strokeWidth={1.7} strokeLinecap="round" />
+    </Svg>
+  )
+}
 
-      {/* Partículas animadas */}
-      {PARTICLES.map((p) => (
-        <MotiView
-          key={p.id}
-          from={{ translateY: 0, opacity: 0.2, scale: 1 }}
-          animate={{
-            translateY: -30,
-            opacity: 0.6,
-            scale: 1.5,
-          }}
-          transition={{
-            duration: 3000,
-            delay: p.delay,
-            repeat: Infinity,
-            easing: Easing.inOut(Easing.ease),
-          }}
-          style={[
-            styles.particle,
-            { left: `${p.x}%`, top: `${p.y}%`, pointerEvents: "none" },
-          ]}
-        />
-      ))}
+const stepIcons = { explore: BrandIcon, signal: Radio, chat: MessageSquare }
 
-      {/* CONTENIDO */}
-      <View style={styles.content}>
-        {/* Radar container */}
-        <View style={styles.radarContainer}>
-          {/* Anillos respirando */}
-          {[1, 2, 3].map((ring) => (
-            <MotiView
-              key={ring}
-              from={{ opacity: 0.2 }}
-              animate={{ opacity: 0.5 }}
-              transition={{
-                duration: 3000,
-                repeat: Infinity,
-                delay: ring * 300,
-                easing: Easing.inOut(Easing.ease),
-              }}
-              style={[
-                styles.ring,
-                {
-                  width: `${100 - ring * 20}%`,
-                  height: `${100 - ring * 20}%`,
-                  top: `${ring * 10}%`,
-                  left: `${ring * 10}%`,
-                  pointerEvents: "none",
-                },
-              ]}
-            />
-          ))}
-
-          {/* Sonar wave */}
-          <MotiView
-            from={{ scale: 0.3, opacity: 0.6 }}
-            animate={{ scale: 2, opacity: 0 }}
-            transition={{
-              duration: 3000,
-              repeat: Infinity,
-              easing: Easing.out(Easing.ease),
-            }}
-            style={[styles.sonarWave, { pointerEvents: "none" }]}
-          />
-
-          {/* Punto central */}
-          <MotiView
-            from={{
-              scale: 1,
-              shadowRadius: 10,
-            }}
-            animate={{
-              scale: 1.2,
-              shadowRadius: 20,
-            }}
-            transition={{
-              duration: 2000,
-              repeat: Infinity,
-              easing: Easing.inOut(Easing.ease),
-            }}
-            style={[
-              styles.centerDot,
-              Platform.OS === "web" ? { boxShadow: "0 0 20px rgba(255,0,92,0.8)" } : {},
-              { pointerEvents: "none" },
-            ]}
-          />
-
-          {/* Scan line giratoria */}
-          <MotiView
-            from={{ rotate: "0deg" }}
-            animate={{ rotate: "360deg" }}
-            transition={{
-              duration: 8000,
-              repeat: Infinity,
-              easing: Easing.linear,
-            }}
-            style={[styles.scanWrapper, { pointerEvents: "none" }]}
-          >
-              <View style={[styles.scanLine, { pointerEvents: "none" }]} />
-          </MotiView>
-        </View>
-
-        {/* Título */}
-        <MotiText
-          from={{ opacity: 0, translateY: 20 }}
-          animate={{ opacity: 1, translateY: 0 }}
-          transition={{ duration: 600 }}
-          style={styles.title}
-        >
-          RADAR
-        </MotiText>
-
-        {/* Subtítulo */}
-        <MotiText
-          from={{ opacity: 0, translateY: 20 }}
-          animate={{ opacity: 1, translateY: 0 }}
-          transition={{ duration: 600, delay: 150 }}
-          style={styles.subtitle}
-        >
-          Descubrí quién está cerca de vos en tiempo real
-        </MotiText>
-      </View>
-
-      {/* Botones */}
-      <View style={styles.buttonContainer}>
-        {/* Registrarme */}
-        <MotiView
-          from={{ opacity: 0, translateY: 20 }}
-          animate={{ opacity: 1, translateY: 0 }}
-          transition={{ duration: 600, delay: 300 }}
-        >
-          <Link href="/register" asChild>
-            <Pressable style={styles.primaryButton}>
-              <LinearGradient
-                colors={["#00FFB3", "#1DE3F2"]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.primaryGradient}
-              >
-                <Text style={styles.primaryButtonText}>Registrarme</Text>
-              </LinearGradient>
-            </Pressable>
-          </Link>
-        </MotiView>
-
-        {/* Iniciar sesión */}
-        <MotiView
-          from={{ opacity: 0, translateY: 20 }}
-          animate={{ opacity: 1, translateY: 0 }}
-          transition={{ duration: 600, delay: 450 }}
-        >
-          <Link href="/login" asChild>
-            <Pressable style={styles.secondaryButton}>
-              <Text style={styles.secondaryButtonText}>Iniciar sesión</Text>
-            </Pressable>
-          </Link>
-        </MotiView>
-      </View>
+function Grid() {
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Svg width="100%" height="100%">
+        <Defs>
+          <Pattern id="grid" width={36} height={36} patternUnits="userSpaceOnUse">
+            <Path d="M0 36V0H36" stroke="#b8ffeb" strokeOpacity={0.08} />
+          </Pattern>
+          <RadialGradient id="glow" cx="50%" cy="70%" rx="60%" ry="55%">
+            <Stop offset="0" stopColor="#002f24" />
+            <Stop offset="1" stopColor="#020806" />
+          </RadialGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill="url(#glow)" />
+        <Rect width="100%" height="100%" fill="url(#grid)" />
+      </Svg>
     </View>
   )
 }
 
+export default function WelcomeScreen() {
+  const { width } = useWindowDimensions()
+  const fontSize = Math.min(46, width * 0.102)
+
+  return (
+    <SafeAreaView style={styles.screen}>
+      <ScrollView>
+        <View style={styles.header}>
+          <View style={styles.row}>
+            <View style={styles.brand}>
+              <BrandIcon color="#001b14" />
+            </View>
+            <Text style={styles.name}>Radar</Text>
+          </View>
+          <Link href="/login" asChild>
+            <Pressable style={styles.row}>
+              <Text style={styles.login}>{copy.login}</Text>
+              <ArrowUpRight color={white} size={16} />
+            </Pressable>
+          </Link>
+        </View>
+        <View style={styles.hero}>
+          <Grid />
+          <View style={styles.row}>
+            <Radio size={27} strokeWidth={1.5} color={aqua} />
+            <Text style={styles.eyebrow}>{copy.eyebrow}</Text>
+          </View>
+          <Text accessibilityRole="header" style={[styles.title, { fontSize, lineHeight: fontSize * 1.08 }]}>
+            {copy.title}
+            {"\n"}
+            {copy.plans}
+            {"\n"}
+            <Text style={{ color: aqua }}>{copy.nearby}</Text>
+          </Text>
+          <Text style={styles.subtitle}>{copy.subtitle}</Text>
+          <Link href="/register" asChild>
+            <Pressable style={styles.cta}>
+              <LinearGradient
+                colors={[mint, "#31e7db"]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={[styles.row, styles.gradient]}
+              >
+                <Text style={styles.action}>{copy.cta}</Text>
+                <ArrowRight size={18} color="#001610" />
+              </LinearGradient>
+            </Pressable>
+          </Link>
+          <LandingRadar size={Math.min(340, width * 0.79)} />
+          <Text style={styles.hint}>{copy.hint}</Text>
+        </View>
+        <View style={styles.how}>
+          <Text accessibilityRole="header" style={styles.heading}>
+            {copy.how}
+          </Text>
+          {steps.map((step, index) => {
+            const Icon = stepIcons[step]
+            return (
+              <View key={step} style={[styles.step, index > 0 && styles.separator]}>
+                <View style={styles.icon}>
+                  <Icon color={mint} size={26} strokeWidth={1.5} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.stepTitle}>{copy[step].title}</Text>
+                  <Text style={styles.description}>{copy[step].text}</Text>
+                </View>
+              </View>
+            )
+          })}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  )
+}
+
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#000",
+  screen: { flex: 1, backgroundColor: "#020806" },
+  header: {
+    flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 24,
-    paddingVertical: 32,
+    flexWrap: "wrap",
+    paddingHorizontal: 23,
+    minHeight: 65,
+    borderBottomWidth: 1,
+    borderColor: "#1b2a26",
   },
-  radialGlow: {
-    position: "absolute",
-    width: GLOW_SIZE,
-    height: GLOW_SIZE,
-    borderRadius: GLOW_SIZE / 2,
-    backgroundColor: "rgba(0, 255, 179, 0.15)",
-    top: (height - GLOW_SIZE) / 2,
-    left: (width - GLOW_SIZE) / 2,
-    zIndex: 0,
-  },
-  particle: {
-    position: "absolute",
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: "#00FFB3",
-  },
-  content: {
-    flex: 1,
-    justifyContent: "center",
+  row: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, minHeight: 44 },
+  brand: {
+    width: 32,
+    height: 32,
+    backgroundColor: mint,
+    borderRadius: 16,
     alignItems: "center",
+    justifyContent: "center",
+  },
+  name: { marginLeft: 4, color: white, fontSize: 22, fontWeight: "700", letterSpacing: -1 },
+  login: { fontWeight: "600", color: white, fontSize: 14 },
+  hero: { alignItems: "center", paddingTop: 20, paddingBottom: 28, paddingHorizontal: 22 },
+  eyebrow: {
+    color: aqua,
+    marginLeft: 10,
+    letterSpacing: 1.7,
+    fontSize: 11,
+    textTransform: "uppercase",
+    fontWeight: "700",
+  },
+  title: { color: white, fontWeight: "700", letterSpacing: -1.5, textAlign: "center" },
+  subtitle: { textAlign: "center", marginTop: 18, maxWidth: 315, color: "#bdcfc9", fontSize: 16, lineHeight: 23 },
+  cta: { marginTop: 26, width: "100%", maxWidth: 385, borderRadius: 99, overflow: "hidden" },
+  gradient: { minHeight: 52, padding: 10 },
+  action: { flexShrink: 1, fontSize: 16, fontWeight: "700", color: "#001610" },
+  hint: { marginTop: 20, fontSize: 13, color: "#bdcfc9", textAlign: "center" },
+  how: { padding: 23, backgroundColor: "#08110f" },
+  heading: {
+    textAlign: "center",
+    fontSize: 28,
+    letterSpacing: -1,
+    color: white,
+    fontWeight: "700",
+    marginBottom: 12,
+  },
+  step: {
+    flexDirection: "row",
+    width: "100%",
+    maxWidth: 460,
+    alignSelf: "center",
     gap: 16,
-    zIndex: 10,
+    minHeight: 85,
+    paddingVertical: 11,
   },
-  radarContainer: {
-    width: 192,
-    height: 192,
-    marginBottom: 32,
-    position: "relative",
-  },
-  ring: {
-    position: "absolute",
-    borderWidth: 2,
-    borderColor: "rgba(0, 255, 179, 0.3)",
-    borderRadius: 9999,
-  },
-  sonarWave: {
-    position: "absolute",
-    inset: 0,
-    borderWidth: 2,
-    borderColor: "#00FFB3",
-    borderRadius: 9999,
-  },
-  centerDot: {
-  position: "absolute",
-  width: 24,
-  height: 24,
-  borderRadius: 12,
-  backgroundColor: "#FF005C",
-  shadowColor: "#FF005C",
-  shadowOffset: { width: 0, height: 0 },
-  shadowOpacity: 0.8,
-  shadowRadius: 20,
-
-  // centrado PERFECTO
-  top: 84,   // (192 - 24) / 2
-  left: 84,  // (192 - 24) / 2
-},
-  scanWrapper: {
-    position: "absolute",
-    inset: 0,
-  },
-  scanLine: {
-  position: "absolute",
-  top: 84,    // mismo centro real
-  left: 96,   // OJO → porque la línea mide 2px de ancho y se centra con translateX
-  width: 2,
-  height: 96,
-  backgroundColor: "rgba(0, 255, 179, 0.8)",
-
-  transform: [
-    { translateX: -1 },   // centrar
-    { translateY: -96 },  // origen en base
-  ],
-},
-
-  title: {
-    color: "#fff",
-    fontSize: 40,
-    fontWeight: "800",
-    textAlign: "center",
-  },
-  subtitle: {
-    color: "#ffffffcc",
-    fontSize: 16,
-    textAlign: "center",
-    maxWidth: width * 0.75,
-  },
-  buttonContainer: {
-    width: "100%",
-    gap: 12,
-    marginBottom: 16,
-  },
-  primaryButton: {
-    width: "100%",
-    height: 56,
-    borderRadius: 9999,
-    overflow: "hidden",
-  },
-  primaryGradient: {
-    flex: 1,
-    justifyContent: "center",
+  separator: { borderTopWidth: 1, borderColor: "#233530" },
+  icon: {
+    width: 43,
+    height: 43,
+    marginTop: 5,
+    borderRadius: 22,
     alignItems: "center",
-  },
-  primaryButtonText: {
-    color: "#000",
-    fontSize: 16,
-    fontWeight: "700",
-  },
-  secondaryButton: {
-    width: "100%",
-    height: 56,
-    borderRadius: 9999,
-    borderWidth: 2,
-    borderColor: "#00FFB3",
     justifyContent: "center",
-    alignItems: "center",
+    backgroundColor: "#00251c",
+    borderWidth: 1,
+    borderColor: "#085b47",
   },
-  secondaryButtonText: {
-    color: "#00FFB3",
-    fontSize: 16,
-    fontWeight: "700",
-  },
+  stepTitle: { color: white, fontWeight: "700", fontSize: 17, lineHeight: 22 },
+  description: { marginTop: 3, fontSize: 14, lineHeight: 19, color: "#bdcfc9" },
 })
