@@ -1,18 +1,21 @@
 "use client";
 
+import {proximityLabel} from "@radar/features/radar/proximity"
+import {PrivateReply,RequestButton} from "./private-actions"
 import { SignalCard } from "../signals/signal-card"
 import { SignalBadge } from "../signals/signal-pulse"
 import { signalStyle } from "../radar/radar-motion"
 import type { SignalViewFeedback } from "./signal-view-feedback"
 import { motion, useIsPresent } from "framer-motion";
-import { MessageCircle, User, Heart, Clock } from "lucide-react";
+import { User } from "lucide-react";
 import type { IRadarSignal } from "@radar/types";
 import React from "react";
 import { formatDistance } from "../../../lib/utils/format-distance";
-import { useConnectionStore, useUIStore } from "@radar/features";
+import { useUIStore } from "@radar/features";
 import { FeedbackDialog } from "../feedback/dialog"
 
 interface SignalDetailModalProps {
+  en: boolean;
   viewFeedback?: SignalViewFeedback
   isAuthor?: boolean
   signal: IRadarSignal;
@@ -21,7 +24,6 @@ interface SignalDetailModalProps {
   onRespond: (signal: IRadarSignal) => void;
   onViewProfile: () => void;
   isUserConnected?: boolean;
-  sendConnection?: () => void;
   isConnectionPending: () => boolean;
   labels?: {
     respondSignal: string;
@@ -33,6 +35,7 @@ interface SignalDetailModalProps {
 }
 
 export const SignalDetailModal: React.FC<SignalDetailModalProps> = ({
+  en,
   signal,
   age,
   isAuthor,
@@ -41,15 +44,13 @@ export const SignalDetailModal: React.FC<SignalDetailModalProps> = ({
   onRespond,
   onViewProfile,
   isUserConnected,
-  sendConnection,
   isConnectionPending,
   labels,
 }) => {
-  const [isAnimating, setIsAnimating] = React.useState(false);
-  const connected = isUserConnected ? isUserConnected : false;
+  const connected=!!isUserConnected
   const present = useIsPresent()
   const { openModal, closeModal } = useUIStore();
-  const { getLocalConnectionState, setLocalConnectionState } = useConnectionStore();
+
 
   const t = labels ?? {
     respondSignal: "Responder señal",
@@ -57,18 +58,6 @@ export const SignalDetailModal: React.FC<SignalDetailModalProps> = ({
     sendRequest: "Enviar solicitud",
     viewProfile: "Ver perfil",
     close: "Cerrar",
-  };
-
-  const localState = getLocalConnectionState(signal.senderId);
-  const isPending = localState === "pending" || isConnectionPending();
-
-  const handleSendConnection = () => {
-    if (sendConnection) {
-      setIsAnimating(true);
-      sendConnection();
-      setLocalConnectionState(signal.senderId, "pending");
-      setTimeout(() => setIsAnimating(false), 600);
-    }
   };
 
   React.useEffect(() => {
@@ -79,8 +68,8 @@ export const SignalDetailModal: React.FC<SignalDetailModalProps> = ({
 
   return (
     <FeedbackDialog onClose={onClose} label={signal.Sender?.displayName ?? "Radar"} dismissOnBackdrop
-      overlayClass="fixed inset-0 bg-black/90 backdrop-blur-sm z-[9999] flex items-center justify-center p-8"
-      panelClass="bg-[#0F2B33] rounded-3xl p-6 w-full max-w-sm border border-[#00FFB3]/30 shadow-2xl"
+      overlayClass="fixed inset-0 bg-black/90 backdrop-blur-sm z-[9999] flex items-center justify-center p-4"
+      panelClass="max-h-[90dvh] overflow-y-auto bg-[#0F2B33] rounded-3xl p-6 w-full max-w-sm border border-[#00FFB3]/30 shadow-2xl"
     >
         <div className="flex flex-col items-center mb-6">
           <div className="relative mb-3">
@@ -95,41 +84,15 @@ export const SignalDetailModal: React.FC<SignalDetailModalProps> = ({
           </div>
           <h3 className="text-white font-bold text-lg">{signal.Sender?.displayName}</h3>
           <p className="text-[#1DE3F2] text-sm flex items-center gap-1">
-            <span>{formatDistance(signal.distance)}</span>
+            <span>{proximityLabel(signal,en)}</span>
           </p>
         </div>
 
         <div className="mb-2"><SignalCard signal={signal} age={age} feedback={viewFeedback} /></div>
 
         {!isAuthor && !viewFeedback?.unavailable && <div className="space-y-3">
-          {connected ? (
-            <button
-              onClick={() => onRespond(signal)}
-              className="w-full h-12 rounded-full bg-gradient-to-r from-[#00FFB3] to-[#1DE3F2] text-black font-semibold hover:shadow-lg transition-all duration-300 shadow-[#00FFB3]/30 flex items-center justify-center gap-2"
-            >
-              <MessageCircle className="w-5 h-5" />
-              {t.respondSignal}
-            </button>
-          ) : isPending ? (
-            <button
-              className="flex-1 h-14 rounded-full border border-yellow-500/30 flex items-center justify-center gap-2 bg-yellow-500/10 text-yellow-500 font-medium cursor-not-allowed"
-              disabled
-            >
-              <Clock className="w-5 h-5" />
-              {t.pending}
-            </button>
-          ) : (
-            <motion.button
-              onClick={handleSendConnection}
-              className="w-full h-12 rounded-full border border-[#FF005C]/30 text-[#FF005C] font-semibold hover:bg-[#FF005C]/10 transition-all flex items-center justify-center gap-2 bg-[#1A1A1A]"
-              animate={isAnimating ? { scale: [1, 1.05, 1] } : {}}
-              transition={{ duration: 0.3 }}
-            >
-              <Heart className="w-5 h-5" />
-              {t.sendRequest}
-            </motion.button>
-          )}
-
+          <PrivateReply key={signal.signalId} signal={signal} en={en} open={()=>onRespond(signal)}/>
+          {!connected&&<RequestButton id={signal.senderId} pending={isConnectionPending()} en={en}/>}
           <button
             onClick={onViewProfile}
             className="w-full h-12 rounded-full bg-[#1A1A1A] border border-[#00FFB3]/30 text-white font-medium hover:bg-[#1A1A1A]/80 transition-all flex items-center justify-center gap-2"

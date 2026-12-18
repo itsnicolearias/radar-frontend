@@ -115,10 +115,10 @@ function GoogleButton({ locale, onCredential, onCancel, unavailable, loading, po
   )
 }
 
-export function GoogleAuth({ children, disabled }: { children: ReactNode; disabled: boolean }) {
+export function GoogleAuth({ children, disabled, next }: { children: ReactNode; disabled: boolean; next: string }) {
   const locale = useLocale()
   const router = useRouter()
-  const auth = useGoogleAuth(locale, () => router.replace(`/${locale}/radar`))
+  const auth = useGoogleAuth(locale, () => router.replace(`/${locale}${next}`))
   const { labels, registration, link, busy } = auth
   // GIS has no reliable popup-close event. Cancel explicitly and invalidate its old callback.
   const [attempt, setAttempt] = useState(0)

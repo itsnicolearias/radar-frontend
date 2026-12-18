@@ -30,9 +30,9 @@ function GoogleIcon() {
   )
 }
 
-export function GoogleAuth({ children, disabled }: { children: ReactNode; disabled: boolean }) {
+export function GoogleAuth({ children, disabled, next }: { children: ReactNode; disabled: boolean; next: string }) {
   const router = useRouter()
-  const auth = useGoogleAuth(Intl.DateTimeFormat().resolvedOptions().locale, () => router.replace("/radar"))
+  const auth = useGoogleAuth(Intl.DateTimeFormat().resolvedOptions().locale, () => router.replace(next as never))
   const { labels, registration, link, busy } = auth
   if (!webClientId || Platform.OS === "web" || (Platform.OS === "ios" && !iosClientId)) return children
 

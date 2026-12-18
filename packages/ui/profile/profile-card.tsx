@@ -82,7 +82,7 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
             <MapPin className="w-4 h-4" />
             <span>{location}</span>
           </div>
-        ) : (
+        ) : t.near && (
           <div className="flex items-center gap-1 text-sm text-gray-300">
             <MapPin className="w-4 h-4" />
             <span>{t.near}</span>

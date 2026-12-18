@@ -1,4 +1,5 @@
 // src/lib/axiosClient.ts
+import {sanitizeLocation} from "../../packages/features/radar/proximity"
 import axios from "axios"
 import { emitLogout } from "../../packages/common/event-bus"
 import { API_BASE_URL } from "@radar/config"
@@ -56,7 +57,7 @@ async function removeToken(): Promise<void> {
 }
 
 // A failed sign-in is not an expired session. Linking supplies a fresh, explicit JWT.
-const authRequests = new Set(["/auth/google", "/auth/google/link", "/auth/login", "/auth/register"])
+const authRequests = new Set(["/auth/google", "/auth/google/link", "/auth/login", "/auth/register", "/auth/forgot-password", "/auth/reset-password"])
 
 // Request interceptor - supports async token retrieval
 axiosRequestor.interceptors.request.use(
@@ -79,13 +80,13 @@ axiosRequestor.interceptors.request.use(
 
 // Response interceptor for error handling
 axiosRequestor.interceptors.response.use(
-  (response) => response,
+  (response) => {sanitizeLocation(response.data);return response},
   async (error) => {
     if (error?.response?.status === 401 && !authRequests.has(error.config?.url)) {
       try {
         // A profile lookup can use a new JWT before it becomes the stored session.
         const token = await getToken()
-        if (error.config?.headers?.Authorization !== `Bearer ${token}`) return Promise.reject(error)
+        if (!token || error.config?.headers?.Authorization !== `Bearer ${token}`) return Promise.reject(error)
         await removeToken()
       } catch (e) {
         // ignore

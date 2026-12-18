@@ -1,5 +1,7 @@
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || process.env.EXPO_PUBLIC_API_URL
 
+export const APP_ORIGIN = new URL(process.env.NEXT_PUBLIC_APP_URL || process.env.EXPO_PUBLIC_APP_URL || "https://use-radar.vercel.app").origin
+
 export const THEME = {
   colors: {
     primary: "#00FFB3", // Neon green

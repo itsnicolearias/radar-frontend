@@ -36,7 +36,7 @@ export function safeEventUrl(value?: string | null) {
 
   try {
     const hostname = new URL(origin.toLowerCase()).hostname
-    if (hostname) return { hostname, href: new URL(input).href }
+    if (hostname && hostname.replace(/\.$/, '') !== 'chat.whatsapp.com') return { hostname, href: new URL(input).href }
   } catch {
     return undefined
   }
@@ -66,7 +66,7 @@ export function eventPresentation(event: IEventResponse, locale = "es-AR") {
     (sourceType === "community" ? event.Organizer?.displayName?.trim() : undefined)
   const source = safeEventUrl(event.sourceUrl)
   const tickets = safeEventUrl(event.ticketUrl)
-  const interestedCount = event.interestedCount ?? event.attendeesCount ??
+  const interestedCount = event.interestCount ?? event.interestedCount ?? event.attendeesCount ??
     (event.interestedCount === null ? undefined : event.InterestedUsers?.length)
 
   const verifiedLegacyImport = event.imageAuthorized == null && event.publicationStatus === "published" &&

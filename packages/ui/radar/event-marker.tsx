@@ -27,7 +27,7 @@ export function EventMarker({ event, position, onClick, ...feedback }: EventMark
       <MarkerMotion id={`event:${event.eventId}`} color={r.pink} {...feedback}>
         <motion.button
           type="button"
-          aria-label={event.title}
+          aria-label={event.eventType === "plan" ? `Plan · ${event.title}` : event.title}
           className="flex size-full cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#FF9CBD]"
           style={{ backgroundColor: eventMarker.background, color: eventMarker.icon }}
           animate={{ scale: 1, boxShadow: eventMarker.glow }}

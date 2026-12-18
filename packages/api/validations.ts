@@ -35,30 +35,67 @@ export type RegisterInput = z.infer<typeof registerSchema>
 export type LoginInput = z.infer<typeof loginSchema>
 export type ProfileInput = z.infer<typeof profileSchema>
 
+export const groupInvitation = z
+  .string()
+  .regex(/^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9_-]{10,64}$/, "invalidGroup")
+
 const eventFields = z.object({
+  eventType: z.enum(["event", "plan"]).optional(),
+  imageUrl: z
+    .url({ protocol: /^https$/ })
+    .refine((s) => {
+      const url = new URL(s)
+      return !url.username && !url.password && url.hostname.replace(/\.$/, "") !== "chat.whatsapp.com"
+    })
+    .nullable()
+    .optional(),
+  zone: z.string().trim().max(100, "invalidZone").nullable().optional(),
+  whatsappGroupUrl: groupInvitation.nullable().optional(),
   title: z.string().trim().min(1, "invalidTitle").max(100, "invalidTitle"),
   description: z.string().optional(),
   category: z.string().trim().max(255, "invalidCategory").optional(),
   startDate: z.iso.datetime({ offset: true, error: "invalidDate" }),
   endDate: z.iso.datetime({ offset: true, error: "invalidDate" }),
   isPublic: z.boolean().optional(),
-  maxAttendees: z.number({ error: "invalidCapacity" }).int("invalidCapacity")
-    .min(-2147483648, "invalidCapacity").max(2147483647, "invalidCapacity").optional(),
-  price: z.number({ error: "invalidPrice" }).min(-99999999.99, "invalidPrice").max(99999999.99, "invalidPrice").optional(),
+  maxAttendees: z
+    .number({ error: "invalidCapacity" })
+    .int("invalidCapacity")
+    .min(-2147483648, "invalidCapacity")
+    .max(2147483647, "invalidCapacity")
+    .optional(),
+  price: z
+    .number({ error: "invalidPrice" })
+    .min(-99999999.99, "invalidPrice")
+    .max(99999999.99, "invalidPrice")
+    .optional(),
   venueName: venueNameSchema.optional(),
 })
 
 const eventLocation = z.discriminatedUnion("locationSource", [geocodedLocationSchema, manualLocationSchema])
-const locationKeys = [...Object.keys(geocodedLocationSchema.shape), ...Object.keys(manualLocationSchema.shape), "geocodingProvider"]
+const locationKeys = [
+  ...Object.keys(geocodedLocationSchema.shape),
+  ...Object.keys(manualLocationSchema.shape),
+  "geocodingProvider",
+]
 
 export const eventUpdateSchema = z.union([
   z.intersection(eventFields.partial(), eventLocation),
-  eventFields.partial().safeExtend(Object.fromEntries(locationKeys.map((key) => [key, z.never().optional()]))),
+  eventFields
+    .partial()
+    .safeExtend(Object.fromEntries(locationKeys.map((key) => [key, z.never().optional()]))),
 ])
 
 const dateFields = eventFields.pick({ startDate: true, endDate: true })
 
 const datedEvent = eventFields
+  .refine((e) => e.eventType !== "plan" || (e.maxAttendees ?? 0) >= 2, {
+    message: "planCapacity",
+    path: ["maxAttendees"],
+  })
+  .refine((e) => e.eventType === "plan" || e.whatsappGroupUrl === undefined, {
+    message: "invalidGroup",
+    path: ["whatsappGroupUrl"],
+  })
   .refine(({ startDate, endDate }) => Date.parse(endDate) > Date.parse(startDate), {
     message: "invalidEndDate",
     path: ["endDate"],

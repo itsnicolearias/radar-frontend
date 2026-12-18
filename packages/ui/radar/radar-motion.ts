@@ -51,7 +51,9 @@ export function useRadarDetections() {
 
 export const signalStyle = {
   violet: "#A875FF",
-  glow: "rgba(168, 117, 255, 0.5)",
+  halo: radarMotion.pink,
+  glow: `${radarMotion.pink}80`,
+  haloWave: `${radarMotion.pink}59`,
   wave: "rgba(168, 117, 255, 0.35)",
   ink: "#000000",
   card: "rgba(168, 117, 255, 0.08)",

@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
 import type { IRadarSignal } from "@radar/types"
 
-// Match SignalService's 24-hour window between nearby refreshes.
-const lifetime = 24 * 60 * 60 * 1000
+import { signalExpiry } from "./signal-expiry"
 
 export function useActiveSignals(signals: IRadarSignal[], selected: IRadarSignal | null) {
   const [now, setNow] = useState(Date.now)
@@ -12,11 +11,12 @@ export function useActiveSignals(signals: IRadarSignal[], selected: IRadarSignal
     const current = Math.max(now, Date.now())
     for (const signal of signals) {
       const created = new Date(signal.createdAt).getTime()
-      const expiry = created + lifetime
+      const expiry = signalExpiry(signal)
       if (!Number.isFinite(expiry) || expiry <= current) continue
       nextExpiry = Math.min(nextExpiry, expiry)
       const previous = bySender.get(signal.senderId)
-      if (!previous || created >= new Date(previous.createdAt).getTime()) bySender.set(signal.senderId, signal)
+      if (!previous || created >= new Date(previous.createdAt).getTime())
+        bySender.set(signal.senderId, signal)
     }
     return { bySender, nextExpiry }
   }, [signals, now])
@@ -27,5 +27,8 @@ export function useActiveSignals(signals: IRadarSignal[], selected: IRadarSignal
     return () => clearTimeout(timer)
   }, [nextExpiry, now])
 
-  return { bySender, unavailable: !!selected && bySender.get(selected.senderId)?.signalId !== selected.signalId }
+  return {
+    bySender,
+    unavailable: !!selected && bySender.get(selected.senderId)?.signalId !== selected.signalId,
+  }
 }

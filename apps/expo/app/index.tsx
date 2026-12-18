@@ -18,6 +18,7 @@ const PARTICLES = Array.from({ length: 12 }).map((_, i) => ({
 }))
 
 export default function WelcomeScreen() {
+  const en = Intl.DateTimeFormat().resolvedOptions().locale.startsWith("en")
   return (
     <View style={styles.container}>
       {/* Glow central como en Next */}
@@ -39,10 +40,7 @@ export default function WelcomeScreen() {
             repeat: Infinity,
             easing: Easing.inOut(Easing.ease),
           }}
-          style={[
-            styles.particle,
-            { left: `${p.x}%`, top: `${p.y}%`, pointerEvents: "none" },
-          ]}
+          style={[styles.particle, { left: `${p.x}%`, top: `${p.y}%`, pointerEvents: "none" }]}
         />
       ))}
 
@@ -120,7 +118,7 @@ export default function WelcomeScreen() {
             }}
             style={[styles.scanWrapper, { pointerEvents: "none" }]}
           >
-              <View style={[styles.scanLine, { pointerEvents: "none" }]} />
+            <View style={[styles.scanLine, { pointerEvents: "none" }]} />
           </MotiView>
         </View>
 
@@ -141,13 +139,15 @@ export default function WelcomeScreen() {
           transition={{ duration: 600, delay: 150 }}
           style={styles.subtitle}
         >
-          Descubrí quién está cerca de vos en tiempo real
+          {en ? "Discover people and plans nearby" : "Descubrí personas y planes cerca de vos"}
         </MotiText>
       </View>
 
       {/* Botones */}
       <View style={styles.buttonContainer}>
-        {/* Registrarme */}
+        <Link href="/events" style={{ color: "#00FFB3", fontSize: 18, padding: 10, textAlign: "center" }}>
+          {en ? "View calendar" : "Ver agenda"} →
+        </Link>
         <MotiView
           from={{ opacity: 0, translateY: 20 }}
           animate={{ opacity: 1, translateY: 0 }}
@@ -161,7 +161,7 @@ export default function WelcomeScreen() {
                 end={{ x: 1, y: 0 }}
                 style={styles.primaryGradient}
               >
-                <Text style={styles.primaryButtonText}>Registrarme</Text>
+                <Text style={styles.primaryButtonText}>{en ? "Sign up" : "Registrarme"}</Text>
               </LinearGradient>
             </Pressable>
           </Link>
@@ -175,7 +175,7 @@ export default function WelcomeScreen() {
         >
           <Link href="/login" asChild>
             <Pressable style={styles.secondaryButton}>
-              <Text style={styles.secondaryButtonText}>Iniciar sesión</Text>
+              <Text style={styles.secondaryButtonText}>{en ? "Log in" : "Iniciar sesión"}</Text>
             </Pressable>
           </Link>
         </MotiView>
@@ -237,37 +237,37 @@ const styles = StyleSheet.create({
     borderRadius: 9999,
   },
   centerDot: {
-  position: "absolute",
-  width: 24,
-  height: 24,
-  borderRadius: 12,
-  backgroundColor: "#FF005C",
-  shadowColor: "#FF005C",
-  shadowOffset: { width: 0, height: 0 },
-  shadowOpacity: 0.8,
-  shadowRadius: 20,
+    position: "absolute",
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: "#FF005C",
+    shadowColor: "#FF005C",
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.8,
+    shadowRadius: 20,
 
-  // centrado PERFECTO
-  top: 84,   // (192 - 24) / 2
-  left: 84,  // (192 - 24) / 2
-},
+    // centrado PERFECTO
+    top: 84, // (192 - 24) / 2
+    left: 84, // (192 - 24) / 2
+  },
   scanWrapper: {
     position: "absolute",
     inset: 0,
   },
   scanLine: {
-  position: "absolute",
-  top: 84,    // mismo centro real
-  left: 96,   // OJO → porque la línea mide 2px de ancho y se centra con translateX
-  width: 2,
-  height: 96,
-  backgroundColor: "rgba(0, 255, 179, 0.8)",
+    position: "absolute",
+    top: 84, // mismo centro real
+    left: 96, // OJO → porque la línea mide 2px de ancho y se centra con translateX
+    width: 2,
+    height: 96,
+    backgroundColor: "rgba(0, 255, 179, 0.8)",
 
-  transform: [
-    { translateX: -1 },   // centrar
-    { translateY: -96 },  // origen en base
-  ],
-},
+    transform: [
+      { translateX: -1 }, // centrar
+      { translateY: -96 }, // origen en base
+    ],
+  },
 
   title: {
     color: "#fff",

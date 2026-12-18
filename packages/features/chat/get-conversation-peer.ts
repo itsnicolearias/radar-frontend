@@ -21,6 +21,7 @@ export function getConversationPeer(
     userId,
     displayName: acceptedPeer?.displayName ?? chatPeer?.displayName ?? messagePeer?.displayName,
     username: acceptedPeer?.username ?? chatPeer?.username ?? messagePeer?.username,
+    ...((acceptedPeer?.distanceBand??chatPeer?.distanceBand??messagePeer?.distanceBand)?{distanceBand:acceptedPeer?.distanceBand??chatPeer?.distanceBand??messagePeer?.distanceBand}:{}),
     distance: acceptedPeer?.distance ?? chatPeer?.distance ?? messagePeer?.distance,
     Profile: acceptedPeer?.Profile ?? chatPeer?.Profile ?? messagePeer?.Profile,
   }

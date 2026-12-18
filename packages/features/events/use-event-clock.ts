@@ -14,7 +14,15 @@ export function useEventClock(events: IEventResponse[]) {
 
       let nextUpdate = Infinity
       for (const event of events) {
-        for (const boundary of [Date.parse(event.startDate), radarEventEnd(event)]) {
+        for (const boundary of [
+          Date.parse(event.startDate),
+          Date.parse(event.startDate) - 86400000,
+          radarEventEnd(event),
+          ...(event.schedule?.sessions ?? []).flatMap((s) => [
+            Date.parse(s.endsAt),
+            Date.parse(s.startsAt) - 86400000,
+          ]),
+        ]) {
           if (boundary > time) nextUpdate = Math.min(boundary, nextUpdate)
         }
       }

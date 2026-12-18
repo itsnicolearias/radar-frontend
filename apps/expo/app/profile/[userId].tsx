@@ -10,17 +10,22 @@ import { IRadarUser } from "@radar/types"
 import { Clock, Heart, HeartOff } from "lucide-react-native"
 import { formatDistance } from "../../../../lib/utils/format-distance"
 
-export default function UserProfileScreen() {
+import { RequestButton } from "@radar/ui/signals/private-actions"
+import { interestLabel } from "@radar/features/auth/interests"
+import { proximityLabel } from "@radar/features/radar/proximity"
+import { guarded } from "../../components/guard"
+export default guarded(UserProfileScreen)
+function UserProfileScreen() {
   const router = useRouter()
   const { userId } = useLocalSearchParams<{ userId: string }>()
 
   const { getLocalConnectionState, setLocalConnectionState, myPendingRequests } = useConnectionStore()
-  const [ profileData, setProfileData ] = useState<IRadarUser | null>(null)
+  const [profileData, setProfileData] = useState<IRadarUser | null>(null)
   const { connected: isConnected, removing, removalFailed, removeFriend } = useFriendRemoval(userId)
   const { user } = useAuthStore()
   const { nearbyUsers } = useRadarStore()
   const localState = getLocalConnectionState(userId)
-  
+
   const isPending = localState === "pending" || myPendingRequests.some((c) => c.receiverId === userId)
 
   useEffect(() => {
@@ -45,15 +50,9 @@ export default function UserProfileScreen() {
     findUser()
   }, [userId, user, nearbyUsers])
 
-  const handleConnect = async () => {
-    try {
-      await connectionService.createConnection(userId!)
-      setLocalConnectionState(userId!, "pending")
-    } catch (error) {
-      console.error("[v0] Error:", error)
-    }
-  }
-
+  const en = (
+    useAuthStore((s) => s.profile?.language) ?? Intl.DateTimeFormat().resolvedOptions().locale
+  ).startsWith("en")
   if (!profileData) {
     return (
       <View style={styles.container}>
@@ -62,68 +61,70 @@ export default function UserProfileScreen() {
     )
   }
 
-
-
   return (
     <ScrollView style={styles.container}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
           <Text style={styles.backText}>←</Text>
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Perfil</Text>
+        <Text style={styles.headerTitle}>{en ? "Profile" : "Perfil"}</Text>
       </View>
 
       <View style={styles.card}>
         <View style={styles.distanceBadge}>
-          <Text style={styles.distanceText}>{formatDistance(profileData.distance)}</Text>
+          <Text style={styles.distanceText}>{proximityLabel(profileData, en)}</Text>
         </View>
 
         <Text style={styles.name}>
-          { profileData.Profile?.showAge === true && profileData.Profile.age != null ? `${profileData.displayName}, ${profileData.Profile.age}` : profileData.displayName }
-
+          {profileData.Profile?.showAge === true && profileData.Profile.age != null
+            ? `${profileData.displayName}, ${profileData.Profile.age}`
+            : profileData.displayName}
         </Text>
-        <Text style={styles.location}>{ profileData.Profile.showLocation && profileData.Profile?.province && profileData.Profile.country ?  `${profileData.Profile?.province}, ${profileData.Profile?.country}` : "Cerca" } </Text>
+        <Text style={styles.location}>
+          {profileData.Profile.showLocation && profileData.Profile?.province && profileData.Profile.country
+            ? `${profileData.Profile?.province}, ${profileData.Profile?.country}`
+            : "Cerca"}{" "}
+        </Text>
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Intereses</Text>
+          <Text style={styles.sectionTitle}>{en ? "Interests" : "Intereses"}</Text>
           <View style={styles.interests}>
             {profileData.Profile.interests?.map((interest, index) => (
               <View key={index} style={styles.interestPill}>
-                <Text style={styles.interestText}>{interest}</Text>
+                <Text style={styles.interestText}>{interestLabel(interest, en)}</Text>
               </View>
             ))}
           </View>
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Sobre mí</Text>
+          <Text style={styles.sectionTitle}>{en ? "About me" : "Sobre mí"}</Text>
           <Text style={styles.bio}>{profileData.Profile.bio}</Text>
         </View>
 
         <View style={styles.actions}>
-          {!isConnected && !isPending && (
-            <TouchableOpacity style={styles.connectButton} onPress={handleConnect}>
-               <Heart color="#FF005C" size={20} />
-            </TouchableOpacity>
-          )}
+          {!isConnected && <RequestButton id={userId} pending={isPending} en={en} />}
           {user && userId !== user.userId && (
             <TouchableOpacity style={styles.messageButton} onPress={() => router.push(`/chats/${userId}`)}>
-              <Text style={styles.messageText}>💬 Enviar mensaje</Text>
+              <Text style={styles.messageText}>{en ? "💬 Send message" : "💬 Enviar mensaje"}</Text>
             </TouchableOpacity>
           )}
           {isConnected && (
-            <TouchableOpacity style={styles.connectButton} onPress={removeFriend} disabled={removing} accessibilityLabel="Eliminar amigo">
+            <TouchableOpacity
+              style={styles.connectButton}
+              onPress={removeFriend}
+              disabled={removing}
+              accessibilityLabel="Eliminar amigo"
+            >
               <HeartOff color="#FF005C" size={20} />
             </TouchableOpacity>
           )}
-          { isPending && !isConnected && (
-            <View style={styles.pendingButton}>
-              <Clock color="#EAB308" size={20} />
-              <Text style={styles.pendingButtonText}>Pendiente</Text>
-            </View>
-          )}
         </View>
-        {removalFailed && <Text accessibilityRole="alert" style={{ color: "#FF90BB" }}>No se pudo eliminar al amigo. Volvé a intentarlo.</Text>}
+        {removalFailed && (
+          <Text accessibilityRole="alert" style={{ color: "#FF90BB" }}>
+            No se pudo eliminar al amigo. Volvé a intentarlo.
+          </Text>
+        )}
       </View>
     </ScrollView>
   )

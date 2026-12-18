@@ -168,7 +168,7 @@
         {
           "title": "3. Funcionamiento del servicio",
           "paragraphs": [
-            "Radar utiliza la ubicacion aproximada del usuario para mostrar personas y eventos cercanos. Nunca se muestran ubicaciones exactas ni distancias menores a 50 metros.",
+            "Radar calcula la cercanía desde la última ubicación guardada. La zona puede estar desactualizada y tu perfil sigue visible hasta que actives el modo invisible en Perfil.",
             "El servicio puede cambiar funcionalidades, presentar errores o ser interrumpido temporal o definitivamente.",
             "Al tratarse de una version en desarrollo, no se garantiza disponibilidad continua ni ausencia de fallos."
           ]
@@ -178,7 +178,7 @@
           "paragraphs": ["Radar no obliga a sus usuarios a compartir informacion personal."],
           "bullets": [
             "Cada usuario decide que informacion hacer publica.",
-            "El nombre real nunca es visible para otros usuarios.",
+            "Elegí un apodo que quieras compartir públicamente.",
             "Solo se muestra el nombre visible (apodo).",
             "Puedes modificar o dejar de compartir informacion en cualquier momento.",
             "Radar ofrece un Modo Invisible que permite no ser detectado por otros usuarios."
@@ -187,7 +187,7 @@
         {
           "title": "5. Conexiones y mensajes",
           "paragraphs": [
-            "Solo los usuarios con los que decidas conectar podran enviarte mensajes.",
+            "Podés recibir mensajes privados sin una conexión previa.",
             "Radar no revisa de forma activa los mensajes privados, pero se reserva el derecho de actuar ante denuncias o usos indebidos."
           ]
         },

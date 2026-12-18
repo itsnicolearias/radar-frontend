@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { defaultLocale, locales, type AppLocale } from "../../i18n/config";
 import { getLocaleMessages } from "../../i18n/messages";
 
-const baseUrl = "https://use-radar.vercel.app";
+const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://use-radar.vercel.app";
 const socialImage = "/radar-og.png";
 
 type LocaleLayoutProps = {
@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: Omit<LocaleLayoutProps, "chil
   const { locale } = await params;
   const resolvedLocale = isLocale(locale) ? locale : defaultLocale;
 
-  const messages = await getLocaleMessages(resolvedLocale);
+  const messages = await getLocaleMessages(resolvedLocale) as {metadata:{title:string;description:string}};
   const title = messages.metadata.title;
   const description = messages.metadata.description;
 

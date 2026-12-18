@@ -1,8 +1,8 @@
 "use client";
 
-import type React from "react";
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import {destination} from "@radar/features/events/agenda"
+import React, { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { ArrowLeft, Eye, EyeOff } from "lucide-react";
@@ -12,7 +12,9 @@ import { GoogleAuth } from "../../GoogleAuth";
 import { useAuthStore } from "@radar/features";
 import { type RegisterInput, registerSchema } from "../../../../../packages/api/validations";
 
-export default function RegisterPage() {
+export default function RegisterPage(){return <Suspense><AuthForm/></Suspense>}
+function AuthForm(){
+  const next=destination(useSearchParams().get("next"))
   const t = useTranslations("auth.register");
   const common = useTranslations("auth.common");
   const locale = useLocale();
@@ -63,8 +65,8 @@ export default function RegisterPage() {
         password: formData.password,
         language: safeLocale,
       });
-      await setAuth(response.data.user, null, response.data.token);
-      router.push("/radar");
+      await setAuth(response.data.user, response.data.user.Profile??null, response.data.token);
+      router.replace("/"+locale+next);
     } catch (error: any) {
       setErrors({ email: error.response?.data?.message || t("errors.default") });
     } finally {
@@ -92,7 +94,7 @@ export default function RegisterPage() {
               <p className="text-[#C5C5C5]">{t("subtitle")}</p>
             </div>
 
-            <GoogleAuth disabled={isLoading}>
+            <GoogleAuth disabled={isLoading} next={next}>
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
@@ -231,7 +233,7 @@ export default function RegisterPage() {
               <p className="text-center text-sm text-[#C5C5C5]">
                 {t("haveAccount")}{" "}
                 <Link
-                  href={`/${locale}/login`}
+                  href={`/${locale}/login?next=${encodeURIComponent(next)}`}
                   className="text-[#00FFB3] hover:text-[#1DE3F2] underline font-semibold transition-colors"
                 >
                   {t("goLogin")}

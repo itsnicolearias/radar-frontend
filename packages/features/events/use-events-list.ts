@@ -1,164 +1,170 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useState } from "react"
 import { create } from "zustand"
 import { eventService } from "@radar/api"
-import type { IEventResponse, IEventsListResponse } from "@radar/types"
+import type { IEventResponse, PlaceCoordinates, ActivityType } from "@radar/types"
 import { useAuthStore } from "../auth/use-auth-store"
-import { useSearchRadius, useSearchRadiusStore } from "../radar/use-search-radius"
-import { isCurrentSearchLocation } from "../radar/use-search-location"
-import { distanceBetween, hasCoordinates, type Coordinates } from "./event-location"
-import { matchesEventCategory } from "./event-editor-messages"
-import { useEventClock } from "./use-event-clock"
-import { isRadarEventExpired } from "./radar-event-status"
+import { useSearchRadiusStore } from "../radar/use-search-radius"
+import { useSocketEvent } from "../socket/use-socket"
 import { useEventsStore } from "./use-events-store"
+import { useEventClock } from "./use-event-clock"
+import { dateRange, ended, published } from "./agenda"
+import { matchesEventCategory, categoryKeys } from "./event-editor-messages"
 
 export const eventListCategories = ["music", "food", "art", "sports", "social"] as const
-
-const PAGE_SIZE = 20
-const REVISIT_CACHE_MS = 30_000
-const EMPTY_EVENTS: IEventResponse[] = []
-
-type Scope = { userId: string; token: string; revision: number } & (
-  | { mode: "owned" }
-  | { mode: "nearby"; location: Coordinates; radius: number }
-)
-
-interface Listing {
-  key: string
-  page: number
-  hasMore: boolean
-  status: "loading" | "ready" | "error"
-  updatedAt?: number
+export type Filters = {
+  scope: "public" | "owned" | "joined"
+  eventType?: ActivityType
+  category?: string
+  zone: string
+  city: string
+  date: string
+  availability?: "open" | "full"
+  location?: PlaceCoordinates
 }
-
-const useListing = create<{ listing: Listing | null; resultsKey: string | null }>(() => ({
-  listing: null,
-  resultsKey: null,
+const defaults: Filters = { scope: "public", city: "Santa Fe", date: "", zone: "" }
+const useAgenda = create<{ filters: Filters; pages: number; offset: number }>(() => ({
+  filters: defaults,
+  pages: 1,
+  offset: 0,
 }))
-const pending = new Map<string, Promise<IEventsListResponse>>()
-const listingKey = (scope: Scope) => JSON.stringify(scope)
-// GPS changes require a new request, but the last results can stay visible while it runs.
-const resultsKey = (scope: Scope) => JSON.stringify([
-  scope.token, scope.userId, scope.revision, scope.mode, scope.mode === "nearby" ? scope.radius : null,
-])
-
-async function loadPage(scope: Scope, refresh = false) {
-  const key = listingKey(scope)
-  const previous = useListing.getState().listing
-  const current = !refresh && previous?.key === key ? previous : null
-  if (current && (current.status === "loading" || (current.status === "ready" && !current.hasMore))) return
-
-  const page = (current?.page ?? 0) + 1
-  const request: Listing = { key, page: page - 1, hasMore: false, status: "loading" }
-  useListing.setState({ listing: request })
-
-  const requestKey = JSON.stringify([key, page])
-  let response = pending.get(requestKey)
-  if (!response) {
-    response = scope.mode === "owned"
-      ? eventService.getOwnActiveEvents(scope.userId).then((rows) => ({ rows, count: rows.length }))
-      : eventService.getAllEvents({ ...scope.location, radius: scope.radius, page, limit: PAGE_SIZE })
-    pending.set(requestKey, response)
-  }
-
-  const isCurrent = () => useListing.getState().listing === request &&
-    useAuthStore.getState().token === scope.token &&
-    useEventsStore.getState().revision === scope.revision &&
-    (scope.mode === "owned" || (
-      isCurrentSearchLocation(scope.location) &&
-      useSearchRadiusStore.getState().radius === scope.radius
-    ))
-
-  try {
-    const { rows, count } = await response
-    if (!isCurrent()) return
-
-    const { events: previousEvents, setEvents, setMyEvents } = useEventsStore.getState()
-    const existing = page > 1 ? previousEvents : []
-    const events = new Map(existing.map((event) => [event.eventId, event]))
-    for (const event of rows) events.set(event.eventId, event)
-    const latest = [...events.values()]
-    if (scope.mode === "owned") setMyEvents(latest)
-    else setEvents(latest)
-    useListing.setState({
-      resultsKey: resultsKey(scope),
-      listing: {
-        key, page, status: "ready", updatedAt: Date.now(),
-        hasMore: scope.mode === "nearby" && rows.length > 0 && page * PAGE_SIZE < count,
-      },
-    })
-  } catch (error) {
-    if (!isCurrent()) return
-    if (scope.mode === "nearby") {
-      useSearchRadiusStore.getState().applyLimitError(error, scope.token)
-    }
-    useListing.setState({ listing: { ...request, status: "error" } })
-  } finally {
-    if (pending.get(requestKey) === response) pending.delete(requestKey)
-    if (useListing.getState().listing === request) useListing.setState({ listing: null })
-  }
+export function invalidateEvents() {
+  useEventsStore.setState((s) => ({ revision: s.revision + 1 }))
 }
-
-useAuthStore.subscribe(({ token }, previous) => {
-  if (token !== previous.token) {
-    useListing.setState({ listing: null, resultsKey: null })
+useAuthStore.subscribe(({ token }, prev) => {
+  if (token !== prev.token) {
     useEventsStore.getState().reset()
+    useAgenda.setState({ filters: defaults, pages: 1, offset: 0 })
   }
 })
-
+export function useRefresh(active = true) {
+  const [refresh, set] = useState(0)
+  useEffect(() => {
+    if (!active) return
+    const tick = () => set((n) => n + 1)
+    const timer = setInterval(tick, 60000)
+    if (typeof window !== "undefined") window.addEventListener?.("focus", tick)
+    return () => {
+      clearInterval(timer)
+      if (typeof window !== "undefined") window.removeEventListener?.("focus", tick)
+    }
+  }, [active])
+  useSocketEvent("events:changed", invalidateEvents)
+  return { refresh, reload: () => set((n) => n + 1) }
+}
+const limit = 20
 export function useEventsList(enabled = true) {
-  const [showMyEvents, setShowMyEvents] = useState(false)
-  const token = useAuthStore((state) => state.token)
-  const userId = useAuthStore((state) => state.user?.userId)
-  const { revision, selectedCategory, setSelectedCategory, events, myEvents } = useEventsStore()
-  const radiusFilter = useSearchRadius(enabled && !showMyEvents)
-  const { location, radius, radiusReady } = radiusFilter
-  const missingLocation = !showMyEvents && !hasCoordinates(location)
-
-  const scope = useMemo<Scope | null>(() => {
-    if (!token || !userId) return null
-    const viewer = { token, userId, revision }
-    if (showMyEvents) return { ...viewer, mode: "owned" }
-    if (hasCoordinates(location) && radiusReady && radius > 0) {
-      return { ...viewer, mode: "nearby", location, radius }
-    }
-    return null
-  }, [token, userId, revision, showMyEvents, location, radiusReady, radius])
-  const { listing: stored, resultsKey: storedResultsKey } = useListing()
-  const listing = scope && stored?.key === listingKey(scope) ? stored : null
-
+  const filters = useAgenda((s) => s.filters),
+    pages = useAgenda((s) => s.pages)
+  const { token, user, hydrated } = useAuthStore()
+  const { events, myEvents, setEvents, setMyEvents, revision } = useEventsStore()
+  const { radius, limit: max, setRadius, checkLimit, applyLimitError } = useSearchRadiusStore()
+  const { refresh, reload } = useRefresh(enabled)
+  const [status, setStatus] = useState("loading")
+  const [more, setMore] = useState(false)
+  const own = filters.scope !== "public"
+  const rows = own ? myEvents : events
+  const now = useEventClock(rows)
+  const change = (patch: Partial<Filters>) => {
+    useAgenda.setState({ filters: { ...filters, ...patch }, pages: 1, offset: 0 })
+    setEvents([])
+    setMyEvents([])
+    setMore(false)
+    setStatus("loading")
+  }
   useEffect(() => {
-    if (!enabled || !scope) return
-    if (!listing) void loadPage(scope)
-    else if (listing.updatedAt && Date.now() - listing.updatedAt > REVISIT_CACHE_MS) void loadPage(scope, true)
-  }, [enabled, scope, listing])
-
-  const results = scope && storedResultsKey === resultsKey(scope)
-    ? (showMyEvents ? myEvents : events)
-    : EMPTY_EVENTS
-  const now = useEventClock(results)
-  const filteredEvents = results.filter((event) =>
-    !isRadarEventExpired(event, now) &&
-    (!selectedCategory || matchesEventCategory(event.category, selectedCategory)),
-  )
-
-  // Category matching preserves existing aliases, including legacy localized names.
-  useEffect(() => {
-    if (enabled && scope && selectedCategory && filteredEvents.length === 0 && listing?.hasMore) {
-      void loadPage(scope)
+    if (!enabled || !hydrated) return
+    let active = true
+    const { location, category, eventType, availability, city, date, zone } = filters
+    if (!own && token && location) void checkLimit(token, location)
+    async function fetchPages() {
+      setStatus("loading")
+      if (own && !user?.userId) return
+      const results = new Map<string, IEventResponse>()
+      let total = 0
+      const aliases = categoryKeys(category)
+      for (const alias of aliases) {
+        for (let page = 1; page <= pages; page++) {
+          const query = own
+            ? { scope: filters.scope === "joined" ? ("joined" as const) : ("organized" as const) }
+            : {
+                availability,
+                zone: zone.trim() || undefined,
+                ...dateRange(date),
+                ...(location
+                  ? { ...location, radius: token ? radius : Math.min(radius, 10000) }
+                  : { city: city.trim() || "Santa Fe" }),
+              }
+          const { rows, count } = await eventService.getAllEvents({
+            page,
+            limit,
+            eventType,
+            category: alias,
+            ...query,
+          })
+          if (!active) return
+          for (const row of rows) {
+            if (
+              own
+                ? filters.scope === "joined"
+                  ? row.myParticipation === "joined"
+                  : row.userId === user?.userId || row.myParticipation === "organizer"
+                : published(row)
+            )
+              results.set(row.eventId, row)
+          }
+          if (page === 1) total += count
+          if (!rows.length || page * limit >= count) break
+        }
+      }
+      const merged = [...results.values()]
+      if (aliases.length > 1) {
+        const compare = (e: IEventResponse) =>
+          location && !own ? e.distance ?? Infinity : Date.parse(e.nextSession ?? e.startDate)
+        merged.sort((a, b) => compare(a) - compare(b) || a.eventId.localeCompare(b.eventId))
+      }
+      const visible = merged.slice(0, limit * pages)
+      if (own) setMyEvents(visible)
+      else setEvents(visible)
+      setMore(pages * limit < total)
+      if (active) setStatus("ready")
     }
-  }, [enabled, scope, selectedCategory, filteredEvents.length, listing])
-
+    const timer = setTimeout(
+      () =>
+        fetchPages().catch((err) => {
+          if (active) {
+            if (token) applyLimitError(err, token)
+            if (own) setMyEvents([])
+            else setEvents([])
+            setMore(false)
+            setStatus("error")
+          }
+        }),
+      180,
+    )
+    return () => {
+      active = false
+      clearTimeout(timer)
+    }
+  }, [filters, pages, radius, token, hydrated, user?.userId, revision, refresh, enabled])
   return {
-    ...radiusFilter, showMyEvents, setShowMyEvents, missingLocation,
-    radiusUnavailable: !showMyEvents && radiusReady && radius === 0,
-    selectedCategory, setSelectedCategory, now,
-    events: showMyEvents && hasCoordinates(location)
-      ? filteredEvents.map((event) => hasCoordinates(event) ? { ...event, distance: distanceBetween(location, event) } : event)
-      : filteredEvents,
-    isLoading: !!scope && (!listing || listing.status === "loading") ||
-      (!showMyEvents && !!token && !missingLocation && !radiusReady),
-    hasMore: listing?.hasMore ?? false,
-    hasError: listing?.status === "error",
-    loadMore: () => { if (enabled && scope) void loadPage(scope) },
+    filters,
+    change,
+    radius,
+    setRadius,
+    radii: [2000, 5000, 10000, 20000, 30000, 50000].filter((x) => x <= (token ? max : 10000)),
+    events: rows.filter(
+      (e) =>
+        !ended(e, now) &&
+        (!own
+          ? published(e)
+          : (!filters.eventType || e.eventType === filters.eventType) &&
+            (!filters.category || matchesEventCategory(e.category, filters.category))),
+    ),
+    status,
+    more,
+    reload,
+    loadMore: () => useAgenda.setState({ pages: pages + 1 }),
+    offset: useAgenda.getState().offset,
+    remember: (offset: number) => useAgenda.setState({ offset }),
   }
 }

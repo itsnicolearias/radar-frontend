@@ -1,4 +1,4 @@
-import { IConversation, IMessageResponse, IRadarSignal } from "@radar/types"
+import type { IConversation, IMessageResponse, IRadarSignal } from "@radar/types"
 import { create } from "zustand"
 import { immer } from "zustand/middleware/immer"
 

@@ -1,4 +1,4 @@
-import { IRadarSignal } from "@radar/types";
+import type { IRadarSignal } from "@radar/types";
 import { axiosRequestor } from "../../../lib/api/axios-client"
 
 export interface SendSignalInput {

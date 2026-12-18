@@ -1,9 +1,10 @@
 "use client"
 
-import { useAuthStore, useGeolocation } from "@radar/features"
+import { usePathname } from "next/navigation"
+import { useGeolocation } from "@radar/features/geolocation/presence"
 
 export function GeolocationProvider() {
-  const { isAuthenticated } = useAuthStore()
-  useGeolocation(isAuthenticated)
+  const path = usePathname()
+  useGeolocation(/\/radar\/?$/.test(path))
   return null
 }

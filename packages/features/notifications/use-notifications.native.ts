@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef } from "react"
+import { useEffect } from "react"
 import { AppState } from "react-native"
 import * as Notifications from "expo-notifications"
 import { isConnectionAcceptedNotification, useNotificationStore } from "../notification/use-notification-store"
@@ -24,8 +24,6 @@ export const useNotifications = () => {
   const { notifications, unreadCount, setNotifications, setUnreadCount, addNotification } = useNotificationStore()
   const { isAuthenticated, token } = useAuthStore()
 
-  const notificationListener = useRef<Notifications.Subscription | null>(null)
-  const responseListener = useRef<Notifications.Subscription | null>(null)
 
   useEffect(() => {
     useNotificationStore.getState().reset()
@@ -60,6 +58,7 @@ export const useNotifications = () => {
         return
       }
 
+      if(!(await Notifications.getPermissionsAsync()).granted)return
       await Notifications.scheduleNotificationAsync({
         content: {
           title: "Radar",
@@ -71,36 +70,6 @@ export const useNotifications = () => {
     },
     [addNotification],
   )
-
-  useEffect(() => {
-    if (!isAuthenticated) return
-
-    const requestPermissions = async () => {
-      const { status } = await Notifications.requestPermissionsAsync()
-      if (status !== "granted") {
-        console.warn("[v0] Notification permissions not granted")
-      }
-    }
-
-    requestPermissions()
-
-    notificationListener.current = Notifications.addNotificationReceivedListener((notification) => {
-      console.log("[v0] Notification received:", notification)
-    })
-
-    responseListener.current = Notifications.addNotificationResponseReceivedListener((response) => {
-      console.log("[v0] Notification response:", response)
-    })
-
-    return () => {
-      if (notificationListener.current) {
-        notificationListener.current.remove()
-      }
-      if (responseListener.current) {
-        responseListener.current.remove()
-      }
-    }
-  }, [isAuthenticated])
 
   return {
     notifications,

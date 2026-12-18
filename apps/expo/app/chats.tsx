@@ -21,7 +21,9 @@ import { FeedbackView } from "@radar/ui/feedback/feedback-view.native"
 import { useAcceptedConnectionNotifications } from "@radar/features/notifications/use-accepted-connection-notifications"
 import { claimUnreadCue } from "@radar/features/chat/use-unread-messages"
 
-export default function ChatsScreen() {
+import {guarded} from "../components/guard"
+export default guarded(ChatsScreen)
+function ChatsScreen() {
   const router = useRouter()
   const [activeTab, setActiveTab] = useState<"chats" | "solicitudes" | "conectados">("chats")
 
@@ -113,7 +115,7 @@ export default function ChatsScreen() {
     return `Hace ${diffDays} días`
   }
 
-  const filteredPendingRequests = pendingRequests.filter((req) => (req.Sender?.distance || 0) < 50)
+  const filteredPendingRequests = pendingRequests
 
   const handleViewProfile = (userId: string) => {
     // Find user in pendingRequests or connections
@@ -126,7 +128,7 @@ export default function ChatsScreen() {
     const handleViewFriendProfile = (userId: string) => {
       // Find user in friends
       const request = connections.find((c) => c.receiverId === userId || c.senderId === userId)
-  
+
       const user = request?.receiverId === userId ? request?.Receiver : request?.Sender
       if (user?.userId) {
         setSelectedUser({ ...user, userId: user.userId })
@@ -137,16 +139,9 @@ export default function ChatsScreen() {
       setSelectedUser(null)
       router.push(`/chats/${userId}`)
     }
-  
-    const handleConnect = async (receiverId: string) => {
-      try {
-        await connectionService.createConnection(receiverId!)
-      } catch (error) {
-        console.error("[v0] Error:", error)
-      }
-    }
-  
-  
+
+
+
     const isTheConnectionPending = (userId: string): boolean => {
       const isPending = myPendingRequests.some((c) => c.receiverId === userId)
       return isPending;
@@ -463,7 +458,6 @@ export default function ChatsScreen() {
             user={selectedUser}
             onClose={() => setSelectedUser(null)}
             onMessage={() => handleMessageUser(selectedUser.userId)}
-            sendConnection={() => handleConnect(selectedUser.userId)}
             isConnectionPending={() => isTheConnectionPending(selectedUser.userId)}
           />
         )}

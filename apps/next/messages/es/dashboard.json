@@ -8,7 +8,7 @@
     },
     "verified": {
       "title": "Felicitaciones",
-      "subtitle": "Has verificado tu cuenta, ahora podras ser visible para todos los usuarios de Radar.",
+      "subtitle": "Verificaste tu cuenta. Podés gestionar tu visibilidad en Radar desde Perfil.",
       "register": "Registrarse",
       "login": "Iniciar sesion"
     },
@@ -37,7 +37,7 @@
         "one": "Buscando nuevas señales",
         "two": "Detectando señales en el radar",
         "three": "Escuchando nuevas señales",
-        "four": "Rastreando usuarios cercanos",
+        "four": "Consultando las últimas zonas registradas",
         "five": "Explorando el area",
         "six": "señales en deteccion"
       },

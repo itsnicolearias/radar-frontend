@@ -98,8 +98,9 @@ export const useEventsStore = create<EventsState>()(
 
           const hadInterestList = Array.isArray(event.InterestedUsers)
           const interestedUsers = event.InterestedUsers ?? []
-          const wasInterested = interestedUsers.some((user) => user.userId === userId)
+          const wasInterested = event.isInterested ?? interestedUsers.some((user) => user.userId === userId)
           if (interested === wasInterested) continue
+          event.isInterested = !wasInterested
           event.InterestedUsers = wasInterested
             ? interestedUsers.filter((user) => user.userId !== userId)
             : [...interestedUsers, { userId }]

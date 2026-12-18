@@ -168,7 +168,7 @@
         {
           "title": "3. Service operation",
           "paragraphs": [
-            "Radar uses approximate user location to show nearby people and events. Exact locations are never shown and distances under 50 meters are not displayed.",
+            "Radar calculates proximity from the last stored location. The area may be out of date and your profile remains visible until you turn on invisible mode in Profile.",
             "The service may change features, contain errors, or be interrupted temporarily or permanently.",
             "As this is a development version, continuous availability and error-free behavior are not guaranteed."
           ]
@@ -178,7 +178,7 @@
           "paragraphs": ["Radar does not require users to share personal information."],
           "bullets": [
             "Each user decides what information is public.",
-            "Real names are never visible to other users.",
+            "Choose a nickname you want to share publicly.",
             "Only display names (nicknames) are shown.",
             "You can edit or stop sharing information at any time.",
             "Radar offers Invisible Mode so you can avoid being detected by other users."
@@ -187,7 +187,7 @@
         {
           "title": "5. Connections and messages",
           "paragraphs": [
-            "Only users you decide to connect with can message you.",
+            "You may receive private messages without a prior connection.",
             "Radar does not actively monitor private messages, but it may act in response to reports or misuse."
           ]
         },

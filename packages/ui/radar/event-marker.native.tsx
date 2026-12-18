@@ -20,7 +20,7 @@ export const EventMarkerNative: React.FC<EventMarkerProps> = ({ event, position,
       <Animated.View style={style}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={event.title}
+          accessibilityLabel={event.eventType === "plan" ? `Plan · ${event.title}` : event.title}
           onPress={onPress}
           onPressIn={onPressIn}
           onPressOut={onPressOut}

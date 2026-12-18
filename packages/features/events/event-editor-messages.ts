@@ -1,4 +1,24 @@
 const es = {
+  image: "URL de foto pública (opcional)",
+  invalidImage: "Usá una URL HTTPS de una imagen que puedas publicar.",
+  plan: "Crear plan",
+  editPlan: "Editar plan",
+  zone: "Zona o barrio",
+  invalidZone: "Hasta 100 caracteres.",
+  group: "Invitación de WhatsApp (opcional)",
+  removeGroup: "Quitar la invitación actual",
+  groupHelp:
+    "Podés reemplazar la invitación. Salir de Radar no expulsa del grupo ni revoca enlaces copiados.",
+  invalidGroup: "Usá una invitación HTTPS de chat.whatsapp.com con código.",
+  preview: "Vista previa",
+  capacityHelp: "Cupo total · Te contamos a vos",
+  planCapacity: "Ingresá un entero de al menos 2.",
+  publicPlace: "Elegí un lugar público. Evitá domicilios personales.",
+  PLAN_FULL: "El plan está completo.",
+  PLAN_CLOSED: "El plan ya cerró.",
+  ACTIVE_PLAN_LIMIT: "Ya tenés un plan activo.",
+  CAPACITY_BELOW_CONFIRMED: "El cupo no puede ser menor que el total confirmado.",
+  forbidden: "Acceso denegado. Revisá tu plan y la verificación del correo en Perfil.",
   create: "Crear evento",
   edit: "Editar evento",
   save: "Guardar cambios",
@@ -62,11 +82,31 @@ const es = {
   shortQuery: "Ingresá al menos 3 caracteres para buscar.",
   noMatches: "No encontramos coincidencias. Probá agregando una ciudad o provincia.",
   searchFailed: "No se pudo buscar la dirección. Volvé a intentarlo.",
-  currentFailed: "No pudimos obtener tu ubicación. Buscá una dirección o habilitá el permiso de ubicación en la configuración del navegador o del dispositivo.",
+  currentFailed:
+    "No pudimos obtener tu ubicación. Buscá una dirección o habilitá el permiso de ubicación en la configuración del navegador o del dispositivo.",
   saveFailed: "No se pudo guardar el evento. Volvé a intentarlo.",
 }
 
 const en: typeof es = {
+  image: "Public photo URL (optional)",
+  invalidImage: "Use an HTTPS image URL you have permission to publish.",
+  plan: "Create plan",
+  editPlan: "Edit plan",
+  zone: "Area or neighborhood",
+  invalidZone: "Up to 100 characters.",
+  group: "WhatsApp invitation (optional)",
+  removeGroup: "Remove current invitation",
+  groupHelp: "You can replace the invitation. Leaving Radar does not remove members or revoke copied links.",
+  invalidGroup: "Use an HTTPS chat.whatsapp.com invitation with a code.",
+  preview: "Preview",
+  capacityHelp: "Total capacity includes you",
+  planCapacity: "Enter a whole number of at least 2.",
+  publicPlace: "Choose a public place. Avoid home addresses.",
+  PLAN_FULL: "Plan full.",
+  PLAN_CLOSED: "Plan closed.",
+  ACTIVE_PLAN_LIMIT: "You already have an active plan.",
+  CAPACITY_BELOW_CONFIRMED: "Capacity cannot be below confirmed attendance.",
+  forbidden: "Access denied. Check your plan and email verification in Profile.",
   create: "Create event",
   edit: "Edit event",
   save: "Save changes",
@@ -130,7 +170,8 @@ const en: typeof es = {
   shortQuery: "Enter at least 3 characters to search.",
   noMatches: "No matches found. Try adding a city or province.",
   searchFailed: "The address search failed. Try again.",
-  currentFailed: "We couldn’t get your location. Search for an address or allow location access in your browser or device settings.",
+  currentFailed:
+    "We couldn’t get your location. Search for an address or allow location access in your browser or device settings.",
   saveFailed: "The event could not be saved. Try again.",
 }
 
@@ -159,7 +200,11 @@ export function eventCategoryOptions(locale: string) {
 }
 
 function comparableCategory(value: string) {
-  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase()
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase()
 }
 
 export function matchesEventCategory(category: string | null | undefined, selection: string) {
@@ -171,4 +216,11 @@ export function matchesEventCategory(category: string | null | undefined, select
     const aliases = [comparableCategory(es), comparableCategory(en)]
     return aliases.includes(selected) && aliases.includes(value)
   })
+}
+
+// The API matches categories exactly. Older forms stored Spanish labels and
+// municipal imports use English identifiers.
+export function categoryKeys(value?: string) {
+  const match = categories.find((c) => c.value === value)
+  return match ? [...new Set([match.value, match.en.toLowerCase()])] : [value]
 }

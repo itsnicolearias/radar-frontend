@@ -6,10 +6,10 @@ import { useFriendRemoval } from "@radar/features/connection/use-friend-removal"
 import { useAuthStore } from "@radar/features/auth/use-auth-store"
 import type { IUserProfilePreview } from "@radar/types";
 import { motion, useIsPresent } from "framer-motion";
-import { X, MapPin, MessageCircle, Heart, HeartOff, Clock } from "lucide-react";
+import { X, MapPin, MessageCircle, HeartOff } from "lucide-react";
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { useConnectionStore, useUIStore } from "@radar/features";
+import { useUIStore } from "@radar/features";
 import { FeedbackDialog } from "../feedback/dialog"
 
 export function ModalPortal({ children }: { children: React.ReactNode }) {
@@ -27,12 +27,15 @@ export function ModalPortal({ children }: { children: React.ReactNode }) {
   return createPortal(children, modalRoot);
 }
 
+import {RequestButton} from "../signals/private-actions"
+import {interestLabel} from "@radar/features/auth/interests"
+import {proximityLabel} from "@radar/features/radar/proximity"
 interface UserProfileModalProps {
+  en: boolean;
   signalCard?: React.ReactNode
   user: IUserProfilePreview;
   onClose: () => void;
   onMessage: () => void;
-  sendConnection: () => void;
   isConnectionPending: () => boolean;
   labels?: {
     near: string;
@@ -51,18 +54,16 @@ interface UserProfileModalProps {
 }
 
 export const UserProfileModal: React.FC<UserProfileModalProps> = ({
+  en,
   user,
   signalCard,
   onClose,
   onMessage,
-  sendConnection,
   isConnectionPending,
   labels,
 }) => {
-  const { getLocalConnectionState, setLocalConnectionState } = useConnectionStore();
   const present = useIsPresent()
   const { openModal, closeModal } = useUIStore();
-  const [isAnimating, setIsAnimating] = useState(false);
 
   const t = labels ?? {
     near: "Cerca",
@@ -75,29 +76,10 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     pending: "Pendiente",
     sendRequest: "Enviar solicitud",
   };
-  const distanceText = (() => {
-    if (t.distanceLabel) return t.distanceLabel(user.distance);
-    if (user.distance == null) return t.near;
-    const displayDistance = user.distance < 50 ? 50 : user.distance;
-    if (displayDistance < 1000) return (t.distanceMeters ?? ((count) => `${count}m`))(Math.round(displayDistance));
-    return (t.distanceKm ?? ((count) => `${count}km`))((displayDistance / 1000).toFixed(1));
-  })();
-
   const profile = user.Profile;
   const name = user.displayName?.trim() || (labels?.unnamed ?? "Usuario");
-  const localState = getLocalConnectionState(user.userId);
   const viewerId = useAuthStore((state) => state.user?.userId)
   const { connected, removing, removalFailed, removeFriend } = useFriendRemoval(user.userId);
-  const isPending = localState === "pending" || isConnectionPending();
-
-  const handleSendConnection = () => {
-    setIsAnimating(true);
-    sendConnection();
-    setLocalConnectionState(user.userId, "pending");
-    setTimeout(() => setIsAnimating(false), 600);
-  };
-
-
   useEffect(() => {
     if (!present) return
     document.body.style.overflow = "hidden";
@@ -131,9 +113,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 )}
                 {signalCard && <span className="absolute right-0 top-0"><SignalBadge /></span>}
               </div>
-              {user.distance != null && <div className="flex items-center gap-2 text-white/90">
+              {user.distanceBand != null && <div className="flex items-center gap-2 text-white/90">
                 <MapPin className="w-4 h-4 text-[#1DE3F2]" />
-                <span>{distanceText}</span>
+                <span>{proximityLabel(user,en)}</span>
               </div>}
             </div>
           </div>
@@ -158,8 +140,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 <h3 className="text-white font-semibold mb-3">{t.interests}</h3>
                 <div className="flex flex-wrap gap-2">
                   {profile.interests.map((interest) => (
-                    <span key={interest} className="px-4 py-2 bg-white rounded-full text-black text-sm font-medium">
-                      {interest}
+                    <span key={interestLabel(interest,en)} className="px-4 py-2 bg-white rounded-full text-black text-sm font-medium">
+                      {interestLabel(interest,en)}
                     </span>
                   ))}
                 </div>
@@ -173,11 +155,11 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
               </div>
             )}
 
-            <div className="flex flex-wrap gap-3 pt-4">
+            <div className="flex flex-col gap-3 pt-4">
               {viewerId && viewerId !== user.userId && (
                 <button
                   onClick={onMessage}
-                  className="flex-1 h-14 rounded-full bg-gradient-to-r from-[#00FFB3] to-[#1DE3F2] text-black font-semibold hover:shadow-lg transition-all duration-300 shadow-[#00FFB3]/30 flex items-center justify-center gap-2"
+                  className="min-h-12 rounded-full bg-gradient-to-r from-[#00FFB3] to-[#1DE3F2] text-black font-semibold hover:shadow-lg transition-all duration-300 shadow-[#00FFB3]/30 flex items-center justify-center gap-2"
                 >
                   <MessageCircle className="w-5 h-5" />
                   {t.message}
@@ -192,26 +174,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   <HeartOff className="w-5 h-5" />
                   {t.removeFriend}
                 </button>
-              ) : isPending ? (
-                <button
-                  className="flex-1 h-14 rounded-full border border-yellow-500/30 flex items-center justify-center gap-2 bg-yellow-500/10 text-yellow-500 font-medium cursor-not-allowed"
-                  disabled
-                >
-                  <Clock className="w-5 h-5" />
-                  {t.pending}
-                </button>
-              ) : (
-                <motion.button
-                  className="flex-1 h-14 rounded-full border border-[#FF005C]/30 flex items-center justify-center gap-2 hover:bg-[#FF005C]/10 transition-colors bg-[#1A1A1A] text-[#FF005C] font-medium"
-                  onClick={handleSendConnection}
-                  animate={isAnimating ? { scale: [1, 1.05, 1] } : {}}
-                  transition={{ duration: 0.3 }}
-                >
-                  <Heart className="w-5 h-5" />
-                  {t.sendRequest}
-                </motion.button>
-              )}
-            </div>
+              ) : <RequestButton id={user.userId} pending={isConnectionPending()} en={en}/>}
+              </div>
             {removalFailed && <p role="alert" className="mt-2 text-sm text-red-300">{labels?.removeFriendError ?? "No se pudo eliminar al amigo. Volvé a intentarlo."}</p>}
           </div>
       </FeedbackDialog>

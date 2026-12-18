@@ -2,6 +2,11 @@ import { useCallback, useRef, useState } from "react"
 import { authService, profileService } from "@radar/api"
 import { useAuthStore } from "./use-auth-store"
 
+// Some servers only communicate their verification policy through a 403 on activation.
+export function requiresVerification(user?: { emailVerificationRequired?: boolean } | null) {
+  return user?.emailVerificationRequired === true
+}
+
 export function useEmailVerification() {
   const user = useAuthStore((state) => state.user)
   const token = useAuthStore((state) => state.token)
@@ -21,14 +26,14 @@ export function useEmailVerification() {
         if (state.token !== token || !state.user || User?.userId !== state.user.userId) return state
         const hasServerVisibility = (typeof User.emailVerificationRequired === "boolean" || User.isVerified) &&
           !visibilityUpdating && !state.visibilityUpdating && state.isVisible === previousVisibility
-        const isVisible = hasServerVisibility ? User.isVisible ?? state.isVisible : state.isVisible
+        const isVisible = state.isVisible && !User.invisibleMode && (!hasServerVisibility || User.isVisible !== false)
         return {
           isVisible,
           user: {
             ...state.user,
             isVisible,
             isVerified: User.isVerified,
-            emailVerificationRequired: User.emailVerificationRequired,
+            emailVerificationRequired: User.emailVerificationRequired ?? state.user.emailVerificationRequired,
           },
         }
       })
@@ -57,7 +62,7 @@ export function useEmailVerification() {
 
   return {
     pending,
-    required: user?.emailVerificationRequired !== false,
+    required: requiresVerification(user),
     refresh,
     resend,
     resendStatus: delivery?.token === token ? delivery.status : null,

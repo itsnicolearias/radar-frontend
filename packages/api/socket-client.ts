@@ -1,3 +1,4 @@
+import {sanitizeLocation} from "../features/radar/proximity"
 import { io, type Socket } from "socket.io-client"
 import { API_BASE_URL } from "@radar/config"
 import type { SocketEvents } from "@radar/types"
@@ -14,18 +15,7 @@ export const initializeSocket = (token: string): Socket => {
     transports: ["websocket"],
   })
 
-  socket.on("connect", () => {
-    console.log("[v0] Socket connected:", socket?.id)
-  })
-
-  socket.on("disconnect", () => {
-    console.log("[v0] Socket disconnected")
-  })
-
-  socket.on("connect_error", (error) => {
-    console.error("[v0] Socket connection error:", error)
-  })
-
+  socket.onAny((_,payload)=>sanitizeLocation(payload))
   return socket
 }
 
