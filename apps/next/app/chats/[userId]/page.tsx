@@ -4,7 +4,7 @@ import {proximityLabel} from "@radar/features/radar/proximity";
 import { DialogPresence } from "@radar/ui/feedback/dialog"
 import { useEffect, useRef, useState, Suspense } from "react";
 import { useRouter, useParams } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { ArrowLeft, X, Send, Trash2, MoreVertical } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion"
 import { useReducedMotion } from "@radar/ui/feedback/use-reduced-motion";
@@ -23,6 +23,7 @@ import { refreshUnreadMessages } from "@radar/features/chat/use-unread-messages"
 function ChatConversationPage() {
   const t = useTranslations("chatPage.conversation");
   const distanceT = useTranslations("chatPage.distance");
+  const en = useLocale() === "en";
   const profileT = useTranslations("profilePage.userProfile");
   const router = useRouter();
   const params = useParams();
@@ -289,6 +290,7 @@ function ChatConversationPage() {
       <DialogPresence>
         {showProfileModal && profileUser && (
           <UserProfileModal
+            en={en}
             user={profileUser}
             onClose={() => setShowProfileModal(false)}
             onMessage={() => setShowProfileModal(false)}

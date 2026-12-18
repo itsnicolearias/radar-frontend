@@ -9,7 +9,6 @@ import { motion, useIsPresent } from "framer-motion";
 import { X, MapPin, MessageCircle, HeartOff } from "lucide-react";
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import {useLocale} from "next-intl"
 import { useUIStore } from "@radar/features";
 import { FeedbackDialog } from "../feedback/dialog"
 
@@ -32,6 +31,7 @@ import {RequestButton} from "../signals/private-actions"
 import {interestLabel} from "@radar/features/auth/interests"
 import {proximityLabel} from "@radar/features/radar/proximity"
 interface UserProfileModalProps {
+  en: boolean;
   signalCard?: React.ReactNode
   user: IUserProfilePreview;
   onClose: () => void;
@@ -54,6 +54,7 @@ interface UserProfileModalProps {
 }
 
 export const UserProfileModal: React.FC<UserProfileModalProps> = ({
+  en,
   user,
   signalCard,
   onClose,
@@ -79,7 +80,6 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const name = user.displayName?.trim() || (labels?.unnamed ?? "Usuario");
   const viewerId = useAuthStore((state) => state.user?.userId)
   const { connected, removing, removalFailed, removeFriend } = useFriendRemoval(user.userId);
-  const en=useLocale()==="en"
   useEffect(() => {
     if (!present) return
     document.body.style.overflow = "hidden";

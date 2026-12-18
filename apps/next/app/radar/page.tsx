@@ -624,6 +624,7 @@ export default function RadarPage() {
       <DialogPresence>
         {selectedSignal && (
           <SignalDetailModal
+            en={en}
             signal={selectedSignal}
             age={formatRelativeTime(selectedSignal.createdAt)}
             isAuthor={selectedSignal.senderId === user?.userId}
@@ -659,6 +660,7 @@ export default function RadarPage() {
       <DialogPresence>
         {selectedUser && (
           <UserProfileModal
+            en={en}
             user={selectedUser}
             signalCard={
               profileSignal && (

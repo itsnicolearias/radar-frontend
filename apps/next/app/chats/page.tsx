@@ -9,7 +9,7 @@ import { DialogPresence } from "@radar/ui/feedback/dialog"
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useRelativeTime } from "../../i18n/use-relative-time"
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { MessageCircle, Users, Check, X, Crown } from "lucide-react";
 import { motion } from "framer-motion";
 import { useChatStore, useConnectionStore, useSocketEvent, useProfileViewsStore, useAuthStore } from "@radar/features";
@@ -26,6 +26,7 @@ export default function ChatsPage() {
   const t = useTranslations("chatPage");
   const nav = useTranslations("dashboard.bottomNav");
   const formatRelativeTime = useRelativeTime();
+  const en = useLocale() === "en";
   const profileT = useTranslations("profilePage.userProfile");
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<"chats" | "solicitudes" | "conectados">("chats");
@@ -410,6 +411,7 @@ export default function ChatsPage() {
       <DialogPresence>
         {selectedUser && (
           <UserProfileModal
+            en={en}
             user={selectedUser}
             onClose={() => setSelectedUser(null)}
             onMessage={() => {

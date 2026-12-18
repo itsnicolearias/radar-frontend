@@ -11,11 +11,11 @@ import { User } from "lucide-react";
 import type { IRadarSignal } from "@radar/types";
 import React from "react";
 import { formatDistance } from "../../../lib/utils/format-distance";
-import {useLocale} from "next-intl"
 import { useUIStore } from "@radar/features";
 import { FeedbackDialog } from "../feedback/dialog"
 
 interface SignalDetailModalProps {
+  en: boolean;
   viewFeedback?: SignalViewFeedback
   isAuthor?: boolean
   signal: IRadarSignal;
@@ -35,6 +35,7 @@ interface SignalDetailModalProps {
 }
 
 export const SignalDetailModal: React.FC<SignalDetailModalProps> = ({
+  en,
   signal,
   age,
   isAuthor,
@@ -47,7 +48,6 @@ export const SignalDetailModal: React.FC<SignalDetailModalProps> = ({
   labels,
 }) => {
   const connected=!!isUserConnected
-  const en=useLocale()==="en"
   const present = useIsPresent()
   const { openModal, closeModal } = useUIStore();
 
