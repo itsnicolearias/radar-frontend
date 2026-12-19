@@ -1,163 +1,17 @@
 "use client";
 
-import { motion, type Variants } from "framer-motion";
-import Link from "next/link";
-import { useState, useEffect } from "react";
+import { motion, MotionConfig } from "framer-motion";
+import localFont from "next/font/local";
+import { LandingHeader, LandingIntro } from "./_landing/intro";
+import styles from "./_landing/landing.module.css";
 import { useLocale, useTranslations } from "next-intl";
 import { RadarIcon, Users, MessageCircle, Calendar, Shield, MapPin, Check } from "lucide-react";
 
-function LandingNavbar() {
-  const t = useTranslations("landing");
-  const locale = useLocale();
-
-  return (
-    <motion.nav
-      initial={{ y: -100 }}
-      animate={{ y: 0 }}
-      className="fixed top-0 left-0 right-0 z-50 bg-black/80 backdrop-blur-md border-b border-white/10"
-    >
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
-          <Link href={`/${locale}`} className="flex items-center gap-2">
-            <div className="relative w-8 h-8">
-              <div className="absolute inset-0 bg-gradient-to-br from-[#00FFB3] to-[#1DE3F2] rounded-full blur-sm opacity-70" />
-              <div className="relative w-full h-full bg-gradient-to-br from-[#00FFB3] to-[#1DE3F2] rounded-full flex items-center justify-center">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  className="w-5 h-5 text-black"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                >
-                  <circle cx="12" cy="12" r="10" />
-                  <circle cx="12" cy="12" r="6" />
-                  <circle cx="12" cy="12" r="2" />
-                </svg>
-              </div>
-            </div>
-            <span className="text-xl font-bold text-white">{t("brand")}</span>
-          </Link>
-
-          <div className="hidden md:flex items-center gap-8">
-            <a href="#funcionalidades" className="text-sm text-gray-300 hover:text-[#00FFB3] transition-colors">
-              {t("nav.features")}
-            </a>
-            <a href="#eventos" className="text-sm text-gray-300 hover:text-[#00FFB3] transition-colors">
-              {t("nav.events")}
-            </a>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <Link href={`/${locale}/login`} className="text-sm text-gray-300 hover:text-white transition-colors px-4 py-2">
-              {t("nav.login")}
-            </Link>
-            <Link
-              href={`/${locale}/register`}
-              className="text-sm font-medium text-black bg-gradient-to-r from-[#00FFB3] to-[#1DE3F2] hover:opacity-90 transition-opacity px-6 py-2 rounded-full"
-            >
-              {t("nav.register")}
-            </Link>
-          </div>
-        </div>
-      </div>
-    </motion.nav>
-  );
-}
-
-function RadarAnimation() {
-  const t = useTranslations("landing");
-
-  return (
-    <div className="relative w-full max-w-sm mx-auto">
-      <div className="relative aspect-square">
-        <div className="absolute inset-0 flex items-center justify-center">
-          {[1, 2, 3].map((ring) => (
-            <motion.div
-              key={ring}
-              className="absolute rounded-full"
-              style={{
-                width: `${100 - ring * 20}%`,
-                height: `${100 - ring * 20}%`,
-                top: `${ring * 10}%`,
-                left: `${ring * 10}%`,
-                borderColor: "rgba(0, 255, 179, 0.3)",
-                borderWidth: "2px",
-              }}
-              animate={{ opacity: [0.2, 0.5, 0.2] }}
-              transition={{
-                duration: 3,
-                repeat: Infinity,
-                delay: ring * 0.3,
-                ease: "easeInOut",
-              }}
-            />
-          ))}
-
-          <motion.div
-            className="absolute inset-0 border-2 border-[#00FFB3] rounded-full"
-            animate={{ scale: [0.3, 2], opacity: [0.6, 0] }}
-            transition={{ duration: 3, repeat: Infinity, ease: "easeOut" }}
-          />
-
-          <div className="absolute inset-0 flex items-center justify-center">
-            <motion.div
-              className="w-5 h-5 bg-[#FF005C] rounded-full shadow-lg shadow-[#FF005C]/50"
-              animate={{
-                scale: [1, 1.2, 1],
-                boxShadow: [
-                  "0 0 10px rgba(255, 0, 92, 0.5)",
-                  "0 0 20px rgba(255, 0, 92, 0.8)",
-                  "0 0 10px rgba(255, 0, 92, 0.5)",
-                ],
-              }}
-              transition={{ duration: 2, repeat: Infinity }}
-            />
-          </div>
-
-          <motion.div
-            className="absolute inset-0"
-            animate={{ rotate: 360 }}
-            transition={{ duration: 8, repeat: Infinity, ease: "linear" }}
-          >
-            <div
-              className="absolute top-1/2 left-1/2 w-[2px] h-20 origin-bottom"
-              style={{
-                transformOrigin: "bottom center",
-                transform: "translateX(-50%)",
-                background: "linear-gradient(to top, transparent, rgba(0,255,179,0.8), transparent)",
-              }}
-            />
-          </motion.div>
-
-          <div
-            className="absolute top-1/4 right-1/4 w-10 h-10 bg-white rounded-full border-2 border-[#00FFB3] flex items-center justify-center text-xs font-semibold text-black"
-            style={{
-              animation: "pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite",
-            }}
-          >
-            {t("ui.markers.one")}
-          </div>
-          <div
-            className="absolute bottom-1/3 left-1/4 w-10 h-10 bg-white rounded-full border-2 border-[#00FFB3] flex items-center justify-center text-xs font-semibold text-black"
-            style={{
-              animation: "pulse 2.5s cubic-bezier(0.4, 0, 0.6, 1) infinite 0.5s",
-            }}
-          >
-            {t("ui.markers.two")}
-          </div>
-          <div
-            className="absolute top-1/2 right-1/3 w-10 h-10 bg-white rounded-full border-2 border-[#00FFB3] flex items-center justify-center text-xs font-semibold text-black"
-            style={{
-              animation: "pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite 1s",
-            }}
-          >
-            {t("ui.markers.three")}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
+const inter = localFont({
+  src: "./_landing/inter-latin.woff2",
+  weight: "100 900",
+  display: "swap",
+});
 
 function Features() {
   const t = useTranslations("landing");
@@ -429,115 +283,17 @@ function Footer() {
 }
 
 export default function LandingPage() {
-  const [particles, setParticles] = useState<
-    { id: number; x: number; y: number; duration: number; delay: number }[]
-  >([]);
-  const t = useTranslations("landing");
-  const locale = useLocale();
-
-  useEffect(() => {
-    const generated = Array.from({ length: 12 }).map((_, i) => ({
-      id: i,
-      x: Math.random() * 100,
-      y: Math.random() * 100,
-      duration: 6,
-      delay: i * 0.5,
-    }));
-
-    setParticles(generated);
-  }, []);
-
-  const itemVariants: Variants = {
-    hidden: { opacity: 0, y: 20 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: { duration: 0.6 },
-    },
-  };
-
   return (
-    <div className="relative min-h-screen bg-black">
-      <LandingNavbar />
-
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          background: "radial-gradient(circle at 50% 50%, rgba(0, 255, 179, 0.12) 0%, transparent 70%)",
-        }}
-      />
-
-      <div className="absolute inset-0 overflow-hidden pointer-events-none z-0">
-        {particles.map((p) => (
-          <motion.div
-            key={p.id}
-            className="absolute w-2 h-2 bg-[#00FFB3] rounded-full"
-            style={{ left: `${p.x}%`, top: `${p.y}%` }}
-            animate={{
-              y: [0, -30, 0],
-              opacity: [0.2, 0.6, 0.2],
-              scale: [1, 1.5, 1],
-            }}
-            transition={{
-              duration: p.duration,
-              delay: p.delay,
-              repeat: Infinity,
-              ease: "easeInOut",
-            }}
-          />
-        ))}
+    <MotionConfig reducedMotion="user">
+      <div className={`${inter.className} ${styles.landing}`}>
+        <LandingHeader />
+        <main>
+          <LandingIntro />
+          <Features />
+          <Events />
+        </main>
+        <Footer />
       </div>
-
-      <section className="relative min-h-screen flex items-center justify-center px-4 sm:px-6 lg:px-8 pt-24 sm:pt-32 pb-16 sm:pb-20">
-        <div className="max-w-7xl mx-auto w-full">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 sm:gap-16 lg:gap-20 items-center">
-            <motion.div
-              className="text-center lg:text-left space-y-6 sm:space-y-8"
-              initial={{ opacity: 0, x: -50 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.8 }}
-              variants={itemVariants}
-            >
-              <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold text-white text-balance leading-tight">
-                {t("hero.title")}
-              </h1>
-
-              <p className="text-base sm:text-lg md:text-xl text-[#C5C5C5] leading-relaxed max-w-xl mx-auto lg:mx-0">
-                {t("hero.subtitle")}
-              </p>
-
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.3 }}
-                className="flex justify-center lg:justify-start pt-2"
-              >
-                <Link
-                  href={`/${locale}/register`}
-                  className="inline-flex items-center justify-center h-12 sm:h-14 px-8 sm:px-10 text-base sm:text-lg font-semibold bg-gradient-to-r from-[#00FFB3] to-[#1DE3F2] text-black rounded-full hover:opacity-90 hover:shadow-xl transition-all shadow-lg shadow-[#00FFB3]/30"
-                >
-                  {t("hero.cta")}
-                </Link>
-              </motion.div>
-            </motion.div>
-
-            <motion.div
-              className="flex items-center justify-center mt-8 lg:mt-0"
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.8, delay: 0.2 }}
-            >
-              <div className="w-full max-w-md">
-                <RadarAnimation />
-              </div>
-            </motion.div>
-          </div>
-        </div>
-      </section>
-
-      <Features />
-      <Events />
-      <Footer />
-    </div>
+    </MotionConfig>
   );
 }
