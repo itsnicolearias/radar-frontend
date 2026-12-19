@@ -125,7 +125,7 @@ export default function RadarScreen() {
   }, []))
   const motionEnabled = useRadarMotionEnabled(focused)
   const claimDetection = useRadarDetections()
-  const { user, token, isVisible, visibilityUpdating, toggleVisibility, welcomePending, dismissWelcome } = useAuthStore()
+  const { user, token, isVisible, visibilityUpdating, toggleVisibility, sessionId, welcomePending: showWelcomeModal, openWelcome, dismissWelcome } = useAuthStore()
   const { pending: emailPending, required: emailRequired, refresh: refreshEmail, resend, resendStatus } = useEmailVerification()
   const { setReplyingToSignal } = useChatStore()
   const {
@@ -164,7 +164,6 @@ export default function RadarScreen() {
   const pendingId = useRef<number | null>(null)
   const eventNow = useRadarEventClock()
   const [pendingsConnections, setPendingsConnections] = useState<IConnectionResponse[]>([])
-  const [showWelcomeModal, setShowWelcomeModal] = useState(false)
   const [isSearching, setIsSearching] = useState(false)
   const [searchMessage, setSearchMessage] = useState("")
   const [newMarkersCount, setNewMarkersCount] = useState(0)
@@ -317,10 +316,6 @@ export default function RadarScreen() {
     },
     [updateUserLocation],
   )
-
-  useEffect(() => {
-    setShowWelcomeModal((emailPending || welcomePending) && !user?.displayName)
-  }, [emailPending, welcomePending, token, user?.displayName])
 
   useFocusEffect(useCallback(() => {
     void refreshEmail()
@@ -482,7 +477,7 @@ export default function RadarScreen() {
       </View>
 
       {emailPending && (
-        <TouchableOpacity accessibilityRole="button" onPress={() => setShowWelcomeModal(true)}>
+        <TouchableOpacity accessibilityRole="button" onPress={openWelcome}>
           <Text style={styles.verificationLink}>Correo pendiente de verificación</Text>
         </TouchableOpacity>
       )}
@@ -729,15 +724,12 @@ export default function RadarScreen() {
       </DialogPresence>
 
       <DialogPresence>
-        {(emailPending || welcomePending) && showWelcomeModal && (
+        {showWelcomeModal && (
           <WelcomeModalNative
+            key={sessionId}
             isOpen={showWelcomeModal}
             emailPending={emailPending}
-            onClose={() => {
-              setShowWelcomeModal(false)
-              dismissWelcome()
-            }}
-            userDisplayName={user?.displayName}
+            onClose={dismissWelcome}
             emailVerificationRequired={emailRequired}
             onResend={() => void resend()}
             isResending={resendStatus === "sending"}

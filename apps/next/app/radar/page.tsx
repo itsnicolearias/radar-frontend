@@ -121,7 +121,7 @@ export default function RadarPage() {
   const profileT = useTranslations("profilePage.userProfile")
   const router = useRouter()
   const locale = useLocale()
-  const { user, token, isVisible, visibilityUpdating, toggleVisibility, welcomePending, dismissWelcome } = useAuthStore()
+  const { user, token, isVisible, visibilityUpdating, toggleVisibility, sessionId, welcomePending: showWelcomeModal, openWelcome, dismissWelcome } = useAuthStore()
   const { pending: emailPending, required: emailRequired, refresh: refreshEmail, resend, resendStatus } = useEmailVerification()
   const {
     nearbyUsers,
@@ -165,7 +165,6 @@ export default function RadarPage() {
   }
   const [pendingsConnections, setPendingsConnections] = useState<IConnectionResponse[]>([])
   const [isSendSignalModalOpen, setIsSendSignalModalOpen] = useState(false)
-  const [showWelcomeModal, setShowWelcomeModal] = useState(false)
   const { setReplyingToSignal } = useChatStore()
   const [isSearching, setIsSearching] = useState(false)
   const [searchMessage, setSearchMessage] = useState("")
@@ -342,10 +341,6 @@ export default function RadarPage() {
   )
 
   useEffect(() => {
-    setShowWelcomeModal((emailPending || welcomePending) && !user?.displayName)
-  }, [emailPending, welcomePending, token, user?.displayName])
-
-  useEffect(() => {
     const refresh = () => {
       if (document.visibilityState === "visible") void refreshEmail()
     }
@@ -474,7 +469,7 @@ export default function RadarPage() {
           ))}
         </div>
         {emailPending && (
-          <button type="button" onClick={() => setShowWelcomeModal(true)}
+          <button type="button" onClick={openWelcome}
             className="mt-3 text-sm text-[#00FFB3] underline">
             {t("welcome.pending")}
           </button>
@@ -781,15 +776,13 @@ export default function RadarPage() {
       </DialogPresence>
 
       <DialogPresence>
-        {(emailPending || welcomePending) && showWelcomeModal && (
+        {showWelcomeModal && (
           <WelcomeModal
+            key={sessionId}
+            locale={locale}
             isOpen={showWelcomeModal}
             emailPending={emailPending}
-            onClose={() => {
-              setShowWelcomeModal(false)
-              dismissWelcome()
-            }}
-            userDisplayName={user?.displayName}
+            onClose={dismissWelcome}
             onResend={() => void resend()}
             isResending={resendStatus === "sending"}
             resendMessage={resendStatus === "success" ? t("welcome.resendSuccess")

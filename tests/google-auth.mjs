@@ -3,6 +3,7 @@ import { chromium, devices, expect } from "@playwright/test"
 
 const app = process.env.RADAR_NEXT_URL ?? "http://localhost:3000"
 const api = process.env.RADAR_TEST_API ?? "http://127.0.0.1:3211/api"
+const explicit = process.env.NEXT_PUBLIC_RADAR_VISIBILITY_V1 === "true"
 const sdk = `
   window.google = { accounts: { id: {
     initialize(options) { window.options = options },
@@ -70,7 +71,7 @@ try {
         if (scenario === "unverified") return route.fulfill(failure(403, "EMAIL_VERIFICATION_REQUIRED"))
         return route.fulfill({ json: { success: true, data: { linked: scenario !== "refused" } } })
       }
-      const User = { ...user, userId: scenario === "mismatch" ? "unexpected" : user.userId, isVisible: false }
+      const User = { ...user, userId: scenario === "mismatch" ? "unexpected" : user.userId, isVisible: false, invisibleMode: false, username: "luna" }
       return route.fulfill({ json: path === "/profile" ? { success: true, data: { User } } : { data: [], count: 0 } })
     })
 
@@ -116,17 +117,17 @@ try {
       { idToken, language: "es", acceptedTerms: true, lastName: "Q" },
     ])
     assert.equal(await stored(), "radar-new")
-    await expect(page.getByText("Elige tu apodo")).toBeVisible()
+    await expect(page.getByText(explicit ? "Elegí tu apodo" : "Elige tu apodo")).toBeVisible()
     await expect(page.getByText(/Confirma tu email|Correo pendiente/)).toHaveCount(0)
     await expect.poll(() => sockets).toContain("radar-new")
-    await page.getByText("Continuar al radar").click()
+    await page.getByRole("button", { name: explicit ? "Cerrar" : "Continuar al radar", exact: true }).click()
     await expect(page.getByText("Modo invisible activado")).toBeVisible()
     const profiles = () => requests.filter((r) => r.path === "/profile" && r.authorization === "Bearer radar-new").length
     assert.equal(profiles(), 1)
     await page.reload()
     await expect.poll(profiles).toBe(2)
     await expect(page.getByText("Modo invisible activado")).toBeVisible()
-    await expect(page.getByText("Elige tu apodo")).toHaveCount(0)
+    await expect(page.getByText(/Elig[eí] tu apodo/)).toHaveCount(0)
     await page.goto(app + "/es/profile")
     await page.getByRole("button", { name: "Cerrar sesion" }).click()
     await expect.poll(stored).toBeNull()
@@ -184,7 +185,8 @@ try {
     user.userId = "2"
     await google.click()
     await page.waitForURL("**/es/radar")
-    await expect(page.getByText(/Elige tu apodo|Correo pendiente/)).toHaveCount(0)
+    if (explicit) await expect(page.getByLabel("Elegí tu apodo")).toHaveValue("luna")
+    else await expect(page.getByText(/Elige tu apodo|Correo pendiente/)).toHaveCount(0)
     assert.equal(await stored(), "radar-returning")
     await expect.poll(() => sockets).toContain("radar-returning")
     assert.ok(!await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]).includes(window.testCredential)))

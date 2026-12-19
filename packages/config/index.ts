@@ -40,3 +40,7 @@ export const STORAGE_KEYS = {
   AUTH_TOKEN: "radar_auth_token",
   USER_DATA: "radar_user_data",
 } as const
+
+// Opt in only after the API supports explicit activation and save-only stays private.
+export const explicitRadarActivation = process.env.NEXT_PUBLIC_RADAR_VISIBILITY_V1 === "true"
+  || process.env.EXPO_PUBLIC_RADAR_VISIBILITY_V1 === "true"

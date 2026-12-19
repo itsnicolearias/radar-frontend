@@ -54,6 +54,12 @@ export const userService = {
     return response.data.data
   },
 
+  async activateRadar({ latitude, longitude }: UpdateLocationInput, token: string, signal: AbortSignal) {
+    await axiosRequestor.patch("/users/location", {
+      latitude, longitude, activateRadar: true, noticeVersion: "radar-visibility-v1",
+    }, { headers: { Authorization: `Bearer ${token}` }, signal, timeout: 15000 })
+  },
+
   async toggleVisibility(data: ToggleVisibilityInput): Promise<IToggleVisibilityResponse> {
     const response = await axiosRequestor.patch("/users/visibility", data)
     return response.data.data
