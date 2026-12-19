@@ -1,6 +1,9 @@
 import { create } from "zustand"
 import type { IUser, IProfile } from "@radar/types"
-import { userService } from "@radar/api"
+import { explicitRadarActivation } from "@radar/config"
+import { radarVisible, rememberDismissal, shouldWelcome } from "./welcome-session"
+import { profileService, userService } from "@radar/api"
+import { useRadarStore } from "../radar/use-radar-store"
 
 // helpers de storage (lazy require para no romper web bundle)
 let SecureStore: any = null
@@ -62,7 +65,9 @@ interface AuthState {
   profile: IProfile | null
   token: string | null
   isAuthenticated: boolean
+  sessionId: number
   welcomePending: boolean
+  openWelcome: () => void
   dismissWelcome: () => void
   isVisible: boolean
   visibilityUpdating: boolean
@@ -79,44 +84,67 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   profile: null,
   token: null,
   isAuthenticated: false,
+  sessionId: 0,
   welcomePending: false,
-  dismissWelcome: () => set({ welcomePending: false }),
-  isVisible: true,
+  openWelcome: () => set({ welcomePending: true }),
+  dismissWelcome: () => {
+    if (explicitRadarActivation) rememberDismissal(get().user?.userId)
+    set({ welcomePending: false })
+  },
+  isVisible: false,
   visibilityUpdating: false,
   rehydrate: async () => {
-    const previousToken = get().token
+    const { token: previousToken, sessionId } = get()
     try {
       const token = await getToken()
-      if (get().token !== previousToken) return
+      if (get().sessionId !== sessionId) return
+      if (token && token === previousToken) return
       if (!token) {
-        set({ user: null, profile: null, token: null, isAuthenticated: false, welcomePending: false, visibilityUpdating: false })
+        set({ user: null, profile: null, token: null, isAuthenticated: false, isVisible: false, welcomePending: false, visibilityUpdating: false })
         return
       }
 
-      const { profileService } = await import("@radar/api")
-      const response = await profileService.getMyProfile()
-      if (get().token !== previousToken) return
+      const response = await profileService.getMyProfile(token)
+      if (get().sessionId !== sessionId) return
 
       set({
-        user: (response?.User as Partial<IUser>) ?? null,
-        profile: (response as unknown as IProfile) ?? null,
+        user: response.User,
+        profile: response,
         token,
         isAuthenticated: true,
-        isVisible: response.User.isVisible ?? !response.User.invisibleMode,
+        sessionId: get().sessionId + 1,
+        welcomePending: shouldWelcome(response.User),
+        isVisible: radarVisible(response.User),
       })
     } catch (error) {
-      if (get().token !== previousToken) return
+      if (get().sessionId !== sessionId) return
       try {
         await removeToken()
       } catch (e) {
         // ignore
       }
-      set({ user: null, profile: null, token: null, isAuthenticated: false, welcomePending: false, visibilityUpdating: false })
+      set({ user: null, profile: null, token: null, isAuthenticated: false, isVisible: false, welcomePending: false, visibilityUpdating: false })
     }
   },
   setAuth: async (user, profile, token, welcomePending = false) => {
+    // Password sign-in can omit the effective visibility and public username.
+    // Google already supplies the authenticated profile.
+    const session = get().sessionId
+    if (explicitRadarActivation && !profile?.User && user.userId) {
+      const current = await profileService.getMyProfile(token)
+      if (current.User?.userId !== user.userId) throw new Error("Profile mismatch")
+      profile = current
+      user = { ...user, ...current.User }
+    }
+    if (get().sessionId !== session) return
     await saveToken(token)
-    set({ user, profile, token, welcomePending, isAuthenticated: true, visibilityUpdating: false, isVisible: user.isVisible ?? !user.invisibleMode })
+    if (get().sessionId !== session) return
+    rememberDismissal()
+    set({
+      user, profile, token, sessionId: session + 1,
+      welcomePending: shouldWelcome(user, welcomePending),
+      isAuthenticated: true, visibilityUpdating: false, isVisible: radarVisible(user),
+    })
   },
   setProfile: (profile) => set({ profile }),
   setUser: (user) => set({ user }),
@@ -147,13 +175,21 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
   logout: () => {
+    rememberDismissal()
     // limpieza local (fire-and-forget)
     removeToken().catch(() => {
       /* noop */
     })
-    set({ user: null, profile: null, token: null, isAuthenticated: false, welcomePending: false, visibilityUpdating: false })
+    set({
+      sessionId: get().sessionId + 1, user: null, profile: null, token: null,
+      isAuthenticated: false, isVisible: false, welcomePending: false, visibilityUpdating: false,
+    })
   },
 }))
+
+useAuthStore.subscribe((state, previous) => {
+  if (state.sessionId !== previous.sessionId) useRadarStore.getState().setCurrentLocation(null)
+})
 
 // Listen for global logout events (dispatched por axios interceptors)
 import { onLogout } from "../../common/event-bus"

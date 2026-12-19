@@ -3,6 +3,18 @@
 import { useState, useEffect } from "react"
 import { emitSocketEvent, userService } from "@radar/api"
 import { useRadarStore } from "../radar/use-radar-store"
+import { explicitRadarActivation } from "@radar/config"
+import { useAuthStore } from "../auth/use-auth-store"
+import type { Coordinates } from "../events/event-location"
+
+export function foregroundPosition(signal: AbortSignal): Promise<Coordinates> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted || !navigator.geolocation) return reject(new Error("Location unavailable"))
+    navigator.geolocation.getCurrentPosition(({ coords }) => resolve(coords), reject, {
+      enableHighAccuracy: true, timeout: 10000, maximumAge: 0,
+    })
+  })
+}
 
 interface GeolocationState {
   latitude: number | null
@@ -20,14 +32,19 @@ export const useGeolocation = (enableTracking = true) => {
   })
 
   const { setCurrentLocation } = useRadarStore()
+  const sessionId = useAuthStore((state) => state.sessionId)
+  const visible = useAuthStore((state) => state.isVisible && !state.visibilityUpdating)
+  const tracking = enableTracking && (!explicitRadarActivation || visible)
 
   useEffect(() => {
-    if (!enableTracking) {
+    if (!tracking) {
       setCurrentLocation(null)
       return
     }
 
     let active = true
+    // Activation already supplied a fresh fix. Start watching without requesting it again.
+    let initial = explicitRadarActivation ? useRadarStore.getState().currentLocation : null
 
     // Check if geolocation is supported
     if (!navigator.geolocation) {
@@ -40,7 +57,7 @@ export const useGeolocation = (enableTracking = true) => {
     }
 
     // Get initial position
-    navigator.geolocation.getCurrentPosition(
+    if (!initial) navigator.geolocation.getCurrentPosition(
       async (position) => {
         if (!active) return
         const { latitude, longitude } = position.coords
@@ -80,6 +97,9 @@ export const useGeolocation = (enableTracking = true) => {
       async (position) => {
         if (!active) return
         const { latitude, longitude } = position.coords
+        const firstFix = initial
+        initial = null
+        if (firstFix?.latitude === latitude && firstFix.longitude === longitude) return
         setState((prev) => ({
           ...prev,
           latitude,
@@ -110,7 +130,7 @@ export const useGeolocation = (enableTracking = true) => {
       active = false
       navigator.geolocation.clearWatch(watchId)
     }
-  }, [enableTracking, setCurrentLocation])
+  }, [tracking, sessionId, setCurrentLocation])
 
   return state
 }

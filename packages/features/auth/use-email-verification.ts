@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from "react"
 import { authService, profileService } from "@radar/api"
+import { radarVisible } from "./welcome-session"
 import { useAuthStore } from "./use-auth-store"
 
 export function useEmailVerification() {
@@ -21,14 +22,17 @@ export function useEmailVerification() {
         if (state.token !== token || !state.user || User?.userId !== state.user.userId) return state
         const hasServerVisibility = (typeof User.emailVerificationRequired === "boolean" || User.isVerified) &&
           !visibilityUpdating && !state.visibilityUpdating && state.isVisible === previousVisibility
-        const isVisible = hasServerVisibility ? User.isVisible ?? state.isVisible : state.isVisible
+        const isVisible = hasServerVisibility && typeof User.isVisible === "boolean"
+          ? radarVisible({ ...state.user, ...User }) : state.isVisible
         return {
           isVisible,
           user: {
             ...state.user,
             isVisible,
-            isVerified: User.isVerified,
-            emailVerificationRequired: User.emailVerificationRequired,
+            username: state.user.username ?? User.username,
+            invisibleMode: hasServerVisibility ? User.invisibleMode ?? state.user.invisibleMode : state.user.invisibleMode,
+            isVerified: User.isVerified ?? state.user.isVerified,
+            emailVerificationRequired: User.emailVerificationRequired ?? state.user.emailVerificationRequired,
           },
         }
       })
