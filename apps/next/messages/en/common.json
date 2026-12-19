@@ -8,14 +8,7 @@
     "brand": "Radar",
     "nav": {
       "features": "Features",
-      "events": "Events",
-      "login": "Log in",
-      "register": "Sign up"
-    },
-    "hero": {
-      "title": "See who is nearby, in real time.",
-      "subtitle": "Explore your surroundings, connect with nearby people, and discover local events, all happening right now.",
-      "cta": "Join Radar now"
+      "events": "Events"
     },
     "about": {
       "title": "What is Radar",
@@ -70,11 +63,6 @@
       }
     },
     "ui": {
-      "markers": {
-        "one": "A",
-        "two": "B",
-        "three": "C"
-      },
       "social": {
         "instagram": "IG",
         "x": "X",
